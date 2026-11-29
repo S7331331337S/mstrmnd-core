@@ -103,6 +103,13 @@ export function DesignFixtures({ provider }: { provider: string }) {
         onStop={() => setApproved(null)}
         onNewChat={() => setApproved(null)}
         respond={(answers) => setApproved(answers[0]?.optionId ?? null)}
+        gateway={{
+          primary: "google/gemini-2.5-flash",
+          fallbacks: ["openai/gpt-oss-120b"],
+          runs: 5,
+          lastModel: "openai/gpt-oss-120b",
+          usage: { inputTokens: 18420, outputTokens: 2310, cacheReadTokens: 6100, costUsd: 0.0042 },
+        }}
         banner={
           <div className="border-b border-line bg-surface-2/60 px-4 py-2 text-center">
             <span className="label">Design fixtures · static data · nothing here calls the agent</span>

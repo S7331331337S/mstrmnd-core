@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { withEve } from "eve/next";
 import { withWorkflow } from "workflow/next";
+import { withBotId } from "botid/next/config";
 
 /**
  * Off Vercel, build a standalone Node server (`.next/standalone/server.js`)
@@ -15,6 +16,20 @@ function standalone(): boolean {
 }
 
 const nextConfig: NextConfig = {
+  // Baseline security headers (no CSP yet: eve, BotID and the Vercel Toolbar
+  // load scripts that a strict policy would need to enumerate first).
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.wgsl": {
@@ -52,4 +67,5 @@ const nextConfig: NextConfig = {
 
 // Compose both wrappers: the eve agent runtime (mounted same-origin at
 // /eve/v1/*) and the Workflow SDK (durable, checkpointed orchestration).
-export default withEve(withWorkflow(nextConfig));
+// withBotId adds the same-origin rewrites Vercel BotID's client script needs.
+export default withEve(withWorkflow(withBotId(nextConfig)));

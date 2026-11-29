@@ -11,16 +11,40 @@ import { stateLabel, toolIcon } from "./transcript";
  * minds were involved and every tool call — derived from the same messages
  * the transcript renders, so it can never disagree with it.
  */
+export interface GatewayInfo {
+  primary: string;
+  fallbacks: string[];
+  runs: number;
+  lastModel?: string;
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    costUsd?: number;
+  };
+}
+
+function sameModel(a: string, b: string) {
+  const tail = (s: string) => s.split("/").pop() ?? s;
+  return a === b || tail(a) === tail(b);
+}
+
+function fmt(n: number) {
+  return n >= 10_000 ? `${(n / 1000).toFixed(0)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+}
+
 export function ActivityPanel({
   messages,
   status,
   provider,
   subagentEvents,
+  gateway,
 }: {
   messages: readonly EveMessage[];
   status: string;
   provider: string;
   subagentEvents: number;
+  gateway?: GatewayInfo;
 }) {
   const calls = messages.flatMap((m) =>
     m.parts.filter((p): p is EveToolPart => p.type === "tool" && !p.hidden),
@@ -134,6 +158,8 @@ export function ActivityPanel({
           </div>
         </Section>
 
+        {gateway && <GatewaySection gateway={gateway} provider={provider} />}
+
         <Section title="Timeline" count={calls.length}>
           {calls.length === 0 ? (
             <Empty>Tool calls appear here as Maestro works.</Empty>
@@ -155,6 +181,43 @@ export function ActivityPanel({
         <span className="label">Runtime · eve · model {provider}</span>
       </div>
     </div>
+  );
+}
+
+function GatewaySection({ gateway, provider }: { gateway: GatewayInfo; provider: string }) {
+  const onFallback = gateway.lastModel !== undefined && !sameModel(gateway.lastModel, gateway.primary);
+  const u = gateway.usage;
+  return (
+    <Section title={provider === "gateway" ? "AI Gateway" : "Model"}>
+      <div className="flex flex-col gap-1.5 border border-line px-3 py-2.5">
+        <span className="flex items-center justify-between gap-2">
+          <span className="label">{gateway.lastModel ? "Last run" : "Primary"}</span>
+          {onFallback ? (
+            <span className="label !text-foreground">Fallback</span>
+          ) : gateway.lastModel ? (
+            <span className="label">Primary</span>
+          ) : null}
+        </span>
+        <span className="mono truncate text-[12.5px] text-foreground">{gateway.lastModel ?? gateway.primary}</span>
+        {onFallback ? (
+          <span className="mono truncate text-[11px] text-faint">primary {gateway.primary} unavailable</span>
+        ) : gateway.fallbacks.length > 0 ? (
+          <span className="mono truncate text-[11px] text-faint">fallback {gateway.fallbacks.join(" → ")}</span>
+        ) : null}
+      </div>
+      <dl className="grid grid-cols-3 gap-px border border-line bg-line">
+        {[
+          ["Runs", String(gateway.runs)],
+          ["Tokens in/out", u ? `${fmt(u.inputTokens)}/${fmt(u.outputTokens)}` : "—"],
+          ["Cost", u?.costUsd !== undefined ? `$${u.costUsd.toFixed(u.costUsd < 0.01 ? 4 : 2)}` : "—"],
+        ].map(([k, v]) => (
+          <div key={k} className="flex flex-col gap-1 bg-surface px-2.5 py-2">
+            <dt className="label !tracking-[0.1em]">{k}</dt>
+            <dd className="mono text-[12px] text-foreground">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
   );
 }
 

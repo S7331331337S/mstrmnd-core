@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { blockBots } from "@/lib/bot-guard";
 import { createUser } from "@/lib/users";
 import { signSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  const blocked = await blockBots(req);
+  if (blocked) return blocked;
   let body: { email?: string; name?: string; password?: string };
   try {
     body = await req.json();

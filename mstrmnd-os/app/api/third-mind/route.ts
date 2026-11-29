@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { blockBots } from "@/lib/bot-guard";
 import { thirdMind } from "@/agent/lib/third-mind";
 import { getSession } from "@/lib/auth";
 
@@ -20,6 +21,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = await blockBots(req);
+  if (blocked) return blocked;
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 

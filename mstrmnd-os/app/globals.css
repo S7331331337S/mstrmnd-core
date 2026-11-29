@@ -173,9 +173,11 @@ body {
   transition: background-color 240ms ease, color 240ms ease;
 }
 
-:focus-visible {
-  outline: 1px solid var(--foreground);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible {
+    outline: 1px solid var(--foreground);
+    outline-offset: 2px;
+  }
 }
 
 

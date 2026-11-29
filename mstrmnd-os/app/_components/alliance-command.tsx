@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { activeTurn } from "eve/events";
+import { activeTurn, runs, usage } from "eve/events";
 import { useEveAgent } from "eve/react";
 import {
   isUnresumableSessionError,
@@ -12,6 +12,13 @@ import {
 import { browserStorage, useChatSessions } from "@/app/_components/os/chat-sessions";
 import { ChatView } from "@/app/_components/os/chat-view";
 import { textOf } from "@/app/_components/os/transcript";
+import { trackOs } from "@/app/_components/os/analytics";
+import type { GatewayInfo } from "@/app/_components/os/activity-panel";
+
+export interface ModelConfig {
+  primary: string;
+  fallbacks: string[];
+}
 
 /**
  * Persisted Maestro chat. The saved session cursor lives in localStorage
@@ -21,7 +28,15 @@ import { textOf } from "@/app/_components/os/transcript";
  * because `useEveAgent` reads `initialSession` only once. Switching
  * conversations (sidebar / ⌘K) remounts this component via `chatKey`.
  */
-export function AllianceCommand({ provider, firstName }: { provider: string; firstName: string }) {
+export function AllianceCommand({
+  provider,
+  firstName,
+  model,
+}: {
+  provider: string;
+  firstName: string;
+  model: ModelConfig;
+}) {
   const chats = useChatSessions();
   if (!chats.hydrated) {
     return (
@@ -37,13 +52,22 @@ export function AllianceCommand({ provider, firstName }: { provider: string; fir
         onStop={() => {}}
         onNewChat={() => {}}
         respond={() => {}}
+        gateway={{ ...model, runs: 0 }}
       />
     );
   }
-  return <AllianceChat key={chats.chatKey} provider={provider} firstName={firstName} />;
+  return <AllianceChat key={chats.chatKey} provider={provider} firstName={firstName} model={model} />;
 }
 
-function AllianceChat({ provider, firstName }: { provider: string; firstName: string }) {
+function AllianceChat({
+  provider,
+  firstName,
+  model,
+}: {
+  provider: string;
+  firstName: string;
+  model: ModelConfig;
+}) {
   const chats = useChatSessions();
   const { userId, touch, forget, newChat } = chats;
   // Lazy initializer: runs once, on the client (we render only after hydration).
@@ -85,6 +109,18 @@ function AllianceChat({ provider, firstName }: { provider: string; firstName: st
   const firstUserText = firstUser ? textOf(firstUser) : "";
   const entry = chats.sessions.find((s) => s.sessionId === sessionId);
 
+  // AI Gateway telemetry straight from eve's session view: the model each
+  // run actually used (so a fallback is visible) and recorded token usage.
+  const modelRuns = runs(agent.view);
+  const lastModel = [...modelRuns].reverse().find((r) => r.modelId)?.modelId;
+  const total = usage(agent.view).total;
+  const gateway: GatewayInfo = {
+    ...model,
+    runs: modelRuns.length,
+    lastModel,
+    usage: total,
+  };
+
   // Chats saved before the recent list existed (#95 pointer only) join it on resume.
   const known = entry !== undefined;
   useEffect(() => {
@@ -101,15 +137,30 @@ function AllianceChat({ provider, firstName }: { provider: string; firstName: st
       subagentEvents={subagentEvents}
       provider={provider}
       firstName={firstName}
+      gateway={gateway}
       onSend={(value) => {
         if (agent.status !== "idle") return;
+        trackOs("chat_send", {
+          turn: agent.messages.filter((m) => m.role === "user").length + 1,
+        });
         if (agent.messages.length === 0) pendingTitle.current = value;
         else if (sessionId) touch(sessionId);
         void agent.send(value);
       }}
       onStop={() => void agent.cancel()}
-      onNewChat={newChat}
-      respond={(answers) => void agent.respond(answers)}
+      onNewChat={() => newChat("chat-header")}
+      respond={(answers) => {
+        for (const a of answers) {
+          const call = agent.messages
+            .flatMap((m) => m.parts)
+            .find((p) => p.type === "tool" && p.interaction?.interactionId === a.interactionId);
+          trackOs("approval_decision", {
+            decision: a.optionId ?? "text",
+            tool: call && call.type === "tool" ? call.name : "none",
+          });
+        }
+        void agent.respond(answers);
+      }}
     />
   );
 }

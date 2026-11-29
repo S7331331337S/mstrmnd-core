@@ -7,6 +7,8 @@ import { NAV, STARTERS } from "./nav";
 import { focusComposer, relativeTime, useOptionalChatSessions } from "./chat-sessions";
 import { useTheme } from "./theme";
 import { signOut } from "./sign-out";
+import { setUiPreference } from "@/app/_components/classic/ui-switch";
+import { trackOs } from "./analytics";
 
 interface Item {
   id: string;
@@ -19,7 +21,15 @@ interface Item {
 }
 
 /** ⌘K — every destination and action, keyboard-first. */
-export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CommandPalette({
+  open,
+  onClose,
+  canSwitchUi = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  canSwitchUi?: boolean;
+}) {
   const router = useRouter();
   const chats = useOptionalChatSessions();
   const { theme, toggle } = useTheme();
@@ -41,7 +51,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         hint: "Start a fresh conversation with Maestro",
         icon: "plus",
         shortcut: ["⇧", "⌘", "O"],
-        run: close(() => chats?.newChat()),
+        run: close(() => chats?.newChat("cmdk")),
       },
       {
         id: "focus",
@@ -76,7 +86,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         label: s.title || "Untitled conversation",
         hint: relativeTime(s.updatedAt),
         icon: "history",
-        run: close(() => chats?.select(s.sessionId)),
+        run: close(() => chats?.select(s.sessionId, "cmdk")),
       })),
       ...STARTERS.map<Item>((s, i) => ({
         id: `starter:${i}`,
@@ -89,6 +99,22 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           setTimeout(() => focusComposer(s.prompt), 60);
         }),
       })),
+      ...(canSwitchUi
+        ? [
+            {
+              id: "classic",
+              group: "Account",
+              label: "Switch to classic UI",
+              hint: "Preview only · os-redesign flag",
+              icon: "history" as const,
+              run: close(() => {
+                trackOs("ui_switch", { to: "classic" });
+                setUiPreference("classic");
+                window.location.reload();
+              }),
+            },
+          ]
+        : []),
       {
         id: "signout",
         group: "Account",
@@ -98,7 +124,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       },
     ];
     return list;
-  }, [chats, onClose, router, theme, toggle]);
+  }, [canSwitchUi, chats, onClose, router, theme, toggle]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

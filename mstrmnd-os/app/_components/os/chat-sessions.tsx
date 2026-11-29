@@ -18,6 +18,7 @@ import {
   upsertChatIndex,
   type ChatSessionIndexEntry,
 } from "@/lib/chat-session-store";
+import { trackOs } from "./analytics";
 
 export function browserStorage(): Storage | null {
   try {
@@ -45,8 +46,8 @@ interface ChatSessionsValue {
   activeId: string | undefined;
   /** Remount key for the chat view: bumps on switch / new chat. */
   chatKey: string;
-  select: (sessionId: string) => void;
-  newChat: () => void;
+  select: (sessionId: string, source?: string) => void;
+  newChat: (source?: string) => void;
   /** Called by the chat view as the conversation progresses. */
   touch: (sessionId: string, title?: string) => void;
   /** Saved conversation could not be resumed: drop it and start clean. */
@@ -92,7 +93,8 @@ export function ChatSessionsProvider({
   }, [pathname, router]);
 
   const select = useCallback(
-    (sessionId: string) => {
+    (sessionId: string, source = "sidebar") => {
+      trackOs("session_switch", { source });
       saveChatSession(browserStorage(), userId, { sessionId });
       setActiveOverride(sessionId);
       setGeneration((g) => g + 1);
@@ -101,7 +103,8 @@ export function ChatSessionsProvider({
     [userId, goToChat],
   );
 
-  const newChat = useCallback(() => {
+  const newChat = useCallback((source = "unknown") => {
+    trackOs("new_chat", { source });
     saveChatSession(browserStorage(), userId, undefined);
     setActiveOverride(null);
     setGeneration((g) => g + 1);

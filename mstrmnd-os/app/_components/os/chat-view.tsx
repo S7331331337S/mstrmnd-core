@@ -5,7 +5,7 @@ import type { EveMessage, EveToolPart } from "eve/react";
 import { Icon } from "./icons";
 import { Composer } from "./composer";
 import { EmptyState } from "./empty-state";
-import { ActivityPanel } from "./activity-panel";
+import { ActivityPanel, type GatewayInfo } from "./activity-panel";
 import { ThinkingRow, Transcript, type RespondFn } from "./transcript";
 
 export interface ChatViewProps {
@@ -21,6 +21,8 @@ export interface ChatViewProps {
   onStop: () => void;
   onNewChat: () => void;
   respond: RespondFn;
+  /** AI Gateway model / usage telemetry for the Activity panel. */
+  gateway?: GatewayInfo;
   /** Static fixtures (design route): disables the composer side effects. */
   banner?: ReactNode;
 }
@@ -160,6 +162,7 @@ export function ChatView(props: ChatViewProps) {
           status={status}
           provider={props.provider}
           subagentEvents={props.subagentEvents}
+          gateway={props.gateway}
         />
       </aside>
 
@@ -180,6 +183,7 @@ export function ChatView(props: ChatViewProps) {
               status={status}
               provider={props.provider}
               subagentEvents={props.subagentEvents}
+              gateway={props.gateway}
             />
           </aside>
         </div>

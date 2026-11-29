@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isWorkflowPath } from "@/lib/proxy-paths";
+import { isPublicPath, isWorkflowPath } from "@/lib/proxy-paths";
 import { readSessionCookie, verifySession } from "@/lib/session";
 
 /**
@@ -11,7 +11,6 @@ import { readSessionCookie, verifySession } from "@/lib/session";
  * Eve copies host middleware into its Vercel service; Edge runtime is rejected
  * there ("Edge Runtime is not supported in services"), so stay on Node proxy.
  */
-const PUBLIC_PREFIXES = ["/sign-in", "/sign-up", "/api/auth", "/api/board", "/eve", "/field", "/lab"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -22,7 +21,7 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  if (PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+  if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 

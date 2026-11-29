@@ -8,9 +8,17 @@ import {
   GeistPixelTriangle,
   GeistPixelLine,
 } from "geist/font/pixel";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
+const siteUrl =
+  process.env.VERCEL_ENV === "production" || !process.env.VERCEL_BRANCH_URL
+    ? "https://core.mstrmnd.dev"
+    : `https://${process.env.VERCEL_BRANCH_URL}`;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "MSTRMND OS — Alliance",
   description:
     "Multi-Agent Mastermind OS — a private alliance of specialized minds, continuous, coordinated, and built to execute.",
@@ -54,7 +62,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        {/* Vercel Web Analytics + Speed Insights (both enabled on the project). */}
+        <Analytics />
+        <SpeedInsights />
+      </body>
     </html>
   );
 }

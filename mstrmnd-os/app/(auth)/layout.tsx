@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PixelWordmark } from "@/app/_components/pixel-wordmark";
 import { AsciiMark } from "@/app/_components/ascii-mark";
+import { ClassicAuthLayout } from "@/app/_components/classic/auth-layout";
+import { redesignFlag } from "@/lib/flags";
 
 const TENETS = [
   ["Orchestrated", "Maestro hands work to Researcher, Critic and Memory-Keeper."],
@@ -8,7 +10,8 @@ const TENETS = [
   ["Supervised", "Consequential actions stop and wait for your approval."],
 ];
 
-export default function AuthLayout({ children }: LayoutProps<"/">) {
+export default async function AuthLayout({ children }: LayoutProps<"/">) {
+  if (!(await redesignFlag())) return <ClassicAuthLayout>{children}</ClassicAuthLayout>;
   return (
     <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-surface p-10 lg:flex">

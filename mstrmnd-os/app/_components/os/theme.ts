@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { trackOs } from "./analytics";
 
 export type ThemeChoice = "dark" | "light" | "system";
 const KEY = "mstrmnd:theme";
@@ -48,6 +49,7 @@ export function useTheme() {
       // private mode: still apply for this page
     }
     document.documentElement.dataset.theme = resolved(next);
+    trackOs("theme_change", { theme: next });
     window.dispatchEvent(new Event(EVENT));
   }, []);
 

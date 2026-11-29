@@ -10,6 +10,7 @@ import { ChatSessionsProvider, focusComposer, relativeTime, useChatSessions } fr
 import { CommandPalette } from "./command-palette";
 import { useTheme } from "./theme";
 import { signOut } from "./sign-out";
+import { trackOs } from "./analytics";
 
 interface ShellUser {
   userId: string;
@@ -20,10 +21,20 @@ interface ShellUser {
 /** Routes that render edge-to-edge (the chat command center owns its own layout). */
 const FULL_BLEED = new Set(["/", "/design"]);
 
-export function AppShell({ user, children }: { user: ShellUser; children: ReactNode }) {
+export function AppShell({
+  user,
+  canSwitchUi = false,
+  children,
+}: {
+  user: ShellUser;
+  canSwitchUi?: boolean;
+  children: ReactNode;
+}) {
   return (
     <ChatSessionsProvider userId={user.userId}>
-      <ShellFrame user={user}>{children}</ShellFrame>
+      <ShellFrame user={user} canSwitchUi={canSwitchUi}>
+        {children}
+      </ShellFrame>
     </ChatSessionsProvider>
   );
 }
@@ -34,7 +45,15 @@ function isTypingTarget(el: EventTarget | null) {
   return node.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName);
 }
 
-function ShellFrame({ user, children }: { user: ShellUser; children: ReactNode }) {
+function ShellFrame({
+  user,
+  canSwitchUi,
+  children,
+}: {
+  user: ShellUser;
+  canSwitchUi: boolean;
+  children: ReactNode;
+}) {
   const pathname = usePathname();
   const chats = useChatSessions();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -52,10 +71,13 @@ function ShellFrame({ user, children }: { user: ShellUser; children: ReactNode }
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((o) => !o);
+        setPaletteOpen((o) => {
+          if (!o) trackOs("command_palette_open", { source: "shortcut" });
+          return !o;
+        });
       } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
-        chats.newChat();
+        chats.newChat("shortcut");
       } else if (e.key === "/" && !mod && !isTypingTarget(e.target)) {
         e.preventDefault();
         focusComposer();
@@ -70,7 +92,13 @@ function ShellFrame({ user, children }: { user: ShellUser; children: ReactNode }
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-background">
       <aside className="hidden w-[272px] shrink-0 border-r border-line bg-surface lg:flex">
-        <Sidebar user={user} onOpenPalette={() => setPaletteOpen(true)} />
+        <Sidebar
+          user={user}
+          onOpenPalette={() => {
+            trackOs("command_palette_open", { source: "sidebar" });
+            setPaletteOpen(true);
+          }}
+        />
       </aside>
 
       {drawerOpen && (
@@ -83,6 +111,7 @@ function ShellFrame({ user, children }: { user: ShellUser; children: ReactNode }
             <Sidebar
               user={user}
               onOpenPalette={() => {
+                trackOs("command_palette_open", { source: "drawer" });
                 setDrawerOpen(false);
                 setPaletteOpen(true);
               }}
@@ -113,7 +142,10 @@ function ShellFrame({ user, children }: { user: ShellUser; children: ReactNode }
           <div className="flex items-center">
             <button
               type="button"
-              onClick={() => setPaletteOpen(true)}
+              onClick={() => {
+                trackOs("command_palette_open", { source: "header" });
+                setPaletteOpen(true);
+              }}
               className="grid h-10 w-10 place-items-center text-muted-strong hover:text-foreground"
               aria-label="Open command palette"
             >
@@ -121,7 +153,7 @@ function ShellFrame({ user, children }: { user: ShellUser; children: ReactNode }
             </button>
             <button
               type="button"
-              onClick={() => chats.newChat()}
+              onClick={() => chats.newChat("header")}
               className="grid h-10 w-10 place-items-center text-muted-strong hover:text-foreground"
               aria-label="New chat"
             >
@@ -139,7 +171,7 @@ function ShellFrame({ user, children }: { user: ShellUser; children: ReactNode }
         </main>
       </div>
 
-      <CommandPalette open={paletteOpen} onClose={closePalette} />
+      <CommandPalette open={paletteOpen} onClose={closePalette} canSwitchUi={canSwitchUi} />
     </div>
   );
 }
@@ -189,7 +221,7 @@ export function Sidebar({
       <div className="flex flex-col gap-2 p-3">
         <button
           type="button"
-          onClick={() => chats.newChat()}
+          onClick={() => chats.newChat("sidebar")}
           className="group flex h-10 items-center gap-2.5 border border-foreground bg-foreground px-3 text-sm font-medium text-accent-ink transition-opacity hover:opacity-90"
         >
           <Icon name="plus" />
@@ -247,7 +279,7 @@ export function Sidebar({
               <li key={s.sessionId}>
                 <button
                   type="button"
-                  onClick={() => chats.select(s.sessionId)}
+                  onClick={() => chats.select(s.sessionId, "sidebar")}
                   className={`group flex w-full items-center gap-2 px-2 py-2 text-left transition-colors ${
                     active ? "bg-surface-2 text-foreground" : "text-muted hover:bg-surface-2/60 hover:text-foreground"
                   }`}
