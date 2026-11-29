@@ -4,10 +4,26 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "./mcp";
 
-const KEYS = ["MSTRMND_MODEL_PROVIDER", "MSTRMND_ALLOW_ECHO", "NODE_ENV"] as const;
+const KEYS = [
+  "MSTRMND_MODEL_PROVIDER",
+  "MSTRMND_ALLOW_ECHO",
+  "NODE_ENV",
+  "MSTRMND_MODEL",
+  "MSTRMND_MODEL_FALLBACKS",
+  "AI_GATEWAY_API_KEY",
+  "AI_GATEWAY",
+  "VERCEL_OIDC_TOKEN",
+] as const;
+
+/** Well-formed, unexpired JWT so @vercel/oidc accepts the keyless path. */
+function testOidcToken(): string {
+  const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString("base64url");
+  return `${b64({ alg: "none", typ: "JWT" })}.${b64({ exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+}
 
 async function withEnv(env: Partial<Record<(typeof KEYS)[number], string>>, fn: (client: Client) => Promise<void>) {
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
+  const realFetch = globalThis.fetch;
   for (const k of KEYS) delete process.env[k];
   Object.assign(process.env, env);
   const [clientT, serverT] = InMemoryTransport.createLinkedPair();
@@ -19,6 +35,7 @@ async function withEnv(env: Partial<Record<(typeof KEYS)[number], string>>, fn: 
     await client.close();
     await server.close();
   } finally {
+    globalThis.fetch = realFetch;
     for (const k of KEYS) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
@@ -66,3 +83,31 @@ test("echo under NODE_ENV=test: run_agent still works when a provider is explici
     assert.notEqual(res.isError, true);
     assert.match(text(res), /"status"/);
   }));
+
+test("MSTRMND_MODEL_PROVIDER=gateway: run_agent completes through a mocked Gateway (default boundary allows egress)", () =>
+  withEnv(
+    { MSTRMND_MODEL_PROVIDER: "gateway", VERCEL_OIDC_TOKEN: testOidcToken() },
+    async (client) => {
+      const models: string[] = [];
+      globalThis.fetch = (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        models.push(headers.get("ai-language-model-id") ?? "");
+        return new Response(
+          JSON.stringify({
+            content: [{ type: "text", text: "gateway-ok" }],
+            finishReason: "stop",
+            usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            warnings: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch;
+
+      const res = await client.callTool({ name: "run_agent", arguments: { goal: "hello", dryRun: true } });
+      assert.notEqual(res.isError, true, text(res));
+      assert.match(text(res), /"status": "succeeded"/);
+      assert.match(text(res), /gateway-ok/);
+      assert.ok(models.length >= 1, text(res));
+      assert.equal(models[0], "google/gemini-2.5-flash");
+    },
+  ));

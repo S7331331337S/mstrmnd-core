@@ -372,7 +372,7 @@ export async function createMcpServer(): Promise<McpServer> {
     "run_agent",
     {
       description:
-        "Create and dispatch an orchestrator run (default operator-agent). Requires MSTRMND_MODEL_PROVIDER to be configured (no default; echo only under NODE_ENV=test or MSTRMND_ALLOW_ECHO=1).",
+        "Create and dispatch an orchestrator run (default operator-agent). Requires MSTRMND_MODEL_PROVIDER to be configured (no default): gateway (keyless Vercel AI Gateway), openai / openai-compatible, or echo (only under NODE_ENV=test or MSTRMND_ALLOW_ECHO=1).",
       inputSchema: {
         goal: z.string().describe("Run goal"),
         agentId: z

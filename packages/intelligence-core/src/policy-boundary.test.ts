@@ -4,8 +4,10 @@ import { CONSEQUENTIAL_ACTIONS } from "@mstrmnd/schemas";
 import {
   assertBoundary,
   evaluateBoundaryAction,
+  GATEWAY_EGRESS_HOST,
   MissingBoundaryError,
   operatorZeroBoundary,
+  withGatewayEgress,
 } from "./policy-boundary";
 
 const base = operatorZeroBoundary({
@@ -133,4 +135,35 @@ test("non-finite ceilings and invalid cost accounting fail closed", () => {
     assert.equal(evaluateBoundaryAction(base, { toolId: "search_memory", accruedCostUsd: cost }).outcome, "deny");
     assert.equal(evaluateBoundaryAction(base, { toolId: "search_memory", estimatedCostUsd: cost }).outcome, "deny");
   }
+});
+
+test("withGatewayEgress allows model.complete to the AI Gateway host only", () => {
+  assert.equal(
+    evaluateBoundaryAction(base, {
+      toolId: "model.complete",
+      networkDestinations: ["https://ai-gateway.vercel.sh"],
+      estimatedCostUsd: 0.05,
+    }).outcome,
+    "deny",
+  );
+  const opened = withGatewayEgress(base);
+  const allowed = evaluateBoundaryAction(opened, {
+    toolId: "model.complete",
+    networkDestinations: ["https://ai-gateway.vercel.sh"],
+    estimatedCostUsd: 0.05,
+  });
+  assert.equal(allowed.outcome, "allow");
+  assert.ok(opened.networkAllowlist.includes(GATEWAY_EGRESS_HOST));
+  assert.equal(
+    evaluateBoundaryAction(opened, {
+      toolId: "model.complete",
+      networkDestinations: ["https://api.openai.com/v1"],
+      estimatedCostUsd: 0.05,
+    }).outcome,
+    "deny",
+  );
+  // idempotent, and does not invent credentials
+  const again = withGatewayEgress(opened);
+  assert.equal(again.networkAllowlist.filter((h) => h === GATEWAY_EGRESS_HOST).length, 1);
+  assert.deepEqual(again.credentialAllowlist, base.credentialAllowlist);
 });

@@ -287,3 +287,22 @@ function deny(
     ruleIds: ["threat-boundary", rule],
   };
 }
+
+/** Hostname allow-listed when the default boundary is used with the gateway provider. */
+export const GATEWAY_EGRESS_HOST = "ai-gateway.vercel.sh";
+
+/**
+ * Add Vercel AI Gateway egress to a threat boundary. Used only when the
+ * operator has selected `MSTRMND_MODEL_PROVIDER=gateway` and the host did
+ * not supply its own boundary. Does not add credentials (OIDC is keyless).
+ */
+export function withGatewayEgress(boundary: ThreatBoundary): ThreatBoundary {
+  if (boundary.networkAllowlist.includes(GATEWAY_EGRESS_HOST)) return boundary;
+  return {
+    ...boundary,
+    networkAllowlist: [...boundary.networkAllowlist, GATEWAY_EGRESS_HOST],
+    reason: boundary.reason
+      ? `${boundary.reason}; allows Vercel AI Gateway egress for MSTRMND_MODEL_PROVIDER=gateway`
+      : "allows Vercel AI Gateway egress for MSTRMND_MODEL_PROVIDER=gateway",
+  };
+}

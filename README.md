@@ -298,13 +298,17 @@ HTTP routes: `/health`, `/ready`, `/v1/context`, `/v1/doctrine`, `/v1/memory`, `
 Hermes CLI, MCP, and the HTTP host all boot via `createRuntime()` in `@mstrmnd/intelligence-core`. Configure:
 
 - `OBSIDIAN_VAULT_PATH` — vault or operator-pack root
-- `MSTRMND_MODEL_PROVIDER` — **required, no default**: `openai` / `openai-compatible`, or `echo` (offline simulation; allowed only when `NODE_ENV=test` or `MSTRMND_ALLOW_ECHO=1`, fails closed everywhere else including `NODE_ENV` unset and `VERCEL_ENV` preview/production)
+- `MSTRMND_MODEL_PROVIDER` — **required, no default** (including on Vercel): `gateway` (keyless Vercel AI Gateway via project OIDC), `openai` / `openai-compatible`, or `echo` (offline simulation; allowed only when `NODE_ENV=test` or `MSTRMND_ALLOW_ECHO=1`, fails closed everywhere else including `NODE_ENV` unset and `VERCEL_ENV` preview/production)
 - `MSTRMND_MODEL_API_KEY` or `OPENAI_API_KEY` — required when provider is openai*
 - `MSTRMND_MODEL_BASE_URL` — Chat Completions base (default `https://api.openai.com/v1`)
-- `MSTRMND_MODEL_NAME` — model id (default `gpt-4o-mini`)
+- `MSTRMND_MODEL_NAME` — openai / openai-compatible model id (default `gpt-4o-mini`)
+- `MSTRMND_MODEL` — gateway primary model id (default `google/gemini-2.5-flash`)
+- `MSTRMND_MODEL_FALLBACKS` — comma-separated gateway fallback model ids (default `openai/gpt-oss-120b`; set empty to disable)
 - Doctrine: `pnpm doctrine:sync` then pinned `doctrine.pin.json`
 
-Example (real model):
+To enable `run_agent` on the Vercel project `mstrmnd-core-mcp-server`, set `MSTRMND_MODEL_PROVIDER=gateway` on that project (Preview and/or Production) and make sure OIDC is enabled. This repository does not set that env for you. No API key is required: the Gateway call authenticates with the platform OIDC token. The default Operator Zero boundary stays deny-all for other hosts; selecting `gateway` allows egress only to `ai-gateway.vercel.sh`.
+
+Example (real model, OpenAI-compatible):
 
 ```bash
 export MSTRMND_MODEL_PROVIDER=openai
