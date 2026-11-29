@@ -141,3 +141,125 @@ function safeRemove(storage: KeyValueStorage, key: string): void {
     // ignore
   }
 }
+
+// ---------------------------------------------------------------------------
+// Session index (redesign): a short, per-user list of recent conversations so
+// the sidebar and ⌘K can switch between them. Each entry keeps the opaque
+// session id, a short title (the first ~80 chars of the operator's first
+// message, so the list is recognisable) and a last-active timestamp. It lives
+// under the same key prefix, so `clearAllChatSessions` wipes it on sign-out.
+// The transcript itself is never stored here; eve replays it from the server.
+// ---------------------------------------------------------------------------
+
+export interface ChatSessionIndexEntry {
+  readonly sessionId: string;
+  readonly title: string;
+  readonly updatedAt: number;
+}
+
+const INDEX_VERSION = 1;
+export const CHAT_INDEX_LIMIT = 30;
+export const CHAT_TITLE_MAX = 80;
+
+export function chatIndexKey(userId: string): string {
+  return `${CHAT_SESSION_KEY_PREFIX}index:${userId}`;
+}
+
+/** Normalise a message into a one-line sidebar title. */
+export function titleFromText(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (line.length <= CHAT_TITLE_MAX) return line;
+  return `${line.slice(0, CHAT_TITLE_MAX - 1).trimEnd()}…`;
+}
+
+export function loadChatIndex(
+  storage: KeyValueStorage | null | undefined,
+  userId: string,
+): ChatSessionIndexEntry[] {
+  if (!storage || !userId) return [];
+  const key = chatIndexKey(userId);
+  let raw: string | null;
+  try {
+    raw = storage.getItem(key);
+  } catch {
+    return [];
+  }
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as { v?: unknown; items?: unknown };
+    if (parsed && parsed.v === INDEX_VERSION && Array.isArray(parsed.items)) {
+      return parsed.items
+        .filter(
+          (e): e is ChatSessionIndexEntry =>
+            !!e &&
+            typeof e === "object" &&
+            typeof (e as ChatSessionIndexEntry).sessionId === "string" &&
+            (e as ChatSessionIndexEntry).sessionId.length > 0 &&
+            typeof (e as ChatSessionIndexEntry).title === "string" &&
+            typeof (e as ChatSessionIndexEntry).updatedAt === "number",
+        )
+        .map((e) => ({
+          sessionId: e.sessionId,
+          title: titleFromText(e.title),
+          updatedAt: e.updatedAt,
+        }))
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .slice(0, CHAT_INDEX_LIMIT);
+    }
+  } catch {
+    // corrupt JSON: fall through
+  }
+  safeRemove(storage, key);
+  return [];
+}
+
+function writeChatIndex(
+  storage: KeyValueStorage,
+  userId: string,
+  items: ChatSessionIndexEntry[],
+): void {
+  try {
+    storage.setItem(
+      chatIndexKey(userId),
+      JSON.stringify({ v: INDEX_VERSION, items: items.slice(0, CHAT_INDEX_LIMIT) }),
+    );
+  } catch {
+    // best-effort
+  }
+}
+
+/**
+ * Insert or refresh one conversation. An empty `title` keeps the existing
+ * title (so later turns don't rename a chat). Returns the new list.
+ */
+export function upsertChatIndex(
+  storage: KeyValueStorage | null | undefined,
+  userId: string,
+  entry: { sessionId: string; title?: string; updatedAt?: number },
+): ChatSessionIndexEntry[] {
+  if (!storage || !userId || !entry.sessionId) return loadChatIndex(storage, userId);
+  const items = loadChatIndex(storage, userId);
+  const existing = items.find((e) => e.sessionId === entry.sessionId);
+  const title = entry.title ? titleFromText(entry.title) : existing?.title ?? "";
+  const next: ChatSessionIndexEntry = {
+    sessionId: entry.sessionId,
+    title,
+    updatedAt: entry.updatedAt ?? Date.now(),
+  };
+  const rest = items.filter((e) => e.sessionId !== entry.sessionId);
+  const list = [next, ...rest].sort((a, b) => b.updatedAt - a.updatedAt);
+  writeChatIndex(storage, userId, list);
+  return list.slice(0, CHAT_INDEX_LIMIT);
+}
+
+/** Drop one conversation from the list (e.g. it can no longer be resumed). */
+export function removeFromChatIndex(
+  storage: KeyValueStorage | null | undefined,
+  userId: string,
+  sessionId: string,
+): ChatSessionIndexEntry[] {
+  if (!storage || !userId) return [];
+  const list = loadChatIndex(storage, userId).filter((e) => e.sessionId !== sessionId);
+  writeChatIndex(storage, userId, list);
+  return list;
+}

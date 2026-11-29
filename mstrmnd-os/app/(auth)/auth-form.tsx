@@ -22,10 +22,10 @@ export function AuthForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <AsciiMark fit className="-mx-1" />
+      <AsciiMark fit className="-mx-1 lg:hidden" />
       <div className="flex flex-col gap-1">
         <span className="label-legible">{isSignUp ? "Create account" : "Sign in"}</span>
-        <h1 className="display-pixel text-xl font-medium tracking-tight text-foreground">
+        <h1 className="display-pixel text-[28px] leading-tight font-medium tracking-tight text-foreground">
           {isSignUp ? "Assemble your alliance" : "Welcome back"}
         </h1>
         <p className="text-sm text-muted">
@@ -68,7 +68,7 @@ export function AuthForm({
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
               placeholder="Ada Lovelace"
-              className="bg-transparent border border-line px-3 py-2 text-sm placeholder:text-muted outline-none focus:border-foreground focus-visible:ring-1 focus-visible:ring-foreground"
+              className="h-11 bg-surface border border-line-strong px-3 text-[15px] sm:text-sm placeholder:text-muted outline-none focus:border-foreground focus-visible:ring-1 focus-visible:ring-foreground"
             />
           </label>
         )}
@@ -81,7 +81,7 @@ export function AuthForm({
             autoComplete="email"
             required
             placeholder="you@company.com"
-            className="bg-transparent border border-line px-3 py-2 text-sm placeholder:text-muted outline-none focus:border-foreground focus-visible:ring-1 focus-visible:ring-foreground mono"
+            className="h-11 bg-surface border border-line-strong px-3 text-[15px] sm:text-sm placeholder:text-muted outline-none focus:border-foreground focus-visible:ring-1 focus-visible:ring-foreground mono"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -94,7 +94,7 @@ export function AuthForm({
             required
             minLength={8}
             placeholder={isSignUp ? "At least 8 characters" : "Your password"}
-            className="bg-transparent border border-line px-3 py-2 text-sm placeholder:text-muted outline-none focus:border-foreground focus-visible:ring-1 focus-visible:ring-foreground"
+            className="h-11 bg-surface border border-line-strong px-3 text-[15px] sm:text-sm placeholder:text-muted outline-none focus:border-foreground focus-visible:ring-1 focus-visible:ring-foreground"
           />
         </label>
 
@@ -105,7 +105,7 @@ export function AuthForm({
         <button
           type="submit"
           disabled={busy}
-          className="mt-1 display-pixel border border-foreground bg-foreground px-3 py-2 text-sm font-medium text-background hover:bg-foreground/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-foreground"
+          className="mt-2 h-11 display-pixel border border-foreground bg-foreground px-3 text-sm font-medium text-background hover:bg-foreground/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-foreground"
         >
           {busy
             ? isSignUp

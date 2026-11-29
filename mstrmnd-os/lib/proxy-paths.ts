@@ -16,3 +16,28 @@ export const WORKFLOW_PREFIX = "/.well-known/workflow";
 export function isWorkflowPath(pathname: string): boolean {
   return pathname === WORKFLOW_PREFIX || pathname.startsWith(`${WORKFLOW_PREFIX}/`);
 }
+
+/**
+ * Paths the session proxy never gates. `/eve` enforces its own auth against
+ * the session cookie; `/.well-known/vercel` (Flags Explorer discovery)
+ * verifies the Vercel Toolbar's signed token itself; the BotID prefix must
+ * load on the signed-out sign-in page.
+ */
+export const PUBLIC_PREFIXES = [
+  "/sign-in",
+  "/sign-up",
+  "/api/auth",
+  "/api/board",
+  "/eve",
+  "/field",
+  "/lab",
+  "/.well-known/vercel",
+  // Social preview image must be fetchable by unfurlers (Slack, X, iMessage).
+  "/opengraph-image",
+  // Vercel BotID client script + proxy (rewritten to api.vercel.com by withBotId).
+  "/149e9513-01fa-4fb0-aad4-566afd725d1b",
+];
+
+export function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}

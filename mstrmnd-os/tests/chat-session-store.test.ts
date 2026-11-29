@@ -106,3 +106,53 @@ test("classifies unresumable eve errors", () => {
   assert.equal(isUnresumableSessionError({ code: "unauthorized", status: 401 }), false);
   assert.equal(isUnresumableSessionError(new Error("network")), false);
 });
+
+import {
+  chatIndexKey,
+  loadChatIndex,
+  removeFromChatIndex,
+  titleFromText,
+  upsertChatIndex,
+  CHAT_INDEX_LIMIT,
+} from "../lib/chat-session-store";
+
+test("session index: upsert keeps first title, orders by recency, scoped per user", () => {
+  const s = new MemoryStorage();
+  upsertChatIndex(s, "u1", { sessionId: "a", title: "First goal", updatedAt: 1 });
+  upsertChatIndex(s, "u1", { sessionId: "b", title: "Second goal", updatedAt: 2 });
+  // A later turn on "a" without a title bumps recency but keeps its title.
+  const list = upsertChatIndex(s, "u1", { sessionId: "a", updatedAt: 3 });
+  assert.deepEqual(
+    list.map((e) => [e.sessionId, e.title]),
+    [
+      ["a", "First goal"],
+      ["b", "Second goal"],
+    ],
+  );
+  assert.deepEqual(loadChatIndex(s, "u2"), []);
+  assert.deepEqual(
+    removeFromChatIndex(s, "u1", "a").map((e) => e.sessionId),
+    ["b"],
+  );
+});
+
+test("session index: titles are one line and capped; list is capped", () => {
+  assert.equal(titleFromText("  hello \n  world  "), "hello world");
+  assert.ok(titleFromText("x".repeat(500)).length <= 80);
+  const s = new MemoryStorage();
+  for (let i = 0; i < CHAT_INDEX_LIMIT + 5; i++) {
+    upsertChatIndex(s, "u1", { sessionId: `s${i}`, title: `t${i}`, updatedAt: i });
+  }
+  assert.equal(loadChatIndex(s, "u1").length, CHAT_INDEX_LIMIT);
+});
+
+test("session index: corrupt records are dropped and sign-out clears the index", () => {
+  const s = new MemoryStorage();
+  s.setItem(chatIndexKey("u1"), "{not json");
+  assert.deepEqual(loadChatIndex(s, "u1"), []);
+  assert.equal(s.getItem(chatIndexKey("u1")), null);
+  upsertChatIndex(s, "u1", { sessionId: "a", title: "t" });
+  saveChatSession(s, "u1", { sessionId: "a" });
+  clearAllChatSessions(s);
+  assert.equal(s.length, 0);
+});

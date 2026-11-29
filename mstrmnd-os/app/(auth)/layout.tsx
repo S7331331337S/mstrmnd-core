@@ -1,21 +1,59 @@
 import Link from "next/link";
 import { PixelWordmark } from "@/app/_components/pixel-wordmark";
+import { AsciiMark } from "@/app/_components/ascii-mark";
+import { ClassicAuthLayout } from "@/app/_components/classic/auth-layout";
+import { redesignFlag } from "@/lib/flags";
 
-export default function AuthLayout({ children }: LayoutProps<"/">) {
+const TENETS = [
+  ["Orchestrated", "Maestro hands work to Researcher, Critic and Memory-Keeper."],
+  ["Remembered", "A shared Third-Mind carries context across every session."],
+  ["Supervised", "Consequential actions stop and wait for your approval."],
+];
+
+export default async function AuthLayout({ children }: LayoutProps<"/">) {
+  if (!(await redesignFlag())) return <ClassicAuthLayout>{children}</ClassicAuthLayout>;
   return (
-    <div className="min-h-full flex flex-col">
-      <header className="border-b border-line">
-        <div className="mx-auto max-w-6xl w-full px-6 h-14 flex items-center">
+    <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-surface p-10 lg:flex">
+        <div className="dot-grid fade-mask-b pointer-events-none absolute inset-0 opacity-60" />
+        <Link href="/" className="relative flex items-center gap-3">
+          <span className="h-2 w-2 rounded-full bg-accent pulse" />
+          <PixelWordmark animate={false} />
+          <span className="label-legible">/ OS</span>
+        </Link>
+        <div className="relative flex max-w-[560px] flex-col gap-8">
+          <AsciiMark fit tagline="intelligence layer · not the model" />
+          <p className="display-pixel text-[28px] leading-[1.15] text-foreground">
+            A private alliance of specialized minds. Continuous, coordinated, built to execute.
+          </p>
+          <ul className="grid grid-cols-3 gap-6">
+            {TENETS.map(([t, d]) => (
+              <li key={t} className="flex flex-col gap-1.5 border-t border-line-strong pt-3">
+                <span className="label-legible !text-foreground">{t}</span>
+                <span className="text-[13px] leading-relaxed text-muted">{d}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <span className="label-legible relative">Human approval is a hard stop</span>
+      </aside>
+
+      <div className="flex min-h-dvh flex-col">
+        <header className="flex h-14 items-center px-6 lg:hidden">
           <Link href="/" className="flex items-center gap-3">
             <span className="h-2 w-2 rounded-full bg-accent pulse" />
             <PixelWordmark animate={false} />
-            <span className="label-legible hidden sm:inline">/ OS</span>
+            <span className="label-legible">/ OS</span>
           </Link>
-        </div>
-      </header>
-      <main className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-sm">{children}</div>
-      </main>
+        </header>
+        <main className="flex flex-1 items-center justify-center px-6 py-10">
+          <div className="rise w-full max-w-sm">{children}</div>
+        </main>
+        <footer className="flex items-center justify-between px-6 pb-6 lg:px-10">
+          <span className="label-legible">MSTRMND OS</span>
+          <span className="label-legible hidden sm:inline">eve · AI Gateway · Vercel Workflows</span>
+        </footer>
+      </div>
     </div>
   );
 }

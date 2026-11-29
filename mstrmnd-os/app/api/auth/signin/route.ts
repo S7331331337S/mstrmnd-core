@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { blockBots } from "@/lib/bot-guard";
 import { authenticate } from "@/lib/users";
 import { signSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 import { corsPreflight, withCors } from "@/lib/cors";
@@ -17,6 +18,8 @@ function wantsBearerToken(bodyClient: string | undefined, req: NextRequest): boo
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = await blockBots(req);
+  if (blocked) return withCors(blocked);
   let body: { email?: string; password?: string; client?: string };
   try {
     body = await req.json();
