@@ -144,6 +144,12 @@ test("gateway is accepted without an API key and does not default on Vercel", ()
     assert.equal(process.env.AI_GATEWAY, undefined);
   }));
 
+test("gateway policy declares a credential id only when a key is already set", () =>
+  withEnv({ AI_GATEWAY_API_KEY: "test-key" }, () => {
+    const provider = resolveModelProvider("gateway");
+    assert.deepEqual(provider.policy?.credentialIds, ["ai-gateway-api-key"]);
+  }));
+
 test("MSTRMND_MODEL_PROVIDER=gateway resolves from env without a key", () =>
   withEnv({ MSTRMND_MODEL_PROVIDER: "gateway" }, () => {
     const provider = resolveModelProvider();

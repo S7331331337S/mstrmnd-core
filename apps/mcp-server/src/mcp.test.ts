@@ -12,7 +12,14 @@ const KEYS = [
   "MSTRMND_MODEL_FALLBACKS",
   "AI_GATEWAY_API_KEY",
   "AI_GATEWAY",
+  "VERCEL_OIDC_TOKEN",
 ] as const;
+
+/** Well-formed, unexpired JWT so @vercel/oidc accepts the keyless path. */
+function testOidcToken(): string {
+  const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString("base64url");
+  return `${b64({ alg: "none", typ: "JWT" })}.${b64({ exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+}
 
 async function withEnv(env: Partial<Record<(typeof KEYS)[number], string>>, fn: (client: Client) => Promise<void>) {
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
@@ -79,7 +86,7 @@ test("echo under NODE_ENV=test: run_agent still works when a provider is explici
 
 test("MSTRMND_MODEL_PROVIDER=gateway: run_agent completes through a mocked Gateway (default boundary allows egress)", () =>
   withEnv(
-    { MSTRMND_MODEL_PROVIDER: "gateway", AI_GATEWAY_API_KEY: "test-key" },
+    { MSTRMND_MODEL_PROVIDER: "gateway", VERCEL_OIDC_TOKEN: testOidcToken() },
     async (client) => {
       const models: string[] = [];
       globalThis.fetch = (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {

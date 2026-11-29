@@ -23,6 +23,7 @@ coordination are what persist.
 | Durable execution | Workflow SDK, `mstrmnd-os/workflows/**` | eve's file-backed local world (`.eve/.workflow-data`) on a mounted volume, or a Workflow world package | `MSTRMND_WORKFLOW_WORLD` (build time) |
 | Code execution | approval-gated `execute_code` | Docker / just-bash backends behind `agent/sandbox.ts` | `MSTRMND_SANDBOX` |
 | Model access | `agent/lib/model.ts` | Self-operated OpenAI-compatible gateway (LiteLLM, Portkey, vLLM, Ollama), or a direct provider SDK | `MSTRMND_MODEL_BASE_URL` / `MSTRMND_PROVIDER` |
+| Core / MCP model access | `packages/intelligence-core/src/model-provider.ts` (`ai`, Vercel AI Gateway when `MSTRMND_MODEL_PROVIDER=gateway`) | `openai` / `openai-compatible` (self-hosted Chat Completions via `MSTRMND_MODEL_BASE_URL` and a key), or `echo` in tests. Domain code talks only to `ModelProvider`. | `MSTRMND_MODEL_PROVIDER` |
 | Data | `mstrmnd-os/lib/db.ts` | Already portable — any Postgres via `DATABASE_URL` | connection string |
 | Auth | `lib/session.ts` (JWT via `jose`), `agent/channels/eve.ts` | Already portable — no platform identity provider; `AUTH_SECRET` is ours | — |
 | Mobile client | `mstrmnd-alliance` | Points at a configurable base URL, never a baked-in domain | `EXPO_PUBLIC_MSTRMND_API_URL` |
@@ -156,6 +157,9 @@ cannot reach the runtime.
 | `MSTRMND_MODEL_BASE_URL` | unset | Self-hosted OpenAI-compatible gateway; wins over the AI Gateway |
 | `MSTRMND_MODEL_API_KEY` | unset | Credential for that gateway |
 | `MSTRMND_PROVIDER` | precedence | `compatible` \| `gateway` \| `anthropic` \| `openai` \| `xai` \| `perplexity` |
+| `MSTRMND_MODEL_PROVIDER` | no default | intelligence-core / MCP: `gateway` (keyless OIDC on Vercel), `openai` / `openai-compatible`, or `echo` (test / explicit opt-in only) |
+| `MSTRMND_MODEL` | `google/gemini-2.5-flash` (core gateway) | Gateway primary model id (also the OS / Board default when set) |
+| `MSTRMND_MODEL_FALLBACKS` | `openai/gpt-oss-120b` (core gateway) | Comma-separated Gateway fallback model ids; empty disables |
 | `MSTRMND_VGPU_MCP_URL` | `https://vgpu.sh/api/mcp` | vgpu docs/examples MCP (modern HTTP `2026-07-28`); eve 0.38's MCP client still speaks legacy initialize, so Maestro uses `agent/lib/vgpu-mcp.ts` instead of `defineMcpClientConnection` |
 | `DATABASE_URL` | file-backed dev store | Any Postgres |
 | `AUTH_SECRET` | — | Shared by the app and the agent; required in every environment |

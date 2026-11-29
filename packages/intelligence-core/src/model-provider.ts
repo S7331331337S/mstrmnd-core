@@ -203,8 +203,9 @@ export class GatewayProvider implements ModelProvider {
     );
     this.policy = {
       networkDestinations: [GATEWAY_NETWORK_DESTINATION],
-      // OIDC is injected by the platform; no credential id is required.
-      credentialIds: [],
+      // Keyless OIDC declares no credential. If a key is already in the
+      // environment, declare it so the boundary can require an explicit allow.
+      credentialIds: gatewayKey() ? ["ai-gateway-api-key"] : [],
       estimatedCostUsd:
         config.estimatedCostUsd ??
         (env("MSTRMND_MODEL_CALL_BUDGET_USD")
