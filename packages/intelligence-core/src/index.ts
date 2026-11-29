@@ -47,7 +47,16 @@ export type {
 export {
   EchoProvider,
   OpenAICompatibleProvider,
+  GatewayProvider,
+  DEFAULT_GATEWAY_MODEL,
+  DEFAULT_GATEWAY_FALLBACK,
+  DEFAULT_GATEWAY_CALL_BUDGET_USD,
+  GATEWAY_HOST,
+  GATEWAY_NETWORK_DESTINATION,
+  MODEL_PROVIDER_IDS,
   assertEchoAllowed,
+  gatewayFallbacks,
+  gatewayModelId,
   isEchoAllowed,
   resolveModelProvider,
 } from "./model-provider";
@@ -56,6 +65,7 @@ export type {
   ModelMessage,
   ModelCompleteOptions,
   OpenAICompatibleConfig,
+  GatewayProviderConfig,
 } from "./model-provider";
 export {
   Orchestrator,
@@ -75,6 +85,8 @@ export {
   assertBoundary,
   evaluateBoundaryAction,
   operatorZeroBoundary,
+  withGatewayEgress,
+  GATEWAY_EGRESS_HOST,
   MissingBoundaryError,
   BoundaryViolationError,
 } from "./policy-boundary";

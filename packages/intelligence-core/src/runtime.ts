@@ -12,7 +12,7 @@ import {
   type ModelProvider,
 } from "./model-provider";
 import { Orchestrator, OPERATOR_AGENT } from "./orchestrator";
-import { operatorZeroBoundary } from "./policy-boundary";
+import { operatorZeroBoundary, withGatewayEgress } from "./policy-boundary";
 import { loadIdentity, EMPTY_IDENTITY } from "./identity-loader";
 import type { IdentityModel } from "@mstrmnd/schemas";
 import type { WriteApprover } from "./write-approval";
@@ -113,23 +113,36 @@ export async function createRuntime(
     get provider() {
       return getProvider();
     },
-    createOrchestrator: (opts) =>
-      new Orchestrator({
-        context,
-        memory,
-        workspace,
-        provider: getProvider(),
-        repoRoot,
-        dryRun: opts?.dryRun,
-        writeApprover: opts?.writeApprover,
-        boundary: config.boundary ?? operatorZeroBoundary({
+    createOrchestrator: (opts) => {
+      const provider = getProvider();
+      const base =
+        config.boundary ??
+        operatorZeroBoundary({
           toolsAllowlist: [...OPERATOR_AGENT.toolsAllowlist],
           filesystemScope: workspace.listMounts().map((m) => ({
             mountId: m.id,
             pathPrefix: "",
           })),
-        }),
-      }),
+        });
+      // Selecting gateway is an explicit operator choice. The default
+      // Operator Zero boundary is deny-all egress, so without this the
+      // MCP/Hermes entrypoints could never complete a Gateway call.
+      // A host-supplied boundary is left unchanged.
+      const boundary =
+        config.boundary == null && provider.id === "gateway"
+          ? withGatewayEgress(base)
+          : base;
+      return new Orchestrator({
+        context,
+        memory,
+        workspace,
+        provider,
+        repoRoot,
+        dryRun: opts?.dryRun,
+        writeApprover: opts?.writeApprover,
+        boundary,
+      });
+    },
   };
 }
 
