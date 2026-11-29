@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { clearAllChatSessions } from "@/lib/chat-session-store";
 
 export function UserMenu({ email, name }: { email: string; name: string }) {
   const router = useRouter();
@@ -19,6 +20,11 @@ export function UserMenu({ email, name }: { email: string; name: string }) {
         onClick={async () => {
           setBusy(true);
           await fetch("/api/auth/signout", { method: "POST" });
+          try {
+            clearAllChatSessions(window.localStorage);
+          } catch {
+            // storage unavailable: nothing saved to clear
+          }
           router.replace("/sign-in");
           router.refresh();
         }}

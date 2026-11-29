@@ -34,7 +34,7 @@ export default async function Page() {
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.6fr_1fr] gap-6">
-        <AllianceCommand />
+        <AllianceCommand userId={session?.userId ?? ""} />
 
         <aside className="border border-line bg-surface">
           <div className="flex items-center justify-between border-b border-line px-4 h-10">
