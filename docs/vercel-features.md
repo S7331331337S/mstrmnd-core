@@ -15,7 +15,7 @@ env var; `AI_GATEWAY_API_KEY` is intentionally absent (Gateway runs on OIDC).
 
 | Environment | Default | How to change |
 |---|---|---|
-| Production | **classic** UI | `MSTRMND_UI_REDESIGN=1` in the prod env (Steele's call), or a per-browser Toolbar override for team members. The `mstrmnd-ui` cookie is ignored in prod. |
+| Production | **redesign** since 2026-11-29 (`MSTRMND_UI_REDESIGN=1`, approved by Steele) | Roll back by removing `MSTRMND_UI_REDESIGN` from the Production env and redeploying, or use a per-browser Toolbar override (team members). The `mstrmnd-ui` cookie and the ⌘K switch are ignored/hidden in prod. |
 | Preview / dev | **redesign** | ⌘K → "Switch to classic UI", or "Try the new UI →" in the classic footer (cookie `mstrmnd-ui`), or Toolbar → Flags, or `MSTRMND_UI_REDESIGN=0`. |
 
 The classic UI is the pre-redesign `main` UI, kept verbatim under
