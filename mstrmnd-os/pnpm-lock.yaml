@@ -9,26 +9,26 @@ importers:
   .:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.106
-        version: 4.0.106(zod@4.6.7)
+        specifier: ^4.0.108
+        version: 4.0.108(zod@4.6.7)
       '@ai-sdk/openai':
-        specifier: ^4.0.119
-        version: 4.0.119(zod@4.6.7)
+        specifier: ^4.0.123
+        version: 4.0.123(zod@4.6.7)
       '@ai-sdk/openai-compatible':
-        specifier: ^3.0.93
-        version: 3.0.93(zod@4.6.7)
+        specifier: ^3.0.94
+        version: 3.0.94(zod@4.6.7)
       '@ai-sdk/perplexity':
-        specifier: ^5.0.36
-        version: 5.0.36(zod@4.6.7)
+        specifier: ^5.0.37
+        version: 5.0.37(zod@4.6.7)
       '@ai-sdk/xai':
-        specifier: ^5.0.47
-        version: 5.0.47(zod@4.6.7)
+        specifier: ^5.0.50
+        version: 5.0.50(zod@4.6.7)
       ai:
-        specifier: ^7.0.174
-        version: 7.0.174(zod@4.6.7)
+        specifier: ^7.0.181
+        version: 7.0.181(zod@4.6.7)
       eve:
-        specifier: ^1.0.2
-        version: 1.0.2(@nuxt/kit@4.6.4(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2))(ai@7.0.174(zod@4.6.7))(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: ^1.5.0
+        version: 1.5.0(@nuxt/kit@4.6.4(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2))(ai@7.0.181(zod@4.6.7))(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       geist:
         specifier: ^1.9.2
         version: 1.9.2(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -51,8 +51,8 @@ importers:
         specifier: ^0.6.0
         version: 0.6.0
       workflow:
-        specifier: ^5.6.0
-        version: 5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.1(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@swc/cli@0.8.1(@swc/core@1.15.3(@swc/helpers@0.5.23))(chokidar@5.0.0))(@swc/core@1.15.3(@swc/helpers@0.5.23))(@swc/helpers@0.5.23)(@typescript/typescript6@6.0.2)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rolldown@1.3.2)(ws@8.23.0)
+        specifier: ^5.8.0
+        version: 5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.1(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@swc/cli@0.8.1(@swc/core@1.15.3(@swc/helpers@0.5.23))(chokidar@5.0.0))(@swc/core@1.15.3(@swc/helpers@0.5.23))(@swc/helpers@0.5.23)(@typescript/typescript6@6.0.2)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rolldown@1.3.2)(ws@8.23.0)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -99,38 +99,38 @@ importers:
 
 packages:
 
-  '@ai-sdk/anthropic@4.0.106':
-    resolution: {integrity: sha512-CKqIoPG91+uqmZxxxQEaS2anQlDxA+4UPeYB0TgcHAit1HZgx0m2y9JJ7QwJVYmgBuZHO1OXowMovV0kwvrTcQ==}
+  '@ai-sdk/anthropic@4.0.108':
+    resolution: {integrity: sha512-v31c9j/7A0Z+CTeqgi6TGEWimBAh7a/tHQQCa0z0oIZP6UyGQN7GR3RqzGOVs+pGwwkXz5uSakbEK6Rht2m5pw==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/gateway@4.0.147':
-    resolution: {integrity: sha512-YcSoS+8eKwpv6qivp79ZPnPhXU+0tLhO9tQKzoUIbNTF9WJUtGa1jvEbf+JJ3fcq9mg7GJ2Nbox0io/hRFAv1g==}
+  '@ai-sdk/gateway@4.0.154':
+    resolution: {integrity: sha512-7noB6L/iZ55MRey35rrcbB/J+rAeyRafhJP6G/+/CkOSHxrcdFeMEbtvdIuXTr5S+AAMMQpka+xnD4zVwn04Sw==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/openai-compatible@3.0.93':
-    resolution: {integrity: sha512-6/eIx/Y0/4xt6ncUovieFp5HFa0+LW1hy8TcgJQonBJ+5qZpdK5zqdBZ6RRoQ8cSSpuQC6X5kYhzDKrom9Q7+g==}
+  '@ai-sdk/openai-compatible@3.0.94':
+    resolution: {integrity: sha512-UY2AE3/QT110AMpiBoBOBXlUJJG8NAL61y8yID6X8dPe9RjRy9QPfW9XdrifEnTOEM5MdEJP+A4Mf+NTJ93g4A==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/openai@4.0.119':
-    resolution: {integrity: sha512-cPpdDct9hUGXvX0gXWU+fxGfmcUaaVYbUpL/nGDshbAuWzb57s9xnhpZoikKrCGfISYbxIzd3rZVyBkJCIqrnA==}
+  '@ai-sdk/openai@4.0.123':
+    resolution: {integrity: sha512-6BazIkzKXr48DtdYKIBfYnyg5ecW77fkIZGJNC/wvVBx7LsELMXgvvWW2C0/kAjh+441g6osdDANpKQ4LKZxaw==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/perplexity@5.0.36':
-    resolution: {integrity: sha512-WF5hHV6UlSNSVXcwes/UBsJ4PSOu+Ju1G9/X532ia8BmzwcuYPLHRmJTwXOOD5xC8tBdUcJx4HaaT+uTnPWVQA==}
+  '@ai-sdk/perplexity@5.0.37':
+    resolution: {integrity: sha512-RnaMfC/dB0P1WGr5qrFDkH1m2IaopkMpybTIsWAULt4Axb8zS8RAz70WilutmahqpvmDOv0kknwK9AO6aFqczA==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/provider-utils@5.0.82':
-    resolution: {integrity: sha512-9s3Le9LsTR0exy14H8SERw4uMgFhiP0yJVoLefzfQCnnptj71noYh1AoVEsjfJjmMH1y16+1OqBVTDpTpU6M3Q==}
+  '@ai-sdk/provider-utils@5.0.83':
+    resolution: {integrity: sha512-5lInsmNnh64eKi2L3fQjPy5VnV2y69lwyGnZ3vfz82Tlkgy8pWsvYueUrSJGxi8gXOM67jB9tN7LtDjjEFsNLQ==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -139,8 +139,8 @@ packages:
     resolution: {integrity: sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w==}
     engines: {node: '>=22'}
 
-  '@ai-sdk/xai@5.0.47':
-    resolution: {integrity: sha512-ytO5phgZMyyLVeLD5X8zIgYJ4bAzHM17vSPGQ0dt21jnCHkb8DEG+lOyRRDxpq4nk2T0jSzn8jICvZNsvsYsSg==}
+  '@ai-sdk/xai@5.0.50':
+    resolution: {integrity: sha512-6Rpox6yDf8F9WrT2uennrdOdRtdXtmzHZkxZCz7wEkbnr4+yP48mfIOXUiUEOD/KlB1RXPI12SN3fK+puudVcQ==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -1709,14 +1709,14 @@ packages:
   '@webgpu/types@0.1.74':
     resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
 
-  '@workflow/astro@5.0.10':
-    resolution: {integrity: sha512-bi2mr5BqRTWy/7yX3SAn19f5vLrE0oqB/engPGNZBkQXnY0AQ/2aQjaz6kVdAbwSmpYZnZ2UWIz+8yjDdhLVGg==}
+  '@workflow/astro@5.0.15':
+    resolution: {integrity: sha512-sM6ZqbfMsmRw3TMqFD7Bi47h6lFDW7X4A0xDvJPYvCZl8f4KR4dpbYmAHxb0+TgSVYa6q3RN1SwGrk7Uy+4Wvg==}
 
-  '@workflow/builders@5.1.1':
-    resolution: {integrity: sha512-f1BWHFg+fEA8+uUAnZi8ZfC7yuyhobWCXnQ+2+GToOz+pF79Diy2qzUmBoRslD6rkWInxMWQDFqfDfCaLA1GVg==}
+  '@workflow/builders@5.1.6':
+    resolution: {integrity: sha512-Be0eTJMbFM70Bd2m5ZbJe9NpuMFVVDFS+YyjppoCe9zPZK6dHYYmR2wkUo2NBScNujkLn5UQ5KcjlpsVgmYGjw==}
 
-  '@workflow/cli@5.1.1':
-    resolution: {integrity: sha512-2Ydi7SHwyqZTCxnwtNIjyU5MEXjJr/QD8bfZgZ55k9Qnz34FTeaFsM96wxM+PKArrdkofBpjE7hpD81MEpTQ0A==}
+  '@workflow/cli@5.3.3':
+    resolution: {integrity: sha512-lN2ic2IBEOHEDCgX5Ig18gaMZwSXwuYUxQsuO2Uxs6I6SXDlbrPZmKUx7S2DjXE7wpG0bz5aDsjtYmnDvnpCkA==}
     hasBin: true
     peerDependencies:
       typescript: '>=5.0.0'
@@ -1724,19 +1724,19 @@ packages:
       typescript:
         optional: true
 
-  '@workflow/core@5.6.0':
-    resolution: {integrity: sha512-tmhQhARgnlTkhmuS3ougW2YPx3uXTgul8fhgXsr7XH2gV+QHhDymN3L20igWfjAxdPbRO9G8XTa4Q2ltdEetvg==}
+  '@workflow/core@5.8.0':
+    resolution: {integrity: sha512-eAEewxeTHCLntqqE43eDy/ilJVTOm3+3nnLyZA5r6Onc5WPRgaD/hCu9T65ujCOpIDGVdR0wEKT75tGMheCwag==}
     peerDependencies:
       '@opentelemetry/api': '1'
     peerDependenciesMeta:
       '@opentelemetry/api':
         optional: true
 
-  '@workflow/errors@5.1.2':
-    resolution: {integrity: sha512-Kpbr0XG6f6CMtuIrfY42ACrD4Bw7UcoLLX2K19isAjI7i6kNki4qyOQt0KnQlT+ddeYl4mO7ovonwjoBfMHXZw==}
+  '@workflow/errors@5.2.0':
+    resolution: {integrity: sha512-/28JCglvnJblUfbvj5bAH57UJYekI9h74hIUQ2PwiZYYSTKqlisqwOtdAnXwsOpoZ1hIhXODad/Dgz1tsU8PiQ==}
 
-  '@workflow/nest@5.1.8':
-    resolution: {integrity: sha512-NHzDYbWWTZxPdyq9+Hqt48W6VqM9uR2My+hV7sORykDcXq1+ovk9NWcRlSmMVaxiTvEa0aVlIKrCLrmegCx3Xw==}
+  '@workflow/nest@5.1.13':
+    resolution: {integrity: sha512-7GH7FgZDI9NG9ExkI6U4JbF/O1t7LG4MuFm2z/i/bLDfHF/nhNP2Fd4B8td7sRNl9ujCj/PGKbOOSSnwFPsgIg==}
     hasBin: true
     peerDependencies:
       '@nestjs/common': '>=10.0.0'
@@ -1753,56 +1753,56 @@ packages:
       '@swc/core':
         optional: true
 
-  '@workflow/next@5.1.1':
-    resolution: {integrity: sha512-zHzBzZbQTcNXf1uDN9bRy6GQhe63UYvYLo/U3IjBNcPU30Q+qbB4a88R289u5ENvvSLX2AsruK7zneeHDu0uqg==}
+  '@workflow/next@5.1.6':
+    resolution: {integrity: sha512-WxJZAdwAa5Q6s5CM2lfpZIr4ZgWxYgOIjZpJx2oonegw7sEnkj3Oe4dT4DR5nKTBRS2D/M1nH9SHVFzOG6MlWg==}
     peerDependencies:
       next: '>13'
     peerDependenciesMeta:
       next:
         optional: true
 
-  '@workflow/nitro@5.0.10':
-    resolution: {integrity: sha512-OnWzMnZ64WHVkrVWQCkM2au3i68I9DFHnOx92rzkk/0NzueryKPby5XBEtcacfZq0wcpRn2DokInT0CpwGaoPA==}
+  '@workflow/nitro@5.0.15':
+    resolution: {integrity: sha512-Yqw0KkOb9oJ7TvFdnIHRR3DynxJQZWcxyuQSxq3QyRl8GTpe9v9d3szcSvELgSEZz9kW+8EImDLMmzmD6Y93kQ==}
 
-  '@workflow/nuxt@5.0.10':
-    resolution: {integrity: sha512-KTaLWaPsttvQMKXJeLRjKG4zT2sc6wa385VUX/Z4811iEstdt+/4lJFK/LBkB7wst2gOmTgfTK3ru838HMX76g==}
+  '@workflow/nuxt@5.0.15':
+    resolution: {integrity: sha512-2zgrFBfV0XnGNo/mORVYYblmo1qUyrsmEtO8mXMFye9+JICswLeIOrSogk5resSa3OPkl0auAo8VAKXuUmoRRQ==}
 
-  '@workflow/rollup@5.0.10':
-    resolution: {integrity: sha512-t+WBy0RE5ytT9PTgbE+8K2nh1+o0tVYjBt773KObM2a0Y9R2TTosx9uTWtJw+sCoVCBeFXSuBSCkFw+wNo4daw==}
+  '@workflow/rollup@5.0.15':
+    resolution: {integrity: sha512-5OwYPTJt11oN6znV/O/tFrKLkwntARKFitF1TvGPseMQjQdJlJB68Pcm9FpESUvu4N7wHq7BYwp1+o8GopSjlw==}
 
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
 
-  '@workflow/serde@5.0.0':
-    resolution: {integrity: sha512-78smVK/ejx/MIrjOwqAH14jGZkGBIO3u3B6u6WhWOyfjBJWl21xyHdsh0gFsncD96HlavCTbsWg/pN7MLSnrbw==}
+  '@workflow/serde@5.0.1':
+    resolution: {integrity: sha512-l+r76+MhsNuES8fBCMT87twZxjdLiTwfRMg7V4ZJazOS81xgzmIVS8bX5z5XD/wmyQ2uVMIVstpkZqhyYU1KZw==}
 
-  '@workflow/sveltekit@5.0.10':
-    resolution: {integrity: sha512-drFWMjw5ejxnQQ33PqWt/TfiiQecW2rR0htR5+0jP9UvgRe1PmRpQFzPooiWLG/pPcC3d5BGyNmVuEs+twLL+g==}
+  '@workflow/sveltekit@5.0.15':
+    resolution: {integrity: sha512-aCAj4Bd7Pi886hI5Y8dGUExOUFJScYSWwlWwqiVPLpVA9Ttvj0OeGI6CJ9BhHHRGc0NuJArRt3GAxSWwROvvsw==}
 
-  '@workflow/swc-plugin@5.0.1':
-    resolution: {integrity: sha512-uO6u9nWJKGrD3x9F9GhkwYwIIHJXrBO5xXiAePizLuWXoBSt7NlLKTmoOBgPQcN58j5m3pyWh+ZEeqK5x1g3Sg==}
+  '@workflow/swc-plugin@5.0.2':
+    resolution: {integrity: sha512-aYAANg9F5+QSAAtrmkPCWMFrwDVKTj170CjtnfoTmVxRjyc0fV0KcsfNAWe8ZCmRNfTOl+/uXj8GlhlBYOMgUQ==}
     peerDependencies:
       '@swc/core': 1.15.3
 
-  '@workflow/typescript-plugin@5.0.0':
-    resolution: {integrity: sha512-OklEiKRYbehA2q8wNG9CZE3iwBP93meLbAWbd8n8QTAByEc09iliJ5Tjsvw4s8r1GssrSLeokb+VKUbHiykiUA==}
+  '@workflow/typescript-plugin@5.0.1':
+    resolution: {integrity: sha512-NAjQpmiihDKsRh5Ywd1P0Xg9D6LN6otM3s1Il/80o2Cn4vmVMFtstdcG0JmM9OiGYxDkIY8T2xZSJB5MupMCtw==}
     peerDependencies:
       typescript: '>=5.0.0'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@workflow/utils@5.1.0':
-    resolution: {integrity: sha512-i92ygn9QdT2tCi+O+11nKuwlZBgSk4sEAh/U5w6dJ7UZupfXVgRgcXn1KdMDMNUWyY1Ml5ZhKMaul5S0ME3Q3g==}
+  '@workflow/utils@5.1.1':
+    resolution: {integrity: sha512-Ew38LKcOoO3Lg1uxB6bCykJICNgRoUbscks8YqNbDRa8IX+wJe+ZqA9a2RGaXgDCXYId+v0wMVAj8iKGtv3XNA==}
 
-  '@workflow/vite@5.0.10':
-    resolution: {integrity: sha512-g8PiqpK77A+qoYhkO0EgTaJC4CpPIRFDDeZ9xjIS/U+TWGIfBz/TkivFI7t7ugyWkeAr6b/IPvQ5SILK5QS0/g==}
+  '@workflow/vite@5.0.15':
+    resolution: {integrity: sha512-zKuHMFbCTE1ieIhWmTqcq0oJiPwWkkFdvc+Qsa/pH2hJDDXC/Xs58UsUSIMc83FTQpHt8GwYkvR+Yv8UxsINtw==}
 
-  '@workflow/web@5.1.1':
-    resolution: {integrity: sha512-yK052W4pI6Fn2sJvcUq/8vnAbhGelsu+lpadV+1CnPuGG6aw81FypbDsAjiU/LMeiMBEuUF1ba3jYla8SLpoYw==}
+  '@workflow/web@5.3.3':
+    resolution: {integrity: sha512-dcEnnRkFZD7q9CQ/l9rs60nGXRxjXaHWLBN6aRBOUZQgQjzateLk01LuuIpmv9FvPB5RASzWHRWD2d5b43Y82w==}
 
-  '@workflow/world-local@5.4.0':
-    resolution: {integrity: sha512-VhhCnTUGSvcPsef1rxBPgMhurJACtmTeYDWuXhJaaCQJ/T1/K/Zk1lXaobB1CtnOAjDGYo6ma271b71Le7vJGA==}
+  '@workflow/world-local@5.6.0':
+    resolution: {integrity: sha512-H+WSLqEoOFAtuT4G2p/sTcguJ58xaD3dlB9SqjkfjEz9tk1pvKJBh7Nkqo/LfM30Pq/4SE5cYLbnIkO3OmlpTw==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@opentelemetry/api': '1'
@@ -1810,16 +1810,16 @@ packages:
       '@opentelemetry/api':
         optional: true
 
-  '@workflow/world-vercel@5.6.0':
-    resolution: {integrity: sha512-2FCRPHIU7uxReOlvMyk8bnVfs0FpsLaPEVYh1MrgZt/F0AWBoqvtnYPmomKqw6+AE0haF0OHotoivj0IXYzU6A==}
+  '@workflow/world-vercel@5.8.0':
+    resolution: {integrity: sha512-Qkzo8IpZdLHGhtdI5gTrNz00P30RNhJYaecP6V8YmGIFBS8nY2/vvNnlv4Qc6BYfQX3YcOiSdTUPfy2n0Zjj6A==}
     peerDependencies:
       '@opentelemetry/api': '1'
     peerDependenciesMeta:
       '@opentelemetry/api':
         optional: true
 
-  '@workflow/world@5.2.1':
-    resolution: {integrity: sha512-JiedaDeY8OVgQKgeXfVY7ARgpZTKAkU+nRQFXhLqEu1bH5vKJgRwDGvmQxAH0Ich8xlawjSbriy9+aiSqKRVrg==}
+  '@workflow/world@5.4.0':
+    resolution: {integrity: sha512-PudtlSGr+yTJKFG0tHRpt0CSlPgVvwm9WzueDcRKWZCs4dvcy+2jNjYWTZzRYdc5eCOwY3zBI4/nlxDjNpVj7Q==}
 
   '@xhmikosr/archive-type@8.1.0':
     resolution: {integrity: sha512-EXOjEbnZFE5c/nFMf4FOrEURVanzHpnkPYmnmr78u02/8hAhE0FMq8p9TK1IM0/bFr5VcyBUY0gfLm8f7dKy+Q==}
@@ -1871,8 +1871,8 @@ packages:
     engines: {node: '>=0.4.0'}
     hasBin: true
 
-  ai@7.0.174:
-    resolution: {integrity: sha512-AgTvnOZW0UFSUnw8A8CPbH749C/lgkyVzF9h5ZAIsLb1kNeifl5R/srnkOieMpUw4gS/RL35UyyRSFpXXP2JFA==}
+  ai@7.0.181:
+    resolution: {integrity: sha512-b38KYt7tb/dZkujHZTlLWmhohj2bVbWsZQwAJ8Lt6O2hC8saFfIUEFl1U3RwS8tbQ3cL9nAUpeJiiwhsHuBT3w==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -2483,8 +2483,8 @@ packages:
     resolution: {integrity: sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==}
     engines: {node: '>=0.10.0'}
 
-  eve@1.0.2:
-    resolution: {integrity: sha512-isoZ/zG5En2xyJ3/6X2hjw6NlaBv82rvY/NmawK9iAZ+7Fdt1xA+RWGvnT7qzTHbOzuQop5rPKJSHavtRvJK/Q==}
+  eve@1.5.0:
+    resolution: {integrity: sha512-LXy9WDAtGR82qQC5X+NmyHBTh8fuYWlsna5Aj6aHYpVYB+DCAWJ/9DdNYyQYYr2fLOqOKWhwIQLTZYGkMQ1/NQ==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -2499,6 +2499,7 @@ packages:
       just-bash: ^3.6.0
       next: ^16.0.0
       react: ^19.0.0
+      solid-js: ^2.0.0
       svelte: ^5.0.0
       vite: ^8.3.3
       vue: ^3.5.0
@@ -2522,6 +2523,8 @@ packages:
       next:
         optional: true
       react:
+        optional: true
+      solid-js:
         optional: true
       svelte:
         optional: true
@@ -4119,8 +4122,8 @@ packages:
   wordwrap@1.0.0:
     resolution: {integrity: sha512-gvVzJFlPycKc5dZN4yPkP8w7Dc37BtP1yczEneOb4uq34pXZcvrtRTmWV8W+Ume+XCxKgbjM+nevkyFPMybd4Q==}
 
-  workflow@5.6.0:
-    resolution: {integrity: sha512-VjfFCD5kY/lrKT14M1IyQ57MfwMgRPg8fUhzOA8TFpeHz68jgR6HJCgmgynum+l+7+xdVZ8S3GNLXJ3y+Rbl+Q==}
+  workflow@5.8.0:
+    resolution: {integrity: sha512-RnYV9aQ5S57RUpyJhlEFoinSsAaHmjmqL4bt6FJB4Sx9aaNzX7BXDqx0wrVpXNxMfAT7iblP7nP/+0p5SyiD4A==}
     hasBin: true
     peerDependencies:
       '@opentelemetry/api': '1'
@@ -4197,38 +4200,38 @@ packages:
 
 snapshots:
 
-  '@ai-sdk/anthropic@4.0.106(zod@4.6.7)':
+  '@ai-sdk/anthropic@4.0.108(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.39
-      '@ai-sdk/provider-utils': 5.0.82(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.6.7)
       zod: 4.6.7
 
-  '@ai-sdk/gateway@4.0.147(zod@4.6.7)':
+  '@ai-sdk/gateway@4.0.154(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.39
-      '@ai-sdk/provider-utils': 5.0.82(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.6.7)
       '@vercel/oidc': 3.2.0
       zod: 4.6.7
 
-  '@ai-sdk/openai-compatible@3.0.93(zod@4.6.7)':
+  '@ai-sdk/openai-compatible@3.0.94(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.39
-      '@ai-sdk/provider-utils': 5.0.82(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.6.7)
       zod: 4.6.7
 
-  '@ai-sdk/openai@4.0.119(zod@4.6.7)':
+  '@ai-sdk/openai@4.0.123(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.39
-      '@ai-sdk/provider-utils': 5.0.82(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.6.7)
       zod: 4.6.7
 
-  '@ai-sdk/perplexity@5.0.36(zod@4.6.7)':
+  '@ai-sdk/perplexity@5.0.37(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.39
-      '@ai-sdk/provider-utils': 5.0.82(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.6.7)
       zod: 4.6.7
 
-  '@ai-sdk/provider-utils@5.0.82(zod@4.6.7)':
+  '@ai-sdk/provider-utils@5.0.83(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.39
       '@standard-schema/spec': 1.1.0
@@ -4240,10 +4243,10 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@ai-sdk/xai@5.0.47(zod@4.6.7)':
+  '@ai-sdk/xai@5.0.50(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.39
-      '@ai-sdk/provider-utils': 5.0.82(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.6.7)
       zod: 4.6.7
 
   '@alloc/quick-lru@5.3.0': {}
@@ -5548,11 +5551,11 @@ snapshots:
 
   '@webgpu/types@0.1.74': {}
 
-  '@workflow/astro@5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
+  '@workflow/astro@5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
     dependencies:
-      '@workflow/builders': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/rollup': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/vite': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/builders': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/rollup': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/vite': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -5561,13 +5564,13 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/builders@5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
+  '@workflow/builders@5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
     dependencies:
       '@swc/core': 1.15.3(@swc/helpers@0.5.23)
-      '@workflow/core': 5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
-      '@workflow/errors': 5.1.2
-      '@workflow/swc-plugin': 5.0.1(@swc/core@1.15.3(@swc/helpers@0.5.23))
-      '@workflow/utils': 5.1.0
+      '@workflow/core': 5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
+      '@workflow/errors': 5.2.0
+      '@workflow/swc-plugin': 5.0.2(@swc/core@1.15.3(@swc/helpers@0.5.23))
+      '@workflow/utils': 5.1.1
       acorn: 8.19.0
       builtin-modules: 5.5.0
       chalk: 5.6.2
@@ -5584,19 +5587,19 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/cli@5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(@typescript/typescript6@6.0.2)(ws@8.23.0)':
+  '@workflow/cli@5.3.3(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(@typescript/typescript6@6.0.2)(ws@8.23.0)':
     dependencies:
       '@oclif/core': 4.11.4
       '@oclif/plugin-help': 6.2.37
       '@vercel/cli-auth': 0.0.1
-      '@workflow/builders': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/core': 5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
-      '@workflow/errors': 5.1.2
-      '@workflow/utils': 5.1.0
-      '@workflow/web': 5.1.1
-      '@workflow/world': 5.2.1
-      '@workflow/world-local': 5.4.0
-      '@workflow/world-vercel': 5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)
+      '@workflow/builders': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/core': 5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
+      '@workflow/errors': 5.2.0
+      '@workflow/utils': 5.1.1
+      '@workflow/web': 5.3.3
+      '@workflow/world': 5.4.0
+      '@workflow/world-local': 5.6.0
+      '@workflow/world-vercel': 5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)
       boxen: 8.0.1
       chalk: 5.6.2
       dotenv: 17.4.2
@@ -5616,18 +5619,18 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/core@5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)':
+  '@workflow/core@5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@standard-schema/spec': 1.1.0
       '@types/ms': 2.1.0
       '@vercel/functions': 3.11.3(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
-      '@workflow/errors': 5.1.2
-      '@workflow/serde': 5.0.0
-      '@workflow/utils': 5.1.0
-      '@workflow/world': 5.2.1
-      '@workflow/world-local': 5.4.0
-      '@workflow/world-vercel': 5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)
+      '@workflow/errors': 5.2.0
+      '@workflow/serde': 5.0.1
+      '@workflow/utils': 5.1.1
+      '@workflow/world': 5.4.0
+      '@workflow/world-local': 5.6.0
+      '@workflow/world-vercel': 5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)
       acorn: 8.19.0
       devalue: 6.0.3
       ms: 2.1.3
@@ -5642,17 +5645,17 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/errors@5.1.2':
+  '@workflow/errors@5.2.0':
     dependencies:
-      '@workflow/utils': 5.1.0
-      '@workflow/world': 5.2.1
+      '@workflow/utils': 5.1.1
+      '@workflow/world': 5.4.0
       ms: 2.1.3
 
-  '@workflow/nest@5.1.8(@aws-sdk/credential-provider-web-identity@3.972.49)(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.1(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@swc/cli@0.8.1(@swc/core@1.15.3(@swc/helpers@0.5.23))(chokidar@5.0.0))(@swc/core@1.15.3(@swc/helpers@0.5.23))(@swc/helpers@0.5.23)(ws@8.23.0)':
+  '@workflow/nest@5.1.13(@aws-sdk/credential-provider-web-identity@3.972.49)(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.1(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@swc/cli@0.8.1(@swc/core@1.15.3(@swc/helpers@0.5.23))(chokidar@5.0.0))(@swc/core@1.15.3(@swc/helpers@0.5.23))(@swc/helpers@0.5.23)(ws@8.23.0)':
     dependencies:
-      '@workflow/builders': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/swc-plugin': 5.0.1(@swc/core@1.15.3(@swc/helpers@0.5.23))
-      '@workflow/utils': 5.1.0
+      '@workflow/builders': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/swc-plugin': 5.0.2(@swc/core@1.15.3(@swc/helpers@0.5.23))
+      '@workflow/utils': 5.1.1
       esbuild: 0.28.2
       pathe: 2.0.3
     optionalDependencies:
@@ -5668,12 +5671,12 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/next@5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ws@8.23.0)':
+  '@workflow/next@5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ws@8.23.0)':
     dependencies:
       '@swc/core': 1.15.3(@swc/helpers@0.5.23)
-      '@workflow/builders': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/core': 5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
-      '@workflow/swc-plugin': 5.0.1(@swc/core@1.15.3(@swc/helpers@0.5.23))
+      '@workflow/builders': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/core': 5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
+      '@workflow/swc-plugin': 5.0.2(@swc/core@1.15.3(@swc/helpers@0.5.23))
       ignore: 7.0.14
       semver: 7.8.6
       watchpack: 2.6.4
@@ -5687,13 +5690,13 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/nitro@5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
+  '@workflow/nitro@5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
     dependencies:
-      '@workflow/builders': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/core': 5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
-      '@workflow/rollup': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/vite': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/web': 5.1.1
+      '@workflow/builders': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/core': 5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
+      '@workflow/rollup': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/vite': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/web': 5.3.3
       pathe: 2.0.3
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
@@ -5703,10 +5706,10 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/nuxt@5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2)(ws@8.23.0)':
+  '@workflow/nuxt@5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2)(ws@8.23.0)':
     dependencies:
       '@nuxt/kit': 4.6.4(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2)
-      '@workflow/nitro': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/nitro': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@nuxt/schema'
@@ -5725,11 +5728,11 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/rollup@5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
+  '@workflow/rollup@5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
     dependencies:
       '@swc/core': 1.15.3(@swc/helpers@0.5.23)
-      '@workflow/builders': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/swc-plugin': 5.0.1(@swc/core@1.15.3(@swc/helpers@0.5.23))
+      '@workflow/builders': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/swc-plugin': 5.0.2(@swc/core@1.15.3(@swc/helpers@0.5.23))
       exsolve: 1.2.0
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
@@ -5741,14 +5744,14 @@ snapshots:
 
   '@workflow/serde@4.1.0': {}
 
-  '@workflow/serde@5.0.0': {}
+  '@workflow/serde@5.0.1': {}
 
-  '@workflow/sveltekit@5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
+  '@workflow/sveltekit@5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
     dependencies:
       '@sveltejs/load-config': 0.2.3
-      '@workflow/builders': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/rollup': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/vite': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/builders': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/rollup': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/vite': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
       fs-extra: 11.4.1
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
@@ -5758,21 +5761,21 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/swc-plugin@5.0.1(@swc/core@1.15.3(@swc/helpers@0.5.23))':
+  '@workflow/swc-plugin@5.0.2(@swc/core@1.15.3(@swc/helpers@0.5.23))':
     dependencies:
       '@swc/core': 1.15.3(@swc/helpers@0.5.23)
 
-  '@workflow/typescript-plugin@5.0.0(@typescript/typescript6@6.0.2)':
+  '@workflow/typescript-plugin@5.0.1(@typescript/typescript6@6.0.2)':
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@workflow/utils@5.1.0':
+  '@workflow/utils@5.1.1':
     dependencies:
       ms: 2.1.3
 
-  '@workflow/vite@5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
+  '@workflow/vite@5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)':
     dependencies:
-      '@workflow/builders': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/builders': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
       - '@opentelemetry/api'
@@ -5781,31 +5784,31 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@workflow/web@5.1.1':
+  '@workflow/web@5.3.3':
     dependencies:
-      '@workflow/world-local': 5.4.0
+      '@workflow/world-local': 5.6.0
       srvx: 0.12.8
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@workflow/world-local@5.4.0':
+  '@workflow/world-local@5.6.0':
     dependencies:
-      '@workflow/errors': 5.1.2
-      '@workflow/utils': 5.1.0
-      '@workflow/world': 5.2.1
+      '@workflow/errors': 5.2.0
+      '@workflow/utils': 5.1.1
+      '@workflow/world': 5.4.0
       async-sema: 3.1.1
       ulid: 3.0.2
       undici: 7.30.2
       zod: 4.6.7
 
-  '@workflow/world-vercel@5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)':
+  '@workflow/world-vercel@5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)':
     dependencies:
       '@vercel/functions': 3.11.3(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
       '@vercel/oidc': 3.2.0
       '@vercel/queue': 0.11.0
-      '@workflow/errors': 5.1.2
-      '@workflow/utils': 5.1.0
-      '@workflow/world': 5.2.1
+      '@workflow/errors': 5.2.0
+      '@workflow/utils': 5.1.1
+      '@workflow/world': 5.4.0
       cbor-x: 1.6.9
       ulid: 3.0.2
       undici: 7.30.2
@@ -5816,8 +5819,9 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@workflow/world@5.2.1':
+  '@workflow/world@5.4.0':
     dependencies:
+      '@workflow/utils': 5.1.1
       ulid: 3.0.2
       zod: 4.6.7
 
@@ -5930,11 +5934,11 @@ snapshots:
 
   acorn@8.19.0: {}
 
-  ai@7.0.174(zod@4.6.7):
+  ai@7.0.181(zod@4.6.7):
     dependencies:
-      '@ai-sdk/gateway': 4.0.147(zod@4.6.7)
+      '@ai-sdk/gateway': 4.0.154(zod@4.6.7)
       '@ai-sdk/provider': 4.0.39
-      '@ai-sdk/provider-utils': 5.0.82(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.6.7)
       zod: 4.6.7
 
   ajv@6.15.0:
@@ -6730,9 +6734,9 @@ snapshots:
 
   esutils@2.0.3: {}
 
-  eve@1.0.2(@nuxt/kit@4.6.4(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2))(ai@7.0.174(zod@4.6.7))(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  eve@1.5.0(@nuxt/kit@4.6.4(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2))(ai@7.0.181(zod@4.6.7))(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
-      ai: 7.0.174(zod@4.6.7)
+      ai: 7.0.181(zod@4.6.7)
       nitro: 3.0.261103-rc
       rolldown: 1.3.2
       undici: 8.12.4
@@ -8485,20 +8489,20 @@ snapshots:
 
   wordwrap@1.0.0: {}
 
-  workflow@5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.1(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@swc/cli@0.8.1(@swc/core@1.15.3(@swc/helpers@0.5.23))(chokidar@5.0.0))(@swc/core@1.15.3(@swc/helpers@0.5.23))(@swc/helpers@0.5.23)(@typescript/typescript6@6.0.2)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rolldown@1.3.2)(ws@8.23.0):
+  workflow@5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.1(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@swc/cli@0.8.1(@swc/core@1.15.3(@swc/helpers@0.5.23))(chokidar@5.0.0))(@swc/core@1.15.3(@swc/helpers@0.5.23))(@swc/helpers@0.5.23)(@typescript/typescript6@6.0.2)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rolldown@1.3.2)(ws@8.23.0):
     dependencies:
-      '@workflow/astro': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/cli': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(@typescript/typescript6@6.0.2)(ws@8.23.0)
-      '@workflow/core': 5.6.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
-      '@workflow/errors': 5.1.2
-      '@workflow/nest': 5.1.8(@aws-sdk/credential-provider-web-identity@3.972.49)(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.1(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@swc/cli@0.8.1(@swc/core@1.15.3(@swc/helpers@0.5.23))(chokidar@5.0.0))(@swc/core@1.15.3(@swc/helpers@0.5.23))(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/next': 5.1.1(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ws@8.23.0)
-      '@workflow/nitro': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/nuxt': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2)(ws@8.23.0)
-      '@workflow/rollup': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/sveltekit': 5.0.10(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
-      '@workflow/typescript-plugin': 5.0.0(@typescript/typescript6@6.0.2)
-      '@workflow/utils': 5.1.0
+      '@workflow/astro': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/cli': 5.3.3(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(@typescript/typescript6@6.0.2)(ws@8.23.0)
+      '@workflow/core': 5.8.0(@aws-sdk/credential-provider-web-identity@3.972.49)(ws@8.23.0)
+      '@workflow/errors': 5.2.0
+      '@workflow/nest': 5.1.13(@aws-sdk/credential-provider-web-identity@3.972.49)(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.1(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@swc/cli@0.8.1(@swc/core@1.15.3(@swc/helpers@0.5.23))(chokidar@5.0.0))(@swc/core@1.15.3(@swc/helpers@0.5.23))(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/next': 5.1.6(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(next@16.4.5(@babel/core@7.29.7)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ws@8.23.0)
+      '@workflow/nitro': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/nuxt': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.3.2)(ws@8.23.0)
+      '@workflow/rollup': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/sveltekit': 5.0.15(@aws-sdk/credential-provider-web-identity@3.972.49)(@swc/helpers@0.5.23)(ws@8.23.0)
+      '@workflow/typescript-plugin': 5.0.1(@typescript/typescript6@6.0.2)
+      '@workflow/utils': 5.1.1
       ms: 2.1.3
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
