@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { activeTurn } from "eve/events";
 import { useEveAgent } from "eve/react";
 import { AsciiMark } from "@/app/_components/ascii-mark";
+import {
+  isUnresumableSessionError,
+  loadChatSession,
+  saveChatSession,
+  type SavedChatSession,
+} from "@/lib/chat-session-store";
 
 function textOf(message: {
   parts: readonly { type: string; text?: string }[];
@@ -14,8 +20,81 @@ function textOf(message: {
     .join("");
 }
 
-export function AllianceCommand() {
-  const agent = useEveAgent();
+function browserStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const noopSubscribe = () => () => {};
+
+/**
+ * Persisted Maestro chat. The saved session cursor lives in localStorage
+ * (per user), so the conversation is restored from eve's durable session
+ * after a remount — switching nav tabs, reloading, or the browser discarding
+ * a background tab. We wait for hydration before creating the eve store,
+ * because `useEveAgent` reads `initialSession` only once.
+ */
+export function AllianceCommand({ userId }: { userId: string }) {
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+  // Bumped to remount a fresh store when a saved session can't be resumed.
+  const [generation, setGeneration] = useState(0);
+
+  if (!hydrated) return <ChatShell status="loading" />;
+  return (
+    <AllianceChat
+      key={`${userId}:${generation}`}
+      userId={userId}
+      onUnresumable={() => {
+        saveChatSession(browserStorage(), userId, undefined);
+        setGeneration((g) => g + 1);
+      }}
+    />
+  );
+}
+
+function ChatShell({ status }: { status: string }) {
+  return (
+    <section className="flex flex-col border border-line bg-surface">
+      <div className="flex min-h-10 items-center justify-between border-b border-line px-4 py-2">
+        <span className="label-grid">Command · Maestro</span>
+        <span className="label">{status}</span>
+      </div>
+      <div className="h-[min(420px,55dvh)] sm:h-[420px]" />
+    </section>
+  );
+}
+
+function AllianceChat({
+  userId,
+  onUnresumable,
+}: {
+  userId: string;
+  onUnresumable: () => void;
+}) {
+  // Lazy initializer: runs once, on the client (we render only after hydration).
+  const [saved] = useState<SavedChatSession | null>(() =>
+    loadChatSession(browserStorage(), userId),
+  );
+  const agent = useEveAgent({
+    ...(saved ? { initialSession: saved, resume: true } : {}),
+    onSessionChange: (session) => {
+      saveChatSession(browserStorage(), userId, session);
+    },
+    onError: (error) => {
+      // An expired/stranded/foreign session can't be replayed: drop the
+      // pointer and start clean rather than leaving a dead chat on screen.
+      if (saved && agent.messages.length === 0 && isUnresumableSessionError(error)) {
+        onUnresumable();
+      }
+    },
+  });
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   // eve 1.0: status is "idle" | "busy" | "resuming"; whether a turn can be
@@ -44,6 +123,16 @@ export function AllianceCommand() {
           />
           {agent.status}
           {subagentEvents > 0 ? ` · ${subagentEvents} subagent events` : ""}
+          {agent.messages.length > 0 && !isBusy && (
+            <button
+              type="button"
+              onClick={() => agent.newSession()}
+              className="label-grid ml-2 border border-line px-2 py-0.5 hover:text-foreground"
+              title="Start a new conversation"
+            >
+              New chat
+            </button>
+          )}
         </span>
       </div>
 
@@ -51,7 +140,9 @@ export function AllianceCommand() {
         ref={scrollRef}
         className="flex h-[min(420px,55dvh)] flex-col gap-4 overflow-y-auto px-4 py-4 sm:h-[420px]"
       >
-        {agent.messages.length === 0 ? (
+        {agent.messages.length === 0 && agent.status === "resuming" ? (
+          <span className="label pulse">Restoring conversation…</span>
+        ) : agent.messages.length === 0 ? (
           <div className="text-muted text-sm leading-relaxed">
             <AsciiMark className="mb-4 opacity-90" tagline="alliance standing by" />
             <p className="display-pixel text-foreground mb-2">The alliance is standing by.</p>
