@@ -26,23 +26,5 @@ function getDeps(): Deps {
   return deps;
 }
 
-export const GET = async (req: Request) => {
-  if (new URL(req.url).searchParams.get("diag") === "1" && briefExtractorEnabled()) {
-    // TEMP DIAGNOSTIC (to be removed): Runtime Cache round trip.
-    const out: Record<string, unknown> = {};
-    const { getCache } = await import("@vercel/functions");
-    for (const [label, ttl, key] of [["ttl600", 600, "k:a"], ["ttl90000", 90000, "k:b"], ["ttl40000", 40000, "k:c"]] as const) {
-      try {
-        const c = getCache({ namespace: "labs-brief-extractor" });
-        const prev = await c.get(key);
-        await c.set(key, (typeof prev === "number" ? prev : 0) + 1, { ttl, tags: ["labs-brief-extractor"], name: "daily-cap" });
-        out[label] = { prev, after: await c.get(key) };
-      } catch (e) {
-        out[label] = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 160) : "unknown";
-      }
-    }
-    return Response.json(out);
-  }
-  return handleGet(req, getDeps());
-};
+export const GET = (req: Request) => handleGet(req, getDeps());
 export const POST = (req: Request) => handlePost(req, getDeps());
