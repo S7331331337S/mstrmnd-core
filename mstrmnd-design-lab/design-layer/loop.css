@@ -1,0 +1,187 @@
+/*
+ * Seamless looping gradients.
+ *
+ * Time is mapped onto a circle so frame N equals frame 0: a registered
+ * custom property `--angle` is animated 0deg → 360deg (linear, infinite).
+ * That is θ = 2π (t mod T) / T. The last colour stop equals the first, so
+ * the join is invisible, and the browser can rotate it on the GPU with no JS.
+ *
+ * Linear pans: the image is two copies of a closed ramp (A … A … A) sized at
+ * 200%, then background-position travels exactly one period.
+ *
+ * Frozen under prefers-reduced-motion.
+ *
+ * Lives in its own file so the colour pass can keep editing tokens, the hero,
+ * sign-in and effects.css without colliding.
+ */
+
+@property --angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes spin-angle {
+  to {
+    --angle: 360deg;
+  }
+}
+
+@keyframes pan-loop {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+/* Closed ramps — last stop is the first stop. */
+.loop-conic,
+.loop-ring,
+.loop-ring::after,
+[data-knob] .knob-ring {
+  --angle: 0deg;
+}
+
+.loop-conic {
+  background: conic-gradient(
+    from var(--angle) in oklch increasing hue,
+    var(--spectrum-1),
+    var(--spectrum-2),
+    var(--spectrum-3),
+    var(--spectrum-4),
+    var(--spectrum-5),
+    var(--spectrum-1)
+  );
+}
+
+/* Two periods of A→…→A so a 0%→100% pan on a 200%-wide image is one cycle. */
+.loop-linear {
+  background-image: linear-gradient(
+    90deg in oklch increasing hue,
+    var(--spectrum-1),
+    var(--spectrum-2),
+    var(--spectrum-3),
+    var(--spectrum-4),
+    var(--spectrum-5),
+    var(--spectrum-1),
+    var(--spectrum-2),
+    var(--spectrum-3),
+    var(--spectrum-4),
+    var(--spectrum-5),
+    var(--spectrum-1)
+  );
+  background-size: 200% 100%;
+  background-position: 0% 50%;
+}
+
+/*
+ * 1px spinning ring. Punches the fill with a content-box mask (or, for
+ * elements that already own ::before/::after, use the padding-box / border-box
+ * background trick via the modifier class).
+ */
+.loop-ring {
+  position: relative;
+  isolation: isolate;
+}
+.loop-ring::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  pointer-events: none;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--angle) in oklch increasing hue,
+    var(--spectrum-1),
+    var(--spectrum-2),
+    var(--spectrum-3),
+    var(--spectrum-4),
+    var(--spectrum-5),
+    var(--spectrum-1)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Padding-box / border-box ring, for cases that can't use a pseudo. */
+.loop-ring-box {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(
+        from var(--angle) in oklch increasing hue,
+        var(--spectrum-1),
+        var(--spectrum-2),
+        var(--spectrum-3),
+        var(--spectrum-4),
+        var(--spectrum-5),
+        var(--spectrum-1)
+      )
+      border-box;
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+/* Hardware knob: mint ↔ chrome ↔ mint ring in the recessed well. */
+[data-knob] .knob-ring {
+  position: absolute;
+  inset: 4px;
+  border-radius: 999px;
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--angle) in oklch,
+    oklch(0.86 0.12 170),
+    oklch(0.78 0.02 210),
+    oklch(0.96 0 0),
+    oklch(0.78 0.02 210),
+    oklch(0.86 0.12 170)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.55;
+  filter: drop-shadow(0 0 6px oklch(0.86 0.12 170 / 0.45));
+  transition: opacity 160ms ease, filter 160ms ease;
+}
+[data-knob]:focus-within .knob-ring,
+[data-knob][data-active] .knob-ring {
+  opacity: 1;
+  filter: drop-shadow(0 0 10px oklch(0.86 0.12 170 / 0.7));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loop-conic,
+  .loop-ring::after,
+  .loop-ring-box,
+  [data-knob] .knob-ring {
+    animation: spin-angle 4.5s linear infinite;
+  }
+  .loop-linear {
+    animation: pan-loop 8s linear infinite;
+  }
+  [data-knob]:focus-within .knob-ring,
+  [data-knob][data-active] .knob-ring {
+    animation-duration: 2.4s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loop-conic,
+  .loop-ring::after,
+  .loop-ring-box,
+  .loop-linear,
+  [data-knob] .knob-ring {
+    animation: none !important;
+  }
+  /* The gradient itself stays closed, just no longer turns. */
+  [data-knob] .knob-ring {
+    opacity: 0.7;
+  }
+}

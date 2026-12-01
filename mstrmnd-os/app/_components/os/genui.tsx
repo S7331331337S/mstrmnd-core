@@ -102,7 +102,7 @@ function Frame({
   children: React.ReactNode;
 }) {
   return (
-    <section className="genui prism-card pop" data-genui>
+    <section className={`genui prism-card pop ${live ? "loop-ring" : ""}`} data-genui>
       <header className={`flex items-center gap-2.5 border-b border-line px-3 py-2 ${live ? "sweep" : ""}`}>
         <Icon name={icon} size={13} className="text-muted-strong" />
         <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{title}</span>
