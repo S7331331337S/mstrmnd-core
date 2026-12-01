@@ -28,7 +28,7 @@ function usePrefersReducedMotion() {
 export function ChromeField({
   className = "",
   pointer = true,
-  film = 1.35,
+  film = 1.85,
   speed = 1,
 }: {
   className?: string;
@@ -43,8 +43,12 @@ export function ChromeField({
   const glsl = useMemo(() => chromeFieldGlsl(film, speed), [film, speed]);
   const ready = status.state === "ready" && !failed && !reducedMotion;
 
+  // Don't emit `relative` when the caller asked for `absolute`/`fixed`:
+  // Tailwind source order (not class string order) would otherwise keep
+  // `relative`, collapse the box, and hide the field (zero height).
+  const positioned = /\b(?:absolute|fixed|sticky)\b/.test(className);
   return (
-    <div className={`relative overflow-hidden bg-background ${className}`} aria-hidden>
+    <div className={`${positioned ? "" : "relative "}overflow-hidden bg-background ${className}`} aria-hidden>
       <div className="oil-slick absolute inset-0" />
       {!reducedMotion && (
         <ShaderCanvas

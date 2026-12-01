@@ -198,33 +198,29 @@ select:focus-visible {
 .oil-slick {
   background-color: var(--background);
   background-image:
-    radial-gradient(
-      ellipse 70% 55% at 18% 28%,
-      color-mix(in oklch, var(--chrome) 18%, transparent),
-      transparent 58%
+    radial-gradient(ellipse 30% 24% at 22% 30%, color-mix(in oklch, var(--spectrum-1) 90%, transparent), transparent 58%),
+    radial-gradient(ellipse 28% 22% at 72% 22%, color-mix(in oklch, var(--spectrum-2) 88%, transparent), transparent 56%),
+    radial-gradient(ellipse 32% 26% at 50% 64%, color-mix(in oklch, var(--spectrum-3) 92%, transparent), transparent 58%),
+    radial-gradient(ellipse 26% 22% at 84% 58%, color-mix(in oklch, var(--spectrum-4) 90%, transparent), transparent 56%),
+    radial-gradient(ellipse 28% 24% at 14% 74%, color-mix(in oklch, var(--spectrum-5) 90%, transparent), transparent 58%),
+    linear-gradient(
+      118deg in oklch increasing hue,
+      transparent 16%,
+      color-mix(in oklch, var(--spectrum-1) 58%, transparent) 28%,
+      color-mix(in oklch, var(--spectrum-2) 58%, transparent) 38%,
+      color-mix(in oklch, var(--spectrum-3) 58%, transparent) 48%,
+      color-mix(in oklch, var(--spectrum-4) 58%, transparent) 58%,
+      color-mix(in oklch, var(--spectrum-5) 58%, transparent) 68%,
+      transparent 80%
     ),
-    radial-gradient(
-      ellipse 50% 40% at 84% 74%,
-      color-mix(in oklch, var(--chrome-mid) 16%, transparent),
-      transparent 55%
-    ),
-    conic-gradient(
-      in oklch increasing hue at 64% 42%,
-      color-mix(in oklch, var(--spectrum-1) 0%, transparent),
-      color-mix(in oklch, var(--spectrum-1) 22%, transparent),
-      color-mix(in oklch, var(--spectrum-2) 20%, transparent),
-      color-mix(in oklch, var(--spectrum-3) 24%, transparent),
-      color-mix(in oklch, var(--spectrum-4) 22%, transparent),
-      color-mix(in oklch, var(--spectrum-5) 20%, transparent),
-      color-mix(in oklch, var(--spectrum-1) 0%, transparent)
-    );
-  background-size: 130% 130%, 150% 150%, 180% 180%;
-  background-blend-mode: screen, screen, soft-light;
+    radial-gradient(ellipse 16% 10% at 46% 40%, color-mix(in oklch, var(--chrome-hi) 46%, transparent), transparent 52%);
+  background-size: 100% 100%;
+  background-blend-mode: screen;
 }
 
 @keyframes oil-drift {
-  from { background-position: 0% 8%, 100% 90%, 40% 30%; }
-  to { background-position: 28% 36%, 72% 58%, 62% 54%; }
+  from { background-position: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 40%, 0% 0%; }
+  to { background-position: 12% 18%, -10% 8%, 8% -12%, -8% 10%, 10% -8%, 20% 60%, 6% 4%; }
 }
 @keyframes sheen-slide {
   from { background-position: 0% 50%; }
@@ -367,4 +363,40 @@ a.text-signal:hover,
 [data-slot="button"]:not([data-pending]) [data-show="pending"],
 [data-slot="button"][data-pending] [data-show="idle"] {
   display: none;
+}
+
+/* Soft spectral halo + 1px prism edge — used on the sign-in card. */
+.spectrum-glow {
+  position: relative;
+  isolation: isolate;
+}
+.spectrum-glow::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  pointer-events: none;
+  padding: 1px;
+  background: var(--spectrum-linear);
+  opacity: 0.9;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.spectrum-glow::after {
+  content: "";
+  position: absolute;
+  inset: -18px;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--spectrum-conic);
+  opacity: 0.28;
+  filter: blur(28px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .spectrum-glow::after {
+    opacity: 0.16;
+    filter: blur(18px);
+  }
 }
