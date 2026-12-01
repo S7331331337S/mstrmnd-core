@@ -30,18 +30,16 @@ export const GET = async (req: Request) => {
   if (new URL(req.url).searchParams.get("diag") === "1" && briefExtractorEnabled()) {
     // TEMP DIAGNOSTIC (to be removed): Runtime Cache round trip.
     const out: Record<string, unknown> = {};
-    try {
-      const { getCache } = await import("@vercel/functions");
-      const c = getCache({ namespace: "labs-diag" });
-      const k = "fixedkey";
-      const t0 = Date.now();
-      out.before = await c.get(k);
-      out.getMs = Date.now() - t0;
-      await c.set(k, ((typeof out.before === "number" ? out.before : 0) as number) + 1, { ttl: 600, tags: ["labs-brief-extractor"], name: "daily-cap" });
-      out.after = await c.get(k);
-      out.total = Date.now() - t0;
-    } catch (e) {
-      out.err = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : "unknown";
+    const { getCache } = await import("@vercel/functions");
+    for (const [label, ttl, key] of [["ttl600", 600, "k:a"], ["ttl90000", 90000, "k:b"], ["ttl40000", 40000, "k:c"]] as const) {
+      try {
+        const c = getCache({ namespace: "labs-brief-extractor" });
+        const prev = await c.get(key);
+        await c.set(key, (typeof prev === "number" ? prev : 0) + 1, { ttl, tags: ["labs-brief-extractor"], name: "daily-cap" });
+        out[label] = { prev, after: await c.get(key) };
+      } catch (e) {
+        out[label] = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 160) : "unknown";
+      }
     }
     return Response.json(out);
   }
