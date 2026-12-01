@@ -4,6 +4,7 @@ import { localDev, type AuthFn } from "eve/channels/auth";
 import { getSessionFromRequest } from "../../lib/session";
 import { ATTACHMENT_LIMITS, ATTACHMENT_SCHEME, pathFromRef } from "../../lib/attachments";
 import { loadAttachment, ownsAttachment } from "../../lib/attachment-store";
+import { parseModelHeaders } from "../../lib/models/select";
 
 /**
  * Route auth for the agent. The agent is reachable only by a signed-in app
@@ -15,6 +16,9 @@ function appSession(): AuthFn<Request> {
   return async (request) => {
     const session = await getSessionFromRequest(request);
     if (!session) return null; // skip; fall through to the next entry
+    // The person's model pick travels per request; it is validated again against
+    // the live catalog when the agent resolves its model, so it is only a hint here.
+    const pick = parseModelHeaders(request.headers);
     return {
       authenticator: "app",
       principalId: session.userId,
@@ -23,6 +27,8 @@ function appSession(): AuthFn<Request> {
         email: session.email,
         name: session.name,
         workspaceId: session.workspaceId,
+        ...(pick.model ? { model: pick.model } : {}),
+        ...(Object.keys(pick.params).length > 0 ? { modelParams: JSON.stringify(pick.params) } : {}),
       },
     };
   };

@@ -14,6 +14,7 @@ export function Composer({
   disabled,
   attachments,
   modelNotice,
+  noticeAction,
   placeholder = "Give Maestro a goal…",
 }: {
   onSend: (text: string, files: SentFile[]) => void;
@@ -25,6 +26,8 @@ export function Composer({
   attachments?: AttachmentsState;
   /** Shown above the tray when the current model can't read some attachments. */
   modelNotice?: string | null;
+  /** One-click fix for the notice (e.g. switch to a model that can read the files). */
+  noticeAction?: { label: string; onClick: () => void };
   placeholder?: string;
 }) {
   const [value, setValue] = useState("");
@@ -81,7 +84,12 @@ export function Composer({
       {modelNotice && (attachments?.items.length ?? 0) > 0 && (
         <p role="note" className="flex items-start gap-2 border-b border-line px-4 py-2 text-[12px] text-muted">
           <Icon name="shield" size={12} className="mt-0.5 shrink-0" />
-          {modelNotice}
+          <span className="min-w-0 flex-1">{modelNotice}</span>
+          {noticeAction && (
+            <button type="button" onClick={noticeAction.onClick} className="label shrink-0 !text-foreground hover:underline" data-notice-action>
+              {noticeAction.label}
+            </button>
+          )}
         </p>
       )}
       {attachments && <AttachmentTray state={attachments} />}

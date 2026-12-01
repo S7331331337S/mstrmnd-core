@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../design-layer/tokens.css";
 @import "../design-layer/effects.css";
+@import "../design-layer/loop.css";
 
 @theme inline {
   --color-background: var(--background);

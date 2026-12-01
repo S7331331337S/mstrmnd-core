@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { shaderSchema, type ShaderSpec } from "./shader/spec";
+import { controlsSchema } from "./controls";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const optText = (max: number) => z.string().trim().max(max).optional();
@@ -106,6 +107,15 @@ export const choicesSchema = z.object({
   allowOther: z.boolean().optional(),
 });
 
+/** Tunable knobs the agent declares; the person turns them and can send the values back. */
+export const controlsCardSchema = z.object({
+  title: optText(120),
+  description: optText(300),
+  controls: controlsSchema,
+  /** Label of the button that sends the values to the agent. */
+  applyLabel: optText(40),
+});
+
 export const GENUI = {
   show_table: tableSchema,
   show_chart: chartSchema,
@@ -113,6 +123,7 @@ export const GENUI = {
   show_plan: planSchema,
   show_links: linkSchema,
   show_shader: shaderSchema,
+  show_controls: controlsCardSchema,
   ask_choices: choicesSchema,
 } as const;
 
@@ -123,6 +134,7 @@ export type MetricsSpec = z.infer<typeof metricsSchema>;
 export type PlanSpec = z.infer<typeof planSchema>;
 export type LinksSpec = z.infer<typeof linkSchema>;
 export type ChoicesSpec = z.infer<typeof choicesSchema>;
+export type ControlsCardSpec = z.infer<typeof controlsCardSchema>;
 export type { ShaderSpec };
 
 export function isGenUi(name: string): name is GenUiName {

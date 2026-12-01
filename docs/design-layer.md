@@ -1,6 +1,6 @@
 # MSTRMND design layer
 
-Reusable tokens, effects, and primitives for the OS shell (`core.mstrmnd.dev`) and any future surface (including the public design-lab). Dark-mode first: true black, graphite, liquid chrome. Rainbow refracted-light and oil-slick iridescence are a signature on heroes, CTAs, active and streaming states, cards and dividers. The chat reading surface stays calm.
+Reusable tokens, effects, and primitives for the OS shell (`core.mstrmnd.dev`) and any future surface (including the public design-lab). Dark-mode first: true black, graphite, and monochrome liquid chrome (the Vercel X promo look: mercury metaballs, sharp speculars and dark studio reflections on pure black, mostly empty frame). Colour is not the default; the equal-L spectrum is kept as a faint *dispersion* fringe (hovered edges, the hero's `dispersion` knob, the colour picker). The chat reading surface stays calm.
 
 OKLCH is the source of truth. Hex values are sRGB mappings for older engines, canvases, OG images, and shaders. Display-P3 raises chroma at the same lightness, behind `@media (color-gamut: p3)`.
 
@@ -11,7 +11,7 @@ Platinum / obsidian are token names only, never user-facing copy. Editorial PRES
 | Path | Role |
 |---|---|
 | `mstrmnd-os/app/design-layer/tokens.css` | CSS custom properties (OKLCH + hex fallbacks + P3) |
-| `mstrmnd-os/app/design-layer/effects.css` | Chrome fill, oil-slick, prism cards/rails, hover/focus/active/disabled/pending |
+| `mstrmnd-os/app/design-layer/effects.css` | Chrome fill, silver edges, chrome still, dispersion edge, hover/focus/active/disabled/pending |
 | `mstrmnd-os/app/design-layer/tokens.ts` | The same tokens for TS (shaders, OG, docs) |
 | `mstrmnd-os/app/design-layer/*.tsx` | UI SDK wrappers (`ChromeButton`, `ThemeToggle`, `PrismColorPicker`) |
 | `mstrmnd-os/app/_components/os/chrome-field/` | Hero shader: shared `lib/shader` runtime via `ShaderCanvas` |
@@ -41,9 +41,13 @@ The public demo (`mstrmnd-design-lab`) mirrors this module so it can ship as its
 
 Foreground on canvas is 16.6:1; muted is 5.9:1; muted-strong is ≥9:1; signal mint is 15.4:1. Light theme inverts to graphite on cool off-white `#F5F5F5` / `oklch(0.97 0 0)`, with signal darkened to `oklch(0.491 0.108 162)` / `#00734D` so links stay AA.
 
-### Spectrum (shared lightness L = 0.74)
+### Silver ramps (resting edges)
 
-Stops share lightness so the rainbow stays even. Gradients interpolate `in oklch increasing hue` (the prism path from red through mint to violet). P3 raises chroma at the same L.
+`--silver-linear` (`135deg in oklch`: chrome-hi → steel → chrome → steel → chrome-hi) and `--silver-hairline` (transparent → chrome-mid → chrome-hi → chrome-mid → transparent) are achromatic and built from the chrome tokens, so they follow the theme. Button borders, card edges, rails, rules and the sign-in card use them at rest.
+
+### Dispersion spectrum (shared lightness L = 0.74)
+
+Not the default look. Stops share lightness so a fringe stays even; gradients interpolate `in oklch increasing hue` (red through mint to violet). It appears only as `.dispersion-edge` (a 1px fringe on hover or selection, opacity 0.55), the hero's `dispersion` knob, the colour picker and the lab `/gradients` page. P3 raises chroma at the same L.
 
 | Stop | OKLCH (sRGB) | Hex | P3 OKLCH |
 |---|---|---|---|
@@ -53,27 +57,35 @@ Stops share lightness so the rainbow stays even. Gradients interpolate `in oklch
 | cyan | `oklch(0.74 0.124 220)` | `#30BCE1` | `oklch(0.74 0.16 220)` |
 | violet | `oklch(0.74 0.129 285)` | `#A39EF9` | `oklch(0.74 0.18 285)` |
 
-`--signal` stays the brighter mint `oklch(0.881 0.205 158)` so links and success keep punch and contrast. The equal-L stops are for gradients only.
+`--signal` stays the brighter mint `oklch(0.881 0.205 158)` for links, focus and success. The equal-L stops are for the dispersion fringe and the picker only.
 
 ## Effects
 
-- `.chrome-fill` — metallic gradient with a prism border, hover sheen (160ms), press scale 0.98, disabled mutes it.
-- `.oil-slick` — CSS fallback and first paint for the hero shader; slow drift, respected by `prefers-reduced-motion`.
-- `.prism-card`, `.prism-rule`, `.prism-edge`, `.spectrum-rail`, `.chip`, `.nav-item`, `.icon-btn`, `.sweep`.
-- `.reading-surface` — true black, no rainbow fill, for chat transcripts.
-- Focus-visible uses a chrome + mint ring. Inputs pick up a prism border on focus and a brighter hairline on hover.
+- `.chrome-fill` — metallic gradient with a silver border, white hover sheen (160ms, with a trace of cyan at its middle), press scale 0.98, disabled mutes it.
+- `.chrome-still` — pre-rendered still of the hero (`public/chrome/field.webp`, `field-right.webp`): first paint, no-WebGL and `prefers-reduced-motion` fallback.
+- `.prism-card`, `.prism-rule`, `.prism-edge`, `.silver-rail`, `.chip`, `.nav-item`, `.icon-btn`, `.sweep` — silver edges that brighten on hover, selection or focus.
+- `.silver-glow` — silver 1px edge with a faint cool halo (sign-in card).
+- `.dispersion-edge` — spectral hairline, hover/selected only.
+- `.reading-surface` — true black, no colour fill, for chat transcripts.
+- Focus-visible uses a chrome + mint ring. Inputs pick up a silver border on focus and a brighter hairline on hover.
 
-All interactive transitions are 160ms with `--ease-os`. Reduced-motion disables sheen, drift, sweep, and press scale.
+All interactive transitions are 160ms with `--ease-os`. Reduced-motion disables sheen, sweep, press scale and the live shader.
 
-## Hero shader
+## Hero shader — liquid chrome
 
-`ChromeField` reuses the `show_shader` runtime from PR #99 (`lib/shader/spec.ts`, `lib/shader/doc.ts`, `ShaderCanvas`). The hero is a fragment-only WGSL + GLSL ES 3.00 pair on the shared uniform contract (`u.time`, `u.resolution`, `u.mouse`). Thin-film bands walk the equal-L spectrum (red, amber, mint, cyan, violet) over chrome and black:
+Reference: the Vercel X promo video (monochrome mercury on black, viscous blobby tendrils and droplets, sharp white speculars, dark environment reflections, 60–70%+ of the frame black).
 
-1. WebGPU (WGSL) when the device has it.
-2. The handwritten WebGL2 path (GLSL) otherwise — this is what we verify on the box, which has no WebGPU.
-3. CSS `.oil-slick` if WebGL is missing or `prefers-reduced-motion` is on.
+`ChromeField` reuses the `show_shader` runtime from PR #99 (`lib/shader/spec.ts`, `lib/shader/doc.ts`, `ShaderCanvas`). The hero is a fragment-only WGSL + GLSL ES 3.00 pair on the shared uniform contract (`u.time`, `u.resolution`, `u.mouse`); the two produce the same picture (checked pixel for pixel in software WebGPU vs WebGL2). It is a small sphere-traced scene:
 
-The sandboxed iframe already caps FPS (30), DPR (2) and canvas side, and pauses when off-screen or the tab is hidden. `film` and `speed` are baked as constants (defaults 1.85 / 1) so live controls don't extend the uniform block. No three.js, and the hero no longer has its own vgpu host.
+- **Metaballs**: beads on two crossing strands, each with three trailing droplets, fused with a polynomial smooth-union (`smin`) so neighbours stretch into tendrils. A small ripple displaces the field for rippled mercury surfaces. A droplet follows the pointer.
+- **Studio HDRI (fake)**: a near-black room with a top soft box, two tall strip lights, a low bar and thin rim lights behind, looked up by the reflection vector.
+- **Shading**: Fresnel mirror (F0 0.72), cheap ambient occlusion from the SDF, two sharp point speculars, soft tone curve, dither. Background is exactly the canvas colour `#050505`.
+- **Dispersion** (default 0): splits the environment lookup per colour channel along the surface tangent, so a faint chromatic fringe appears only where the mirrored light has hard edges.
+- **Coalesce** (`mark` 0..1, default 0): after ~3 s the beads gather onto the strokes of an "M" (our own mark, built from four capsules, not the Vercel X) and settle.
+
+Knobs are baked in as constants (changing one remounts the iframe, so the uniform block never changes): `blobs` 2..12 (default 12), `viscosity` 0..1 (0.65), `speed` (1), `specular` 0..2 (1), `dispersion` 0..1 (0), `anchor` -1..1 (0; shifts the liquid sideways, sign-in uses 0.6 to keep the text side black), `mark` (0). The lab `/shader` page exposes blob count, viscosity, speed, specular and dispersion as live knobs, plus pointer and coalesce toggles.
+
+Paths: WebGPU (WGSL) when the device has it; the handwritten WebGL2 path (GLSL) otherwise (what we verify on the box); the static chrome still if WebGL is missing or `prefers-reduced-motion` is on. The sandboxed iframe caps FPS (30), DPR (2) and canvas side, pauses off-screen and in a hidden tab. A ray that misses the bounding sphere exits immediately, and march steps are capped at 52. No three.js, and the hero has no private vgpu host.
 
 ## UI SDK (`@ui-sdk/react` / `@ui-sdk/core`, Apache-2.0, beta)
 

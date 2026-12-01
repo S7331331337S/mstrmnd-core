@@ -17,7 +17,9 @@ export type OsEvent =
   | "ui_switch"
   | "attachment_add"
   | "attachment_error"
-  | "genui_reply";
+  | "genui_reply"
+  | "model_pick"
+  | "controls_apply";
 
 export function trackOs(name: OsEvent, props?: Record<string, string | number | boolean>) {
   try {

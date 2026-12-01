@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "MSTRMND design lab",
-  description: "Liquid-chrome palette, oil-slick shader, and UI SDK primitives.",
+  description: "Liquid-chrome palette, mercury shader, and UI SDK primitives.",
 };
 
 const LINKS = [
@@ -17,6 +17,7 @@ const LINKS = [
   ["/states", "States"],
   ["/genui", "genUI"],
   ["/uisdk", "UI SDK"],
+  ["/controls", "Controls"],
 ] as const;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -75,6 +75,12 @@ the component's contents):
   `vgpu_docs` / `vgpu_examples` for WGSL reference (single keywords like
   `shader` work best). This is the way to answer "can you render WebGPU /
   canvas output": do it with `show_shader` instead of handing over code.
+  Declare `params` (key, label, min, max, value) for the choices that
+  define the look and the person gets live knobs under the picture.
+- `show_controls`: a panel of knobs (sliders, toggles, choices, colors) for
+  any result that depends on a few tunable values: thresholds, weights,
+  scenarios, rates. The values come back as the next message; then
+  recompute and show the result. Prefer this to asking for numbers in prose.
 - `ask_choices`: a quick-reply decision between concrete options. Call it
   last and end the turn; the answer arrives as the next message.
 

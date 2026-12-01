@@ -11,6 +11,10 @@ import { ThinkingRow, Transcript, type RespondFn } from "./transcript";
 import { useAttachments, type SentFile, type Uploader } from "./attachments";
 import { trackOs } from "./analytics";
 import { canRead, modelCaps, needFor } from "@/lib/model-capabilities";
+import { ModelSwitcher } from "./model-switcher";
+import { FEATURED_MODELS } from "@/lib/models/catalog";
+import type { CatalogState } from "./use-model-catalog";
+import type { ModelPref } from "@/lib/chat-model-prefs";
 
 export interface ChatViewProps {
   title: string;
@@ -31,6 +35,13 @@ export interface ChatViewProps {
   uploader?: Uploader | null;
   /** Static fixtures (design route): disables the composer side effects. */
   banner?: ReactNode;
+  /** The per-chat model picker; omit to hide it (design fixtures, classic). */
+  modelControl?: {
+    catalog: CatalogState;
+    pref: ModelPref;
+    defaultModel: string;
+    onChange: (pref: ModelPref) => void;
+  };
 }
 
 /**
@@ -45,12 +56,25 @@ export function ChatView(props: ChatViewProps) {
   const [dragging, setDragging] = useState(false);
   const attachments = useAttachments(props.uploader ?? undefined);
   const canAttach = props.uploader !== null;
-  const primary = props.gateway?.lastModel ?? props.gateway?.primary;
+  // What the next message will use: the person's pick, else the configured default.
+  const primary = props.gateway?.primary ?? props.gateway?.lastModel;
   const need = needFor(attachments.items.map((a) => a.mediaType));
-  const modelNotice =
-    primary && !canRead(modelCaps(primary), need)
-      ? `${primary} can't read ${need.pdfs && need.images ? "images or PDFs" : need.pdfs ? "PDFs" : "images"}; Maestro will see the file name only.`
-      : null;
+  const unreadable = Boolean(primary) && !canRead(modelCaps(primary), need);
+  const modelNotice = unreadable
+    ? `${primary} can't read ${need.pdfs && need.images ? "images or PDFs" : need.pdfs ? "PDFs" : "images"}; Maestro will see the file name only.`
+    : null;
+  // Auto-route: the first model in the chain (or featured list) that can read what's attached.
+  const mc = props.modelControl;
+  const routeTo =
+    unreadable && mc?.catalog.status === "ready"
+      ? [mc.defaultModel, ...mc.catalog.data.fallbacks, ...FEATURED_MODELS]
+          .map((id) => mc.catalog.status === "ready" ? mc.catalog.data.models.find((m) => m.id === id) : undefined)
+          .find((m) => m && canRead({ images: m.vision, pdfs: m.files }, need))
+      : undefined;
+  const noticeAction =
+    routeTo && mc
+      ? { label: `Switch to ${routeTo.name}`, onClick: () => mc.onChange({ model: routeTo.id === mc.defaultModel ? undefined : routeTo.id, params: {} }) }
+      : undefined;
   const busy = status !== "idle";
   const resuming = status === "resuming";
   const empty = messages.length === 0;
@@ -102,6 +126,16 @@ export function ChatView(props: ChatViewProps) {
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">
             {empty ? "New conversation" : props.title || "Conversation"}
           </span>
+          {mc && (
+            <ModelSwitcher
+              catalog={mc.catalog}
+              pref={mc.pref}
+              defaultModel={mc.defaultModel}
+              need={need}
+              disabled={busy}
+              onChange={mc.onChange}
+            />
+          )}
           <span className="label flex items-center gap-1.5">
             <span className={`h-1.5 w-1.5 rounded-full ${busy ? "bg-accent pulse" : "bg-faint"}`} />
             {resuming ? "restoring" : status}
@@ -145,7 +179,7 @@ export function ChatView(props: ChatViewProps) {
               </div>
             ) : empty ? (
               <div className="relative min-h-[28rem]">
-                <ChromeField className="absolute inset-0 -z-10" pointer={false} />
+                <ChromeField className="absolute inset-0 -z-10 opacity-40" pointer={false} anchor={0.6} blobs={7} speed={0.8} />
                 <EmptyState firstName={props.firstName} provider={props.provider} />
               </div>
             ) : (
@@ -204,6 +238,7 @@ export function ChatView(props: ChatViewProps) {
               }}
               attachments={canAttach ? attachments : undefined}
               modelNotice={modelNotice}
+              noticeAction={noticeAction}
               onStop={onStop}
               canStop={turnOpen}
               busy={busy}

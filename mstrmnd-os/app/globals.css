@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./design-layer/tokens.css";
 @import "./design-layer/effects.css";
+@import "./design-layer/loop.css";
 
 /*
  * MSTRMND OS shell — typography and motion.
@@ -134,7 +135,7 @@ body {
 }
 
 /* ------------------------------------------------------------------------
- * OS shell typography and motion. Color, prism and oil-slick effects
+ * OS shell typography and motion. Color and liquid-chrome effects
  * live in ./design-layer.
  * --------------------------------------------------------------------- */
 
