@@ -1,6 +1,9 @@
 import { eveChannel } from "eve/channels/eve";
+import { attachmentError } from "eve/channels";
 import { localDev, type AuthFn } from "eve/channels/auth";
 import { getSessionFromRequest } from "../../lib/session";
+import { ATTACHMENT_LIMITS, ATTACHMENT_SCHEME, pathFromRef } from "../../lib/attachments";
+import { loadAttachment, ownsAttachment } from "../../lib/attachment-store";
 
 /**
  * Route auth for the agent. The agent is reachable only by a signed-in app
@@ -27,4 +30,25 @@ function appSession(): AuthFn<Request> {
 
 export default eveChannel({
   auth: [appSession(), localDev()],
+  // Every staged file is re-checked by its real bytes and detected type.
+  uploadPolicy: {
+    maxBytes: Math.max(...Object.values(ATTACHMENT_LIMITS)),
+    allowedMediaTypes: ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "text/*", "application/json"],
+  },
+  /**
+   * Resolve `mstrmnd-att:` references from the composer. Only the workspace
+   * that uploaded a file can attach it; anything else isn't ours (null), so
+   * eve falls back to its default handling and the model sees a note.
+   */
+  async fetchFile(url, context) {
+    if (!url.startsWith(ATTACHMENT_SCHEME)) return null;
+    const pathname = pathFromRef(url);
+    const workspaceId = context?.session.auth.current?.attributes?.workspaceId;
+    if (!pathname || !ownsAttachment(pathname, typeof workspaceId === "string" ? workspaceId : null)) {
+      throw attachmentError("This attachment belongs to another workspace or no longer exists.");
+    }
+    const file = await loadAttachment(pathname);
+    if (!file) throw attachmentError("This attachment could not be found. Ask the person to attach it again.");
+    return { bytes: file.bytes, mediaType: file.mediaType, filename: pathname.split("/").pop() };
+  },
 });

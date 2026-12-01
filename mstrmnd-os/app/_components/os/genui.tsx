@@ -1,0 +1,459 @@
+"use client";
+
+import { useState } from "react";
+import type { EveToolPart } from "eve/react";
+import {
+  chartTicks,
+  formatCell,
+  parseGenUi,
+  type ChartSpec,
+  type ChoicesSpec,
+  type GenUiName,
+  type LinksSpec,
+  type MetricsSpec,
+  type PlanSpec,
+  type TableSpec,
+} from "@/lib/genui";
+import { Icon, type IconName } from "./icons";
+
+/**
+ * Renders a generative-UI tool call as its component. Everything drawn here
+ * comes from a schema-validated spec of plain strings/numbers rendered as
+ * React text nodes: no innerHTML, no model-supplied styles or scripts.
+ */
+
+const META: Record<GenUiName, { icon: IconName; label: string }> = {
+  show_table: { icon: "table", label: "Table" },
+  show_chart: { icon: "chart", label: "Chart" },
+  show_metrics: { icon: "activity", label: "Metrics" },
+  show_plan: { icon: "list", label: "Plan" },
+  show_links: { icon: "link", label: "Links" },
+  ask_choices: { icon: "spark", label: "Choose" },
+};
+
+export function GenUiPart({
+  part,
+  onReply,
+  answeredWith,
+  busy,
+  fallback,
+}: {
+  part: EveToolPart;
+  onReply?: (text: string) => void;
+  answeredWith?: string;
+  busy?: boolean;
+  fallback: React.ReactNode;
+}) {
+  const name = part.name as GenUiName;
+  const meta = META[name];
+  if (part.state !== "completed") {
+    if (part.state === "failed" || part.state === "rejected" || part.state === "cancelled") return <>{fallback}</>;
+    return (
+      <Frame icon={meta.icon} title={meta.label} live>
+        <div className="flex flex-col gap-2 p-4" aria-busy="true">
+          <div className="h-3 w-1/3 bg-surface-3" />
+          <div className="h-3 w-2/3 bg-surface-3" />
+          <div className="h-3 w-1/2 bg-surface-3" />
+        </div>
+      </Frame>
+    );
+  }
+  const parsed = parseGenUi(name, part.output);
+  if (!parsed.ok) return <>{fallback}</>;
+  switch (name) {
+    case "show_table":
+      return <GenTable spec={parsed.spec as TableSpec} />;
+    case "show_chart":
+      return <GenChart spec={parsed.spec as ChartSpec} />;
+    case "show_metrics":
+      return <GenMetrics spec={parsed.spec as MetricsSpec} />;
+    case "show_plan":
+      return <GenPlan spec={parsed.spec as PlanSpec} />;
+    case "show_links":
+      return <GenLinks spec={parsed.spec as LinksSpec} />;
+    case "ask_choices":
+      return <GenChoices spec={parsed.spec as ChoicesSpec} onReply={onReply} answeredWith={answeredWith} busy={busy} />;
+  }
+}
+
+function Frame({
+  icon,
+  title,
+  meta,
+  live,
+  children,
+}: {
+  icon: IconName;
+  title?: string;
+  meta?: string;
+  live?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="genui pop border border-line bg-surface" data-genui>
+      <header className={`flex items-center gap-2.5 border-b border-line px-3 py-2 ${live ? "sweep" : ""}`}>
+        <Icon name={icon} size={13} className="text-muted-strong" />
+        <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{title}</span>
+        {meta && <span className="label shrink-0">{meta}</span>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ table */
+
+export function GenTable({ spec }: { spec: TableSpec }) {
+  const [all, setAll] = useState(false);
+  const rows = all ? spec.rows : spec.rows.slice(0, 12);
+  return (
+    <Frame icon="table" title={spec.title ?? "Table"} meta={`${spec.rows.length} rows`}>
+      <div className="max-h-[420px] overflow-auto">
+        <table className="w-full border-collapse text-[13px]">
+          <thead className="sticky top-0 bg-surface-2">
+            <tr>
+              {spec.columns.map((c) => (
+                <th
+                  key={c.key}
+                  scope="col"
+                  className={`label whitespace-nowrap border-b border-line px-3 py-2 font-normal ${
+                    alignOf(c) === "right" ? "text-right" : "text-left"
+                  }`}
+                >
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-b border-line last:border-b-0 hover:bg-surface-2/60">
+                {spec.columns.map((c) => (
+                  <td
+                    key={c.key}
+                    className={`px-3 py-2 align-top text-foreground ${
+                      alignOf(c) === "right" ? "mono text-right text-[12.5px] tabular-nums" : ""
+                    }`}
+                  >
+                    {formatCell(r[c.key], c.format)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {(spec.rows.length > 12 || spec.caption) && (
+        <footer className="flex items-center justify-between gap-3 border-t border-line px-3 py-2 text-xs text-muted">
+          <span>{spec.caption}</span>
+          {spec.rows.length > 12 && (
+            <button type="button" onClick={() => setAll((a) => !a)} className="label shrink-0 hover:text-foreground">
+              {all ? "Show less" : `Show all ${spec.rows.length}`}
+            </button>
+          )}
+        </footer>
+      )}
+    </Frame>
+  );
+}
+
+function alignOf(c: TableSpec["columns"][number]): "left" | "right" {
+  if (c.align) return c.align;
+  return c.format && c.format !== "text" ? "right" : "left";
+}
+
+/* ------------------------------------------------------------------ chart */
+
+const SERIES_STYLE = [
+  { stroke: "var(--foreground)", fill: "var(--foreground)", dash: undefined, opacity: 1 },
+  { stroke: "var(--muted-strong)", fill: "var(--muted-strong)", dash: "5 3", opacity: 0.75 },
+  { stroke: "var(--muted)", fill: "var(--muted)", dash: "2 3", opacity: 0.6 },
+  { stroke: "var(--faint)", fill: "var(--faint)", dash: "8 3 2 3", opacity: 0.5 },
+];
+
+function fmtNum(n: number, unit?: string): string {
+  const abs = Math.abs(n);
+  const s =
+    abs >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : abs >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : abs >= 1e4 ? `${(n / 1e3).toFixed(0)}k` : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return unit ? (unit === "$" ? `$${s}` : `${s}${unit}`) : s;
+}
+
+export function GenChart({ spec }: { spec: ChartSpec }) {
+  const W = 640;
+  const H = 240;
+  const pad = { l: 48, r: 12, t: 12, b: 28 };
+  const n = spec.labels.length;
+  const series = spec.series.map((s) => ({ ...s, values: s.values.slice(0, n) }));
+  const ticks = chartTicks(series.flatMap((s) => s.values), spec.kind);
+  const [min, max] = [ticks[0], ticks[ticks.length - 1]];
+  const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - (v - min) / (max - min));
+  const plotW = W - pad.l - pad.r;
+  const band = plotW / n;
+  const x = (i: number) => pad.l + band * i + band / 2;
+  const every = Math.ceil(n / 10);
+  const summary = series.map((s) => `${s.name}: ${s.values.map((v, i) => `${spec.labels[i]} ${fmtNum(v, spec.unit)}`).join(", ")}`).join("; ");
+
+  return (
+    <Frame icon="chart" title={spec.title ?? "Chart"} meta={spec.kind === "bar" ? "Bar" : "Line"}>
+      <div className="px-3 pt-3">
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${spec.title ?? "Chart"}. ${summary}`}>
+          {ticks.map((t, i) => (
+            <g key={i}>
+              <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
+              <text x={pad.l - 8} y={y(t) + 3.5} textAnchor="end" fontSize={10} fill="var(--faint)" fontFamily="var(--font-mono)">
+                {fmtNum(t, spec.unit)}
+              </text>
+            </g>
+          ))}
+          {spec.kind === "bar"
+            ? series.map((s, si) => {
+                const st = SERIES_STYLE[si % SERIES_STYLE.length];
+                const bw = Math.max(2, (band * 0.7) / series.length);
+                return s.values.map((v, i) => {
+                  const bx = pad.l + band * i + band * 0.15 + bw * si;
+                  const top = Math.min(y(v), y(0));
+                  return (
+                    <rect key={`${si}-${i}`} x={bx} y={top} width={bw - 1} height={Math.max(1, Math.abs(y(v) - y(0)))} fill={st.fill} opacity={st.opacity}>
+                      <title>{`${s.name} · ${spec.labels[i]}: ${fmtNum(v, spec.unit)}`}</title>
+                    </rect>
+                  );
+                });
+              })
+            : series.map((s, si) => {
+                const st = SERIES_STYLE[si % SERIES_STYLE.length];
+                const pts = s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+                return (
+                  <g key={si}>
+                    <polyline points={pts} fill="none" stroke={st.stroke} strokeWidth={1.75} strokeDasharray={st.dash} strokeLinejoin="round" />
+                    {s.values.map((v, i) => (
+                      <circle key={i} cx={x(i)} cy={y(v)} r={2.5} fill="var(--surface)" stroke={st.stroke} strokeWidth={1.5}>
+                        <title>{`${s.name} · ${spec.labels[i]}: ${fmtNum(v, spec.unit)}`}</title>
+                      </circle>
+                    ))}
+                  </g>
+                );
+              })}
+          {spec.labels.map((l, i) =>
+            i % every === 0 ? (
+              <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">
+                {l.length > 10 ? `${l.slice(0, 9)}…` : l}
+              </text>
+            ) : null,
+          )}
+        </svg>
+      </div>
+      <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-xs text-muted">
+        {series.map((s, si) => {
+          const st = SERIES_STYLE[si % SERIES_STYLE.length];
+          return (
+            <span key={si} className="flex items-center gap-1.5">
+              <svg width="16" height="8" aria-hidden="true">
+                <line x1="0" x2="16" y1="4" y2="4" stroke={st.stroke} strokeWidth={spec.kind === "bar" ? 6 : 2} strokeDasharray={spec.kind === "bar" ? undefined : st.dash} opacity={spec.kind === "bar" ? st.opacity : 1} />
+              </svg>
+              {s.name}
+            </span>
+          );
+        })}
+        {spec.caption && <span className="ml-auto text-faint">{spec.caption}</span>}
+      </footer>
+    </Frame>
+  );
+}
+
+/* ---------------------------------------------------------------- metrics */
+
+const STATUS_MARK: Record<string, string> = {
+  good: "bg-accent",
+  warn: "border border-accent bg-transparent",
+  bad: "bg-muted-strong",
+  neutral: "bg-faint",
+};
+
+export function GenMetrics({ spec }: { spec: MetricsSpec }) {
+  return (
+    <Frame icon="activity" title={spec.title ?? "Status"} meta={`${spec.metrics.length} metrics`}>
+      <dl className="grid grid-cols-2 gap-px bg-line sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
+        {spec.metrics.map((m, i) => (
+          <div key={i} className="flex flex-col gap-1.5 bg-surface px-3 py-3">
+            <dt className="label flex items-center gap-1.5">
+              {m.status && <span className={`h-1.5 w-1.5 rounded-full ${STATUS_MARK[m.status]}`} aria-label={m.status} />}
+              {m.label}
+            </dt>
+            <dd className="text-[22px] leading-none tracking-tight text-foreground tabular-nums">{m.value}</dd>
+            {(m.delta || m.hint) && (
+              <dd className="mono flex items-center gap-1.5 text-[11px] text-muted">
+                {m.delta && (
+                  <span className={m.trend === "up" ? "text-foreground" : ""}>
+                    {m.trend === "up" ? "▲" : m.trend === "down" ? "▼" : m.trend === "flat" ? "▬" : ""} {m.delta}
+                  </span>
+                )}
+                {m.hint && <span className="truncate text-faint">{m.hint}</span>}
+              </dd>
+            )}
+          </div>
+        ))}
+      </dl>
+    </Frame>
+  );
+}
+
+/* ------------------------------------------------------------------- plan */
+
+const STEP_LABEL = { todo: "To do", doing: "In progress", done: "Done", blocked: "Blocked" } as const;
+
+export function GenPlan({ spec }: { spec: PlanSpec }) {
+  const done = spec.steps.filter((s) => s.status === "done").length;
+  const pct = Math.round((done / spec.steps.length) * 100);
+  return (
+    <Frame icon="list" title={spec.title ?? "Plan"} meta={`${done}/${spec.steps.length} done`}>
+      <div className="h-px bg-line">
+        <div className="h-px bg-foreground transition-[width]" style={{ width: `${pct}%` }} />
+      </div>
+      <ol className="px-3 py-2">
+        {spec.steps.map((s, i) => (
+          <li key={i} className="relative flex gap-3 py-2">
+            {i < spec.steps.length - 1 && <span className="absolute left-[9px] top-8 h-[calc(100%-20px)] w-px bg-line" />}
+            <span
+              className={`mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center border ${
+                s.status === "done" ? "border-foreground bg-foreground text-accent-ink" : "border-line-strong bg-surface-2"
+              }`}
+            >
+              {s.status === "done" ? (
+                <Icon name="check" size={11} />
+              ) : s.status === "doing" ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-accent pulse" />
+              ) : s.status === "blocked" ? (
+                <Icon name="x" size={10} className="text-muted" />
+              ) : (
+                <span className="mono text-[9px] text-faint">{i + 1}</span>
+              )}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className={`text-[13.5px] ${s.status === "done" ? "text-muted" : "text-foreground"}`}>{s.title}</span>
+              {s.detail && <span className="text-[12.5px] leading-relaxed text-muted">{s.detail}</span>}
+            </span>
+            <span className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">
+              <span className={`label ${s.status === "doing" || s.status === "blocked" ? "!text-foreground" : ""}`}>{STEP_LABEL[s.status]}</span>
+              {s.owner && <span className="mono text-[10px] text-faint">{s.owner}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Frame>
+  );
+}
+
+/* ------------------------------------------------------------------ links */
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+export function GenLinks({ spec }: { spec: LinksSpec }) {
+  return (
+    <div className="pop grid gap-2 sm:grid-cols-2" data-genui>
+      {spec.links.map((l, i) => (
+        <a
+          key={i}
+          href={l.url}
+          target="_blank"
+          rel="noopener noreferrer nofollow ugc"
+          referrerPolicy="no-referrer"
+          className="group flex min-w-0 flex-col gap-1.5 border border-line bg-surface px-3 py-3 transition-colors hover:border-foreground/50"
+        >
+          <span className="flex items-center gap-2">
+            <Icon name="globe" size={12} className="text-faint" />
+            <span className="mono truncate text-[11px] text-muted">{l.source ?? hostOf(l.url)}</span>
+            <span className="ml-auto text-faint transition-transform group-hover:translate-x-0.5" aria-hidden="true">
+              ↗
+            </span>
+          </span>
+          <span className="line-clamp-2 text-[13.5px] text-foreground">{l.title}</span>
+          {l.description && <span className="line-clamp-3 text-[12.5px] leading-relaxed text-muted">{l.description}</span>}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- choices */
+
+export function GenChoices({
+  spec,
+  onReply,
+  answeredWith,
+  busy,
+}: {
+  spec: ChoicesSpec;
+  onReply?: (text: string) => void;
+  answeredWith?: string;
+  busy?: boolean;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [other, setOther] = useState("");
+  const answer = answeredWith ?? picked;
+  const locked = answer !== null && answer !== undefined;
+  const disabled = locked || busy || !onReply;
+  const choose = (text: string) => {
+    if (disabled) return;
+    setPicked(text);
+    onReply?.(text);
+  };
+  return (
+    <Frame icon="spark" title={spec.prompt} meta={locked ? "Answered" : "Choose one"}>
+      <div className="flex flex-col gap-2 p-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={spec.prompt}>
+          {spec.options.map((o) => {
+            const chosen = locked && answer === o.label;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                disabled={disabled}
+                onClick={() => choose(o.label)}
+                aria-pressed={chosen}
+                className={`flex min-w-0 max-w-full flex-col items-start gap-0.5 border px-3 py-2 text-left transition-colors ${
+                  chosen
+                    ? "border-foreground bg-foreground text-accent-ink"
+                    : "border-line-strong bg-surface-2 text-foreground hover:border-foreground disabled:opacity-50 disabled:hover:border-line-strong"
+                }`}
+              >
+                <span className="text-[13px]">{o.label}</span>
+                {o.description && <span className={`text-[11.5px] ${chosen ? "opacity-80" : "text-muted"}`}>{o.description}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {spec.allowOther && !locked && (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (other.trim()) choose(other.trim());
+            }}
+          >
+            <input
+              value={other}
+              onChange={(e) => setOther(e.target.value)}
+              disabled={disabled}
+              maxLength={300}
+              placeholder="Something else…"
+              aria-label="Other answer"
+              className="h-9 min-w-0 flex-1 border border-line bg-surface-2 px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-foreground/50 focus-visible:outline-none"
+            />
+            <button type="submit" disabled={disabled || !other.trim()} className="h-9 border border-line-strong px-3 text-[13px] text-foreground disabled:opacity-40">
+              Send
+            </button>
+          </form>
+        )}
+        {locked && !spec.options.some((o) => o.label === answer) && (
+          <p className="text-xs text-muted">You answered: {answer}</p>
+        )}
+      </div>
+    </Frame>
+  );
+}

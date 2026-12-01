@@ -138,14 +138,23 @@ function AllianceChat({
       provider={provider}
       firstName={firstName}
       gateway={gateway}
-      onSend={(value) => {
+      onSend={(value, files) => {
         if (agent.status !== "idle") return;
         trackOs("chat_send", {
           turn: agent.messages.filter((m) => m.role === "user").length + 1,
+          files: files.length,
         });
-        if (agent.messages.length === 0) pendingTitle.current = value;
+        const title = value || files.map((f) => f.filename).join(", ");
+        if (agent.messages.length === 0) pendingTitle.current = title;
         else if (sessionId) touch(sessionId);
-        void agent.send(value);
+        void agent.send(
+          files.length === 0
+            ? value
+            : [
+                ...(value ? [{ type: "text" as const, text: value }] : []),
+                ...files.map((f) => ({ type: "file" as const, data: f.ref, mediaType: f.mediaType, filename: f.filename })),
+              ],
+        );
       }}
       onStop={() => void agent.cancel()}
       onNewChat={() => newChat("chat-header")}

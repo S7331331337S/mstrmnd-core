@@ -10,5 +10,6 @@ initBotId({
     { path: "/api/auth/signin", method: "POST" },
     { path: "/api/auth/signup", method: "POST" },
     { path: "/api/third-mind", method: "POST" },
+    { path: "/api/attachments", method: "POST" },
   ],
 });

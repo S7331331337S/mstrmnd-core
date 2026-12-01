@@ -5,6 +5,12 @@
 import type { SVGProps } from "react";
 
 export type IconName =
+  | "paperclip"
+  | "table"
+  | "chart"
+  | "link"
+  | "image"
+  | "list"
   | "command"
   | "memory"
   | "agents"
@@ -69,6 +75,12 @@ const PATHS: Record<IconName, string> = {
   spark: "M8 1.5v4M8 10.5v4M1.5 8h4M10.5 8h4M3.5 3.5l2 2M10.5 10.5l2 2M12.5 3.5l-2 2M5.5 10.5l-2 2",
   key: "M10 9.5a3.5 3.5 0 1 0-3.4-2.6L1.5 12v2.5H4V13h1.5v-1.5H7l1.3-1.3c.5.2 1.1.3 1.7.3ZM11 5.5h.01",
   corner: "M13 3v5.5H3.5M6 6l-2.5 2.5L6 11",
+  paperclip: "M13 7.5 7.8 12.7a3.2 3.2 0 0 1-4.5-4.5L8.9 2.6a2.1 2.1 0 0 1 3 3L6.3 11.2a1.1 1.1 0 0 1-1.5-1.5L10 4.5",
+  table: "M2 3h12v10H2zM2 6.5h12M2 10h12M6.5 6.5V13",
+  chart: "M2 13.5h12M4 11V8M7 11V4.5M10 11V7M13 11V3",
+  link: "M6.5 9.5l3-3M7 4.5l1.3-1.3a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.3 1.3a2.5 2.5 0 0 1-3.5-3.5L5.5 8",
+  image: "M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12M10.5 6.5h.01",
+  list: "M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
 };
 
 export function Icon({

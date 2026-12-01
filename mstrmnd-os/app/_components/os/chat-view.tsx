@@ -7,6 +7,9 @@ import { Composer } from "./composer";
 import { EmptyState } from "./empty-state";
 import { ActivityPanel, type GatewayInfo } from "./activity-panel";
 import { ThinkingRow, Transcript, type RespondFn } from "./transcript";
+import { useAttachments, type SentFile, type Uploader } from "./attachments";
+import { trackOs } from "./analytics";
+import { canRead, modelCaps, needFor } from "@/lib/model-capabilities";
 
 export interface ChatViewProps {
   title: string;
@@ -17,12 +20,14 @@ export interface ChatViewProps {
   subagentEvents: number;
   provider: string;
   firstName: string;
-  onSend: (text: string) => void;
+  onSend: (text: string, files: SentFile[]) => void;
   onStop: () => void;
   onNewChat: () => void;
   respond: RespondFn;
   /** AI Gateway model / usage telemetry for the Activity panel. */
   gateway?: GatewayInfo;
+  /** Attachment uploader (defaults to POST /api/attachments); null hides attaching. */
+  uploader?: Uploader | null;
   /** Static fixtures (design route): disables the composer side effects. */
   banner?: ReactNode;
 }
@@ -36,6 +41,15 @@ export function ChatView(props: ChatViewProps) {
   const { messages, status, error, turnOpen, onSend, onStop, respond } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [sheet, setSheet] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const attachments = useAttachments(props.uploader ?? undefined);
+  const canAttach = props.uploader !== null;
+  const primary = props.gateway?.lastModel ?? props.gateway?.primary;
+  const need = needFor(attachments.items.map((a) => a.mediaType));
+  const modelNotice =
+    primary && !canRead(modelCaps(primary), need)
+      ? `${primary} can't read ${need.pdfs && need.images ? "images or PDFs" : need.pdfs ? "PDFs" : "images"}; Maestro will see the file name only.`
+      : null;
   const busy = status !== "idle";
   const resuming = status === "resuming";
   const empty = messages.length === 0;
@@ -55,7 +69,34 @@ export function ChatView(props: ChatViewProps) {
 
   return (
     <div className="flex h-full min-h-0">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className="relative flex min-w-0 flex-1 flex-col"
+        onDragOver={(e) => {
+          if (!canAttach || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          if (!dragging) setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+          setDragging(false);
+        }}
+        onDrop={(e) => {
+          if (!canAttach || e.dataTransfer.files.length === 0) return;
+          e.preventDefault();
+          setDragging(false);
+          attachments.add(e.dataTransfer.files);
+        }}
+      >
+        {dragging && (
+          <div className="pointer-events-none absolute inset-3 z-30 grid place-items-center border border-dashed border-foreground/60 bg-background/80 backdrop-blur-sm" data-shot="dropzone">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <Icon name="paperclip" size={20} />
+              <span className="text-sm text-foreground">Drop to attach</span>
+              <span className="label">Images · PDFs · Text, CSV, Markdown</span>
+            </div>
+          </div>
+        )}
         <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-4 sm:px-6 lg:h-14">
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">
             {empty ? "New conversation" : props.title || "Conversation"}
@@ -105,7 +146,17 @@ export function ChatView(props: ChatViewProps) {
               <EmptyState firstName={props.firstName} provider={props.provider} />
             ) : (
               <>
-                <Transcript messages={messages} respond={respond} busy={status === "busy"} disabled={resuming} />
+                <Transcript
+                  messages={messages}
+                  respond={respond}
+                  onReply={(t) => {
+                    trackOs("genui_reply");
+                    pinned.current = true;
+                    onSend(t, []);
+                  }}
+                  busy={status === "busy"}
+                  disabled={resuming}
+                />
                 {status === "busy" && lastIsUser && (
                   <div className="mt-8 pl-11">
                     <ThinkingRow />
@@ -142,11 +193,13 @@ export function ChatView(props: ChatViewProps) {
               </a>
             )}
             <Composer
-              onSend={(t) => {
+              onSend={(t, files) => {
                 // Sending pins the view so the reply streams into sight.
                 pinned.current = true;
-                onSend(t);
+                onSend(t, files);
               }}
+              attachments={canAttach ? attachments : undefined}
+              modelNotice={modelNotice}
               onStop={onStop}
               canStop={turnOpen}
               busy={busy}

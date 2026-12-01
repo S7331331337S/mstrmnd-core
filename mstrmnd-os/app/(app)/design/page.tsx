@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
  * run, a pending approval). Auth-gated like the rest of the app; no eve
  * session, no model calls. Lets reviewers see every state without spending.
  */
-export default async function DesignPage() {
+export default async function DesignPage({ searchParams }: { searchParams: Promise<{ set?: string }> }) {
   if (!(await redesignFlag())) notFound();
-  return <DesignFixtures provider={activeProviderLabel()} />;
+  const { set } = await searchParams;
+  return <DesignFixtures provider={activeProviderLabel()} set={set} />;
 }

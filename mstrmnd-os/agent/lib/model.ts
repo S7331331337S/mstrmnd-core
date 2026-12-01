@@ -5,6 +5,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGateway, defaultSettingsMiddleware, wrapLanguageModel, type LanguageModel } from "ai";
 import { withToolSchemaGuard } from "./tool-schema";
+import { withAttachmentGuard } from "./attachment-guard";
 
 /** Vercel AI Gateway key, accepting either env var name. */
 function gatewayKey(): string | undefined {
@@ -94,7 +95,9 @@ export function modelIdForHint(hint?: ModelHint): string | undefined {
  * instead of failing the whole chat turn at the provider.
  */
 export function resolveModel(overrideId?: string): LanguageModel | string {
-  return withToolSchemaGuard(resolveProviderModel(overrideId));
+  const provider = resolveProviderModel(overrideId);
+  const usesGateway = (provider as { provider?: string }).provider?.startsWith("gateway") ?? false;
+  return withToolSchemaGuard(withAttachmentGuard(provider, () => (usesGateway ? gatewayFallbacks() : [])));
 }
 
 function resolveProviderModel(overrideId?: string): LanguageModel {
