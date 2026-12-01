@@ -15,8 +15,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
   if (!(await redesignFlag())) return <ClassicAuthLayout>{children}</ClassicAuthLayout>;
   return (
     <div className="relative grid min-h-dvh grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
-      <ChromeField className="absolute inset-0 z-0" film={2} />
-      <div className="dot-grid fade-mask-b pointer-events-none absolute inset-0 z-[1] opacity-[0.08]" />
+      <ChromeField className="absolute inset-0 z-0" anchor={0.6} blobs={9} speed={0.9} />
       <aside className="relative z-[2] hidden flex-col justify-between overflow-hidden border-r border-line p-10 lg:flex">
         <Link href="/" className="relative z-[2] flex items-center gap-3">
           <span className="h-2 w-2 rounded-full bg-accent pulse" />
@@ -55,7 +54,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
           </Link>
         </header>
         <main className="flex flex-1 items-center justify-center px-6 py-10">
-          <div className="spectrum-glow rise w-full max-w-sm bg-background/80 p-6 lg:p-7">{children}</div>
+          <div className="silver-glow rise w-full max-w-sm bg-background/90 p-6 backdrop-blur-xl lg:p-7">{children}</div>
         </main>
         <footer className="flex items-center justify-between px-6 pb-6 lg:px-10">
           <span className="label-legible">MSTRMND OS</span>

@@ -319,7 +319,7 @@ export function GenPlan({ spec }: { spec: PlanSpec }) {
   return (
     <Frame icon="list" title={spec.title ?? "Plan"} meta={`${done}/${spec.steps.length} done`}>
       <div className="h-px bg-line">
-        <div className="h-px bg-[image:var(--spectrum-linear)] transition-[width]" style={{ width: `${pct}%` }} />
+        <div className="h-px bg-[image:var(--silver-linear)] transition-[width]" style={{ width: `${pct}%` }} />
       </div>
       <ol className="px-3 py-2">
         {spec.steps.map((s, i) => (
