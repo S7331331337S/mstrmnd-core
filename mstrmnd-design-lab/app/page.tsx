@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChromeField } from "@/chrome-field";
 
 const PAGES = [
-  { href: "/shader", title: "Shader", body: "vgpu WebGPU hero with a raw WebGL2 fallback and CSS oil-slick when motion is reduced." },
+  { href: "/shader", title: "Shader", body: "Shared show_shader runtime: WebGPU when the device has it, handwritten WebGL2 otherwise, CSS oil-slick when motion is reduced." },
   { href: "/gradients", title: "Gradients", body: "OKLCH tokens, equal-L spectrum, P3 chroma, and oil-slick surfaces." },
   { href: "/states", title: "States", body: "Hover, focus, active, disabled, selected, and loading — 160ms, sheen, press." },
   { href: "/genui", title: "genUI", body: "Tool cards, approval, attachment chips, and a shader card in the same language." },
@@ -13,7 +13,7 @@ export default function Page() {
   return (
     <main className="relative min-h-[calc(100dvh-52px)]">
       <div className="absolute inset-0">
-        <ChromeField className="h-full w-full" film={1.55} />
+        <ChromeField className="h-full w-full" film={1.85} />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,var(--background)_78%)]" />
       </div>
       <div className="relative mx-auto max-w-6xl px-5 pb-20 pt-24">

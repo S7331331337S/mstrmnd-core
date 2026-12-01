@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ChromeField } from "@/chrome-field";
 
 export default function ShaderPage() {
-  const [film, setFilm] = useState(1.55);
+  const [film, setFilm] = useState(1.85);
   const [speed, setSpeed] = useState(1);
   const [pointer, setPointer] = useState(true);
 
@@ -12,8 +12,9 @@ export default function ShaderPage() {
     <main className="mx-auto max-w-6xl px-5 py-10">
       <h1 className="text-2xl font-medium tracking-tight">Hero shader</h1>
       <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-muted">
-        One field, three paths: vgpu WebGPU, handwritten WebGL2, CSS oil-slick when WebGL is missing or{" "}
-        <span className="mono text-muted-strong">prefers-reduced-motion</span> is on. 24 fps, 1.5× DPR, paused off-screen.
+        One field, three paths: the shared <span className="mono text-muted-strong">show_shader</span> runtime
+        (WebGPU, then handwritten WebGL2), and a CSS oil-slick when WebGL is missing or{" "}
+        <span className="mono text-muted-strong">prefers-reduced-motion</span> is on. Capped at 30 fps and 2× DPR, paused off-screen.
       </p>
       <div className="relative mt-8 h-[58vh] min-h-[360px] overflow-hidden border border-line-strong">
         <ChromeField key={`${film}-${speed}-${pointer}`} className="h-full w-full" film={film} speed={speed} pointer={pointer} />
