@@ -1,269 +1,413 @@
 /**
- * Fragment-only chrome field, written against the shared show_shader contract
- * in lib/shader/spec.ts (host supplies vs_main / uniforms).
+ * Liquid-chrome field, written against the shared show_shader contract in
+ * lib/shader/spec.ts (the host supplies vs_main and the uniforms).
  *
- * UV is (0,0) bottom-left, y up. Pointer is u.mouse in 0..1, y up.
- * film / speed are baked as constants so live controls remount the iframe
- * without extending the uniform block.
+ * Reference: the Vercel X promo — pure monochrome mercury on pure black,
+ * viscous metaball tendrils and droplets, sharp white speculars, dark
+ * environment reflections, and mostly empty black frame.
  *
- * Thin-film bands walk the equal-L spectrum (red, amber, mint, cyan, violet)
- * so a still frame shows the full prism against black.
+ * It is a small sphere-traced scene: smooth-union metaballs (each with two
+ * trailing droplets so they stretch into tendrils), a fake studio HDRI
+ * (soft boxes and strip lights on a near-black room), Fresnel mirror shading
+ * and sharp point speculars. `dispersion` splits the environment lookup per
+ * channel so a faint chromatic fringe appears only where the mirror image has
+ * hard edges; at 0 the frame is strictly monochrome.
+ *
+ * UV is (0,0) bottom-left, y up. Pointer is u.mouse in 0..1, y up. The knobs
+ * are baked in as constants so changing one remounts the iframe without
+ * extending the uniform block.
  */
 
+export type ChromeFieldOptions = {
+  /** Metaball count, 2..12. */
+  blobs?: number;
+  /** 0 watery .. 1 thick mercury. Raises the smooth-union radius and slows motion. */
+  viscosity?: number;
+  /** Time scale. */
+  speed?: number;
+  /** Sharp specular gain, 0..2. */
+  specular?: number;
+  /** Chromatic fringe at specular edges, 0..1. Default 0 = pure monochrome. */
+  dispersion?: number;
+  /** Shift the liquid along x, -1..1 (keeps one side of the frame black). */
+  anchor?: number;
+  /** 0..1: coalesce into the MSTRMND "M" and settle (starts a few seconds after mount). */
+  mark?: number;
+};
+
+export const CHROME_FIELD_DEFAULTS = {
+  blobs: 12,
+  viscosity: 0.65,
+  speed: 1,
+  specular: 1,
+  dispersion: 0,
+  anchor: 0,
+  mark: 0,
+} as const satisfies Required<ChromeFieldOptions>;
+
 function num(n: number): string {
-  if (!Number.isFinite(n)) return "1.0";
+  if (!Number.isFinite(n)) return "0.0";
   const s = n.toFixed(4);
   return s.includes(".") ? s : `${s}.0`;
 }
 
-export function chromeFieldWgsl(film = 1.85, speed = 1): string {
-  return `const filmAmount: f32 = ${num(film)};
-const flowSpeed: f32 = ${num(speed)};
-const CANVAS = vec3f(0.019607843, 0.019607843, 0.019607843);
-const CHROME = vec3f(0.8470588, 0.8470588, 0.8470588);
-const RED = vec3f(0.97647, 0.50588, 0.52941);
-const AMBER = vec3f(0.87451, 0.61176, 0.16471);
-const MINT = vec3f(0.19216, 0.78431, 0.51373);
-const CYAN = vec3f(0.18824, 0.73725, 0.88235);
-const VIOLET = vec3f(0.63922, 0.61961, 0.97647);
-
-fn hash21(p: vec2f) -> f32 {
-  return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+function resolve(o: ChromeFieldOptions) {
+  const d = CHROME_FIELD_DEFAULTS;
+  const c = (v: number | undefined, lo: number, hi: number, dv: number) => Math.min(hi, Math.max(lo, Number.isFinite(v as number) ? (v as number) : dv));
+  return {
+    blobs: Math.round(c(o.blobs, 2, 12, d.blobs)),
+    viscosity: c(o.viscosity, 0, 1, d.viscosity),
+    speed: c(o.speed, 0.05, 4, d.speed),
+    specular: c(o.specular, 0, 2, d.specular),
+    dispersion: c(o.dispersion, 0, 1, d.dispersion),
+    anchor: c(o.anchor, -1, 1, d.anchor),
+    mark: c(o.mark, 0, 1, d.mark),
+  };
 }
 
-fn noise(p: vec2f) -> f32 {
-  let i = floor(p);
-  let f = fract(p);
-  let u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2f(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2f(0.0, 1.0)), hash21(i + vec2f(1.0, 1.0)), u.x),
-    u.y,
-  );
+export function chromeFieldWgsl(options: ChromeFieldOptions = {}): string {
+  const o = resolve(options);
+  return `const N: i32 = ${o.blobs};
+const VISC: f32 = ${num(o.viscosity)};
+const SPD: f32 = ${num(o.speed)};
+const SPEC: f32 = ${num(o.specular)};
+const DISP: f32 = ${num(o.dispersion)};
+const ANCH: f32 = ${num(o.anchor)};
+const MARK: f32 = ${num(o.mark)};
+const CANVAS: f32 = 0.019607843;
+
+// R1 low-discrepancy sequence for per-bead variation (identical on every GPU), plus a sin hash for the dither.
+fn hash1(n: f32) -> f32 { return fract(n * 0.7548776662 + 0.5698402909); }
+fn hashN(n: f32) -> f32 { return fract(sin(n * 127.1) * 43758.5453); }
+
+fn bp(f: f32, t: f32) -> vec3f {
+  // Beads on two crossing strands: neighbours sit close, so they fuse into tendrils.
+  let a = t * 0.27 + f * 0.3 + step(0.5, fract(f * 0.5)) * 2.4;
+  return vec3f(
+    sin(a + 0.6 * sin(a * 0.37)) * 2.0 + ANCH * 1.5,
+    cos(a * 0.8 + 1.3 + 0.5 * sin(a * 0.5)) * 1.05 + 0.3 * sin(f * 3.1 + t * 0.2),
+    sin(a * 1.3 + f) * 0.5);
 }
 
-fn fbm(p0: vec2f) -> f32 {
-  var p = p0;
-  var a = 0.5;
-  var s = 0.0;
-  for (var i = 0; i < 4; i++) {
-    s += a * noise(p);
-    p = p * 2.03 + vec2f(11.2, 8.3);
-    a *= 0.5;
-  }
-  return s;
+fn smin(a: f32, b: f32, k: f32) -> f32 {
+  let h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
 }
 
-// Equal-L prism path: red → amber → mint → cyan → violet → red.
-fn spectrum(t: f32) -> vec3f {
-  let s = fract(t) * 5.0;
-  let f = fract(s);
-  let w = f * f * (3.0 - 2.0 * f);
+fn capsule(p: vec3f, a: vec3f, b: vec3f, r: f32) -> f32 {
+  let pa = p - a;
+  let ba = b - a;
+  let h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+
+// Corner points of the M, bottom-left -> top-left -> centre -> top-right -> bottom-right.
+fn mcorner(i: i32) -> vec3f {
+  var c = vec3f(-0.62, -0.62, 0.0);
+  if (i == 1) { c = vec3f(-0.62, 0.62, 0.0); }
+  if (i == 2) { c = vec3f(0.0, -0.12, 0.0); }
+  if (i == 3) { c = vec3f(0.62, 0.62, 0.0); }
+  if (i == 4) { c = vec3f(0.62, -0.62, 0.0); }
+  return c * 1.0 + vec3f(ANCH * 1.5, 0.0, 0.0);
+}
+
+fn mpoint(u: f32) -> vec3f {
+  let s = clamp(u, 0.0, 0.9999) * 4.0;
   let i = i32(floor(s));
-  if (i == 0) { return mix(RED, AMBER, w); }
-  if (i == 1) { return mix(AMBER, MINT, w); }
-  if (i == 2) { return mix(MINT, CYAN, w); }
-  if (i == 3) { return mix(CYAN, VIOLET, w); }
-  return mix(VIOLET, RED, w);
+  return mix(mcorner(i), mcorner(i + 1), fract(s));
 }
 
-fn liquid(p: vec2f, t: f32) -> f32 {
-  let c1 = vec2f(0.16 * sin(t * 0.31), 0.18 * cos(t * 0.27));
-  let c2 = vec2f(-0.34 + 0.14 * cos(t * 0.23), 0.14 * sin(t * 0.29));
-  let c3 = vec2f(0.30 * sin(t * 0.19 + 1.7), -0.28 + 0.12 * cos(t * 0.21));
-  let c4 = vec2f(-0.06 * cos(t * 0.17 + 0.9), 0.34 * sin(t * 0.13 + 0.4));
-  var f = 0.0;
-  f += 0.62 / (length(p - c1) + 0.055);
-  f += 0.48 / (length(p - c2) + 0.06);
-  f += 0.42 / (length(p - c3) + 0.06);
-  f += 0.32 / (length(p - c4) + 0.08);
-  f += 0.2 * fbm(p * 2.0 + vec2f(t * 0.15, -t * 0.11));
-  return f;
+fn sdm(p0: vec3f) -> f32 {
+  let p = vec3f(p0.x, p0.y, p0.z * 1.9);
+  var d = capsule(p, mcorner(0), mcorner(1), 0.17);
+  d = min(d, capsule(p, mcorner(1), mcorner(2), 0.13));
+  d = min(d, capsule(p, mcorner(2), mcorner(3), 0.13));
+  d = min(d, capsule(p, mcorner(3), mcorner(4), 0.13));
+  return d * 0.55;
+}
+
+fn map(p0: vec3f, t: f32, mk: f32, mp: vec3f) -> f32 {
+  let p = p0 + 0.04 * sin(p0.zxy * 5.5 + vec3f(t * 0.9, t * 0.7, 0.0)) + 0.014 * sin(p0.yzx * 13.0 + vec3f(t * 1.7, 0.0, t * 1.3));
+  let k = (0.18 + 0.34 * VISC) * (1.0 - 0.65 * mk);
+  let rs = 1.0 - 0.8 * mk;
+  var d = 1000.0;
+  for (var i: i32 = 0; i < N; i++) {
+    let f = f32(i);
+    let r = (0.19 + 0.14 * hash1(f + 3.0)) * rs;
+    var c1 = bp(f, t);
+    var c2 = bp(f, t - 1.4);
+    var c3 = bp(f, t - 2.9);
+    var c4 = bp(f, t - 4.6);
+    if (MARK > 0.0) {
+      let tg = mpoint((f + 0.5) / f32(N));
+      c1 = mix(c1, tg, mk);
+      c2 = mix(c2, tg + vec3f(0.0, -0.1, 0.0), mk);
+      c3 = mix(c3, tg + vec3f(0.0, -0.2, 0.0), mk);
+      c4 = mix(c4, tg + vec3f(0.0, -0.32, 0.0), mk);
+    }
+    d = smin(d, length(p - c1) - r, k);
+    d = smin(d, length(p - c2) - r * 0.72, k);
+    d = smin(d, length(p - c3) - r * 0.48, k);
+    d = smin(d, length(p - c4) - r * 0.3, k);
+  }
+  d = smin(d, length(p - mp) - 0.26, k);
+  if (MARK > 0.0) { d = smin(d, sdm(p) + (1.0 - mk) * 0.9, k * 0.8 + 0.02); }
+  return d;
+}
+
+fn lobe(x: f32, c: f32, w: f32) -> f32 {
+  return 1.0 - smoothstep(w * 0.25, w, abs(x - c));
+}
+
+// Fake studio HDRI: near-black room, a top soft box, two tall strips and a low bar.
+fn env(r: vec3f) -> f32 {
+  let front = smoothstep(-0.25, 0.35, r.z);
+  var v = 0.02 + 0.07 * smoothstep(-0.7, 1.0, r.y);
+  v += 0.4 * (1.0 - smoothstep(0.0, 1.1, length(r.xy - vec2f(0.1, 0.2)))) * front;
+  v += 0.22 * lobe(r.x, 0.5, 0.45) * front * smoothstep(-0.8, 0.2, r.y);
+  v += 1.1 * lobe(r.y, 0.3, 0.16) * (1.0 - front) * (1.0 - smoothstep(0.5, 1.0, abs(r.x)));
+  v += 1.0 * smoothstep(0.55, 0.8, r.y) * (1.0 - smoothstep(0.2, 0.8, abs(r.x)));
+  v += 3.0 * lobe(r.x, 0.64, 0.075) * smoothstep(-0.55, 0.0, r.y) * front;
+  v += 1.9 * lobe(r.x, -0.72, 0.06) * smoothstep(-0.4, 0.1, r.y) * front;
+  v += 1.3 * lobe(r.y, -0.32, 0.07) * (1.0 - smoothstep(0.2, 0.9, abs(r.x))) * front;
+  v += 0.9 * lobe(r.y, 0.18, 0.025) * (1.0 - smoothstep(0.3, 1.0, abs(r.x + 0.1))) * smoothstep(-0.5, 0.1, r.z);
+  return v;
+}
+
+fn normalAt(p: vec3f, t: f32, mk: f32, mp: vec3f) -> vec3f {
+  let e = vec2f(1.0, -1.0) * 0.0016;
+  return normalize(
+    e.xyy * map(p + e.xyy, t, mk, mp) +
+    e.yyx * map(p + e.yyx, t, mk, mp) +
+    e.yxy * map(p + e.yxy, t, mk, mp) +
+    e.xxx * map(p + e.xxx, t, mk, mp));
 }
 
 @fragment
 fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
-  let aspect = u.resolution.x / max(u.resolution.y, 1.0);
-  var st = vec2f((uv.x - 0.5) * aspect, uv.y - 0.5);
-  let t = u.time * 0.22 * max(flowSpeed, 0.001);
-  let lamp = vec2f(u.mouse.x * 2.0 - 1.0, u.mouse.y * 2.0 - 1.0);
-  let warp = vec2f(
-    fbm(st * 1.3 + vec2f(t * 0.25, -t * 0.18)),
-    fbm(st * 1.3 + vec2f(-t * 0.16, t * 0.21) + 17.0),
-  );
-  let p = st * 0.92 + (warp - 0.5) * 0.46;
-  let e = 0.006;
-  let h = liquid(p, t);
-  let hx = liquid(p + vec2f(e, 0.0), t);
-  let hy = liquid(p + vec2f(0.0, e), t);
-  let n = normalize(vec3f(h - hx, h - hy, 0.26));
-  let lightDir = normalize(vec3f(lamp.x * 0.7, lamp.y * 0.5 + 0.35, 0.9));
-  let view = vec3f(0.0, 0.0, 1.0);
-  let ndotl = max(dot(n, lightDir), 0.0);
-  let ndotv = max(dot(n, view), 0.0);
-  let refl = reflect(-lightDir, n);
-  let spec = pow(max(dot(refl, view), 0.0), 42.0);
-  let specHot = pow(max(dot(refl, view), 0.0), 140.0);
-  let fresnel = pow(1.0 - ndotv, 2.4);
-  let body = smoothstep(1.05, 1.9, h);
-  let edge = smoothstep(0.88, 1.35, h) * (1.0 - smoothstep(1.55, 2.25, h));
-  let filmAmt = max(filmAmount, 0.0);
+  let asp = u.resolution.x / max(u.resolution.y, 1.0);
+  let q = (uv - 0.5) * vec2f(asp, 1.0) * 2.0;
+  let ro = vec3f(0.0, 0.0, 4.4);
+  let rd = normalize(vec3f(q * 0.32, -1.0));
+  let t = u.time * SPD * mix(1.0, 0.38, VISC);
+  let mk = MARK * smoothstep(3.0, 9.0, u.time);
+  let idle = abs(u.mouse.x - 0.5) + abs(u.mouse.y - 0.5) < 0.002;
+  let mw = (u.mouse - 0.5) * vec2f(asp, 1.0) * 2.0 * 4.4 * 0.32;
+  let mp = select(vec3f(mw, 0.25), vec3f(9.0, 9.0, 0.0), idle);
 
-  // Optical path through a varying oil film. High-frequency equal-L fringes
-  // so a still frame shows red, amber, mint, cyan and violet on black.
-  let thick = 0.38 + 0.5 * smoothstep(0.55, 1.95, h) + 0.22 * fbm(p * 2.6 + t * 0.16);
-  let path = thick * (1.15 + 1.7 * fresnel) * 6.2 + length(st) * 1.35 + u.time * 0.045 * max(flowSpeed, 0.001);
-  let film = spectrum(path);
-  let ring = pow(0.5 + 0.5 * cos(path * 6.283185 * 5.0), 1.25);
-
-  var col = CANVAS;
-  let metal = mix(CANVAS, CHROME * 0.2, body);
-  col = metal * (0.08 + ndotl * 0.72);
-  col += CHROME * spec * 0.48 * body;
-  col += vec3f(0.96, 0.97, 0.99) * specHot * body;
-
-  let filmMask = (0.22 * body + 1.05 * edge + 0.45 * fresnel * body) * ring;
-  col += film * filmMask * filmAmt;
-  col += film * 0.1 * body * filmAmt;
-  col += spectrum(path + 0.18) * specHot * 0.75 * filmAmt;
-
-  let dir = normalize(vec2f(0.92, 0.38 + 0.12 * sin(t * 0.7)));
-  let sl = dot(st, dir);
-  let streak = pow(smoothstep(0.66, 0.93, fbm(vec2f(sl * 8.0, st.y * 0.5 - t * 0.22))), 1.6)
-    * smoothstep(1.15, 0.25, length(st * vec2f(0.85, 1.0)));
-  col += spectrum(sl * 0.85 + path * 0.12) * streak * 0.7 * filmAmt;
-
-  let cover = clamp(body * 0.95 + edge + streak * 0.65, 0.0, 1.0);
-  col = mix(CANVAS, col, cover);
-  let vig = smoothstep(1.5, 0.25, length(st));
-  col *= 0.9 + 0.1 * vig;
-  col += (hash21(uv * u.resolution + u.time) - 0.5) * 0.012;
-  col = clamp(col, vec3f(0.0), vec3f(1.0));
-  col = pow(col, vec3f(0.95));
-  return vec4f(col, 1.0);
+  var col = vec3f(CANVAS);
+  let bc = vec3f(ANCH * 1.5, 0.0, 0.0);
+  let oc = ro - bc;
+  let b = dot(oc, rd);
+  let h = b * b - (dot(oc, oc) - 11.0);
+  if (h > 0.0) {
+    let sh = sqrt(h);
+    var d = max(-b - sh, 0.0);
+    let dmax = -b + sh;
+    var hit = false;
+    for (var i: i32 = 0; i < 52; i++) {
+      let m = map(ro + rd * d, t, mk, mp);
+      if (m < 0.0015 * d) { hit = true; break; }
+      d += m * 0.8;
+      if (d > dmax) { break; }
+    }
+    if (hit) {
+      let p = ro + rd * d;
+      let n = normalAt(p, t, mk, mp);
+      let ndv = clamp(dot(n, -rd), 0.0, 1.0);
+      let r = reflect(rd, n);
+      let fres = 0.72 + 0.28 * pow(1.0 - ndv, 4.0);
+      var e = vec3f(env(r));
+      if (DISP > 0.0) {
+        let tg = cross(n, rd) * DISP * 0.11;
+        e = vec3f(env(normalize(r + tg)), env(r), env(normalize(r - tg)));
+      }
+      let ao = clamp(0.5 + 0.5 * map(p + n * 0.35, t, mk, mp) / 0.35, 0.3, 1.0);
+      col = e * fres * mix(0.35, 1.0, ao);
+      let l1 = normalize(vec3f(0.55, 0.65, 0.55));
+      let l2 = normalize(vec3f(-0.7, 0.25, 0.65));
+      let s1 = pow(max(dot(r, l1), 0.0), 220.0);
+      let s2 = pow(max(dot(r, l2), 0.0), 140.0);
+      col += vec3f(1.0) * (s1 * 2.4 + s2 * 1.4) * SPEC * ao;
+      col = col / (1.0 + col * 0.12);
+      col = max(col, vec3f(0.0));
+      col = pow(col, vec3f(0.92));
+    }
+  }
+  col += (hashN(dot(uv, vec2f(913.0, 571.0)) + u.time) - 0.5) * 0.006;
+  return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);
 }
 `;
 }
 
-export function chromeFieldGlsl(film = 1.85, speed = 1): string {
-  return `const float filmAmount = ${num(film)};
-const float flowSpeed = ${num(speed)};
-const vec3 CANVAS = vec3(0.019607843);
-const vec3 CHROME = vec3(0.8470588);
-const vec3 RED = vec3(0.97647, 0.50588, 0.52941);
-const vec3 AMBER = vec3(0.87451, 0.61176, 0.16471);
-const vec3 MINT = vec3(0.19216, 0.78431, 0.51373);
-const vec3 CYAN = vec3(0.18824, 0.73725, 0.88235);
-const vec3 VIOLET = vec3(0.63922, 0.61961, 0.97647);
+export function chromeFieldGlsl(options: ChromeFieldOptions = {}): string {
+  const o = resolve(options);
+  return `const int N = ${o.blobs};
+const float VISC = ${num(o.viscosity)};
+const float SPD = ${num(o.speed)};
+const float SPEC = ${num(o.specular)};
+const float DISP = ${num(o.dispersion)};
+const float ANCH = ${num(o.anchor)};
+const float MARK = ${num(o.mark)};
+const float CANVAS = 0.019607843;
 
-float hash21(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+// R1 low-discrepancy sequence for per-bead variation (identical on every GPU), plus a sin hash for the dither.
+float hash1(float n) { return fract(n * 0.7548776662 + 0.5698402909); }
+float hashN(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+
+vec3 bp(float f, float t) {
+  float a = t * 0.27 + f * 0.3 + step(0.5, fract(f * 0.5)) * 2.4;
+  return vec3(
+    sin(a + 0.6 * sin(a * 0.37)) * 2.0 + ANCH * 1.5,
+    cos(a * 0.8 + 1.3 + 0.5 * sin(a * 0.5)) * 1.05 + 0.3 * sin(f * 3.1 + t * 0.2),
+    sin(a * 1.3 + f) * 0.5);
 }
 
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
+float smin(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
 }
 
-float fbm(vec2 p) {
-  float a = 0.5;
-  float s = 0.0;
-  for (int i = 0; i < 4; i++) {
-    s += a * noise(p);
-    p = p * 2.03 + vec2(11.2, 8.3);
-    a *= 0.5;
-  }
-  return s;
+float capsule(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a;
+  vec3 ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - r;
 }
 
-vec3 spectrum(float t) {
-  float s = fract(t) * 5.0;
-  float f = fract(s);
-  float w = f * f * (3.0 - 2.0 * f);
+vec3 mcorner(int i) {
+  vec3 c = vec3(-0.62, -0.62, 0.0);
+  if (i == 1) c = vec3(-0.62, 0.62, 0.0);
+  if (i == 2) c = vec3(0.0, -0.12, 0.0);
+  if (i == 3) c = vec3(0.62, 0.62, 0.0);
+  if (i == 4) c = vec3(0.62, -0.62, 0.0);
+  return c * 1.0 + vec3(ANCH * 1.5, 0.0, 0.0);
+}
+
+vec3 mpoint(float u) {
+  float s = clamp(u, 0.0, 0.9999) * 4.0;
   int i = int(floor(s));
-  if (i == 0) return mix(RED, AMBER, w);
-  if (i == 1) return mix(AMBER, MINT, w);
-  if (i == 2) return mix(MINT, CYAN, w);
-  if (i == 3) return mix(CYAN, VIOLET, w);
-  return mix(VIOLET, RED, w);
+  return mix(mcorner(i), mcorner(i + 1), fract(s));
 }
 
-float liquid(vec2 p, float t) {
-  vec2 c1 = vec2(0.16 * sin(t * 0.31), 0.18 * cos(t * 0.27));
-  vec2 c2 = vec2(-0.34 + 0.14 * cos(t * 0.23), 0.14 * sin(t * 0.29));
-  vec2 c3 = vec2(0.30 * sin(t * 0.19 + 1.7), -0.28 + 0.12 * cos(t * 0.21));
-  vec2 c4 = vec2(-0.06 * cos(t * 0.17 + 0.9), 0.34 * sin(t * 0.13 + 0.4));
-  float f = 0.0;
-  f += 0.62 / (length(p - c1) + 0.055);
-  f += 0.48 / (length(p - c2) + 0.06);
-  f += 0.42 / (length(p - c3) + 0.06);
-  f += 0.32 / (length(p - c4) + 0.08);
-  f += 0.2 * fbm(p * 2.0 + vec2(t * 0.15, -t * 0.11));
-  return f;
+float sdm(vec3 p0) {
+  vec3 p = vec3(p0.x, p0.y, p0.z * 1.9);
+  float d = capsule(p, mcorner(0), mcorner(1), 0.17);
+  d = min(d, capsule(p, mcorner(1), mcorner(2), 0.13));
+  d = min(d, capsule(p, mcorner(2), mcorner(3), 0.13));
+  d = min(d, capsule(p, mcorner(3), mcorner(4), 0.13));
+  return d * 0.55;
+}
+
+float map(vec3 p0, float t, float mk, vec3 mp) {
+  vec3 p = p0 + 0.04 * sin(p0.zxy * 5.5 + vec3(t * 0.9, t * 0.7, 0.0)) + 0.014 * sin(p0.yzx * 13.0 + vec3(t * 1.7, 0.0, t * 1.3));
+  float k = (0.18 + 0.34 * VISC) * (1.0 - 0.65 * mk);
+  float rs = 1.0 - 0.8 * mk;
+  float d = 1000.0;
+  for (int i = 0; i < N; i++) {
+    float f = float(i);
+    float r = (0.19 + 0.14 * hash1(f + 3.0)) * rs;
+    vec3 c1 = bp(f, t);
+    vec3 c2 = bp(f, t - 1.4);
+    vec3 c3 = bp(f, t - 2.9);
+    vec3 c4 = bp(f, t - 4.6);
+    if (MARK > 0.0) {
+      vec3 tg = mpoint((f + 0.5) / float(N));
+      c1 = mix(c1, tg, mk);
+      c2 = mix(c2, tg + vec3(0.0, -0.1, 0.0), mk);
+      c3 = mix(c3, tg + vec3(0.0, -0.2, 0.0), mk);
+      c4 = mix(c4, tg + vec3(0.0, -0.32, 0.0), mk);
+    }
+    d = smin(d, length(p - c1) - r, k);
+    d = smin(d, length(p - c2) - r * 0.72, k);
+    d = smin(d, length(p - c3) - r * 0.48, k);
+    d = smin(d, length(p - c4) - r * 0.3, k);
+  }
+  d = smin(d, length(p - mp) - 0.26, k);
+  if (MARK > 0.0) d = smin(d, sdm(p) + (1.0 - mk) * 0.9, k * 0.8 + 0.02);
+  return d;
+}
+
+float lobe(float x, float c, float w) {
+  return 1.0 - smoothstep(w * 0.25, w, abs(x - c));
+}
+
+float env(vec3 r) {
+  float front = smoothstep(-0.25, 0.35, r.z);
+  float v = 0.02 + 0.07 * smoothstep(-0.7, 1.0, r.y);
+  v += 0.4 * (1.0 - smoothstep(0.0, 1.1, length(r.xy - vec2(0.1, 0.2)))) * front;
+  v += 0.22 * lobe(r.x, 0.5, 0.45) * front * smoothstep(-0.8, 0.2, r.y);
+  v += 1.1 * lobe(r.y, 0.3, 0.16) * (1.0 - front) * (1.0 - smoothstep(0.5, 1.0, abs(r.x)));
+  v += 1.0 * smoothstep(0.55, 0.8, r.y) * (1.0 - smoothstep(0.2, 0.8, abs(r.x)));
+  v += 3.0 * lobe(r.x, 0.64, 0.075) * smoothstep(-0.55, 0.0, r.y) * front;
+  v += 1.9 * lobe(r.x, -0.72, 0.06) * smoothstep(-0.4, 0.1, r.y) * front;
+  v += 1.3 * lobe(r.y, -0.32, 0.07) * (1.0 - smoothstep(0.2, 0.9, abs(r.x))) * front;
+  v += 0.9 * lobe(r.y, 0.18, 0.025) * (1.0 - smoothstep(0.3, 1.0, abs(r.x + 0.1))) * smoothstep(-0.5, 0.1, r.z);
+  return v;
+}
+
+vec3 normalAt(vec3 p, float t, float mk, vec3 mp) {
+  vec2 e = vec2(1.0, -1.0) * 0.0016;
+  return normalize(
+    e.xyy * map(p + e.xyy, t, mk, mp) +
+    e.yyx * map(p + e.yyx, t, mk, mp) +
+    e.yxy * map(p + e.yxy, t, mk, mp) +
+    e.xxx * map(p + e.xxx, t, mk, mp));
 }
 
 void main() {
   vec2 uv = v_uv;
-  float aspect = u_resolution.x / max(u_resolution.y, 1.0);
-  vec2 st = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
-  float t = u_time * 0.22 * max(flowSpeed, 0.001);
-  vec2 lamp = vec2(u_mouse.x * 2.0 - 1.0, u_mouse.y * 2.0 - 1.0);
-  vec2 warp = vec2(
-    fbm(st * 1.3 + vec2(t * 0.25, -t * 0.18)),
-    fbm(st * 1.3 + vec2(-t * 0.16, t * 0.21) + 17.0)
-  );
-  vec2 p = st * 0.92 + (warp - 0.5) * 0.46;
-  float e = 0.006;
-  float h = liquid(p, t);
-  float hx = liquid(p + vec2(e, 0.0), t);
-  float hy = liquid(p + vec2(0.0, e), t);
-  vec3 n = normalize(vec3(h - hx, h - hy, 0.26));
-  vec3 lightDir = normalize(vec3(lamp.x * 0.7, lamp.y * 0.5 + 0.35, 0.9));
-  vec3 view = vec3(0.0, 0.0, 1.0);
-  float ndotl = max(dot(n, lightDir), 0.0);
-  float ndotv = max(dot(n, view), 0.0);
-  vec3 refl = reflect(-lightDir, n);
-  float spec = pow(max(dot(refl, view), 0.0), 42.0);
-  float specHot = pow(max(dot(refl, view), 0.0), 140.0);
-  float fresnel = pow(1.0 - ndotv, 2.4);
-  float body = smoothstep(1.05, 1.9, h);
-  float edge = smoothstep(0.88, 1.35, h) * (1.0 - smoothstep(1.55, 2.25, h));
-  float filmAmt = max(filmAmount, 0.0);
+  float asp = u_resolution.x / max(u_resolution.y, 1.0);
+  vec2 q = (uv - 0.5) * vec2(asp, 1.0) * 2.0;
+  vec3 ro = vec3(0.0, 0.0, 4.4);
+  vec3 rd = normalize(vec3(q * 0.32, -1.0));
+  float t = u_time * SPD * mix(1.0, 0.38, VISC);
+  float mk = MARK * smoothstep(3.0, 9.0, u_time);
+  bool idle = abs(u_mouse.x - 0.5) + abs(u_mouse.y - 0.5) < 0.002;
+  vec2 mw = (u_mouse - 0.5) * vec2(asp, 1.0) * 2.0 * 4.4 * 0.32;
+  vec3 mp = idle ? vec3(9.0, 9.0, 0.0) : vec3(mw, 0.25);
 
-  float thick = 0.38 + 0.5 * smoothstep(0.55, 1.95, h) + 0.22 * fbm(p * 2.6 + t * 0.16);
-  float path = thick * (1.15 + 1.7 * fresnel) * 6.2 + length(st) * 1.35 + u_time * 0.045 * max(flowSpeed, 0.001);
-  vec3 film = spectrum(path);
-  float ring = pow(0.5 + 0.5 * cos(path * 6.283185 * 5.0), 1.25);
-
-  vec3 metal = mix(CANVAS, CHROME * 0.2, body);
-  vec3 col = metal * (0.08 + ndotl * 0.72);
-  col += CHROME * spec * 0.48 * body;
-  col += vec3(0.96, 0.97, 0.99) * specHot * body;
-  float filmMask = (0.22 * body + 1.05 * edge + 0.45 * fresnel * body) * ring;
-  col += film * filmMask * filmAmt;
-  col += film * 0.1 * body * filmAmt;
-  col += spectrum(path + 0.18) * specHot * 0.75 * filmAmt;
-
-  vec2 dir = normalize(vec2(0.92, 0.38 + 0.12 * sin(t * 0.7)));
-  float sl = dot(st, dir);
-  float streak = pow(smoothstep(0.66, 0.93, fbm(vec2(sl * 8.0, st.y * 0.5 - t * 0.22))), 1.6)
-    * smoothstep(1.15, 0.25, length(st * vec2(0.85, 1.0)));
-  col += spectrum(sl * 0.85 + path * 0.12) * streak * 0.7 * filmAmt;
-
-  float cover = clamp(body * 0.95 + edge + streak * 0.65, 0.0, 1.0);
-  col = mix(CANVAS, col, cover);
-  float vig = smoothstep(1.5, 0.25, length(st));
-  col *= 0.9 + 0.1 * vig;
-  col += (hash21(uv * u_resolution + u_time) - 0.5) * 0.012;
-  col = clamp(col, vec3(0.0), vec3(1.0));
-  col = pow(col, vec3(0.95));
-  fragColor = vec4(col, 1.0);
+  vec3 col = vec3(CANVAS);
+  vec3 bc = vec3(ANCH * 1.5, 0.0, 0.0);
+  vec3 oc = ro - bc;
+  float b = dot(oc, rd);
+  float h = b * b - (dot(oc, oc) - 11.0);
+  if (h > 0.0) {
+    float sh = sqrt(h);
+    float d = max(-b - sh, 0.0);
+    float dmax = -b + sh;
+    bool hit = false;
+    for (int i = 0; i < 52; i++) {
+      float m = map(ro + rd * d, t, mk, mp);
+      if (m < 0.0015 * d) { hit = true; break; }
+      d += m * 0.8;
+      if (d > dmax) break;
+    }
+    if (hit) {
+      vec3 p = ro + rd * d;
+      vec3 n = normalAt(p, t, mk, mp);
+      float ndv = clamp(dot(n, -rd), 0.0, 1.0);
+      vec3 r = reflect(rd, n);
+      float fres = 0.72 + 0.28 * pow(1.0 - ndv, 4.0);
+      vec3 e = vec3(env(r));
+      if (DISP > 0.0) {
+        vec3 tg = cross(n, rd) * DISP * 0.11;
+        e = vec3(env(normalize(r + tg)), env(r), env(normalize(r - tg)));
+      }
+      float ao = clamp(0.5 + 0.5 * map(p + n * 0.35, t, mk, mp) / 0.35, 0.3, 1.0);
+      col = e * fres * mix(0.35, 1.0, ao);
+      vec3 l1 = normalize(vec3(0.55, 0.65, 0.55));
+      vec3 l2 = normalize(vec3(-0.7, 0.25, 0.65));
+      float s1 = pow(max(dot(r, l1), 0.0), 220.0);
+      float s2 = pow(max(dot(r, l2), 0.0), 140.0);
+      col += vec3(1.0) * (s1 * 2.4 + s2 * 1.4) * SPEC * ao;
+      col = col / (1.0 + col * 0.12);
+      col = max(col, vec3(0.0));
+      col = pow(col, vec3(0.92));
+    }
+  }
+  col += (hashN(dot(uv, vec2(913.0, 571.0)) + u_time) - 0.5) * 0.006;
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 }

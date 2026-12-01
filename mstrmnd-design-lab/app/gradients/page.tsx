@@ -5,12 +5,21 @@ const DARK = Object.entries(tokens.dark) as [string, { oklch: string; hex: strin
 export default function GradientsPage() {
   return (
     <main className="mx-auto max-w-6xl px-5 py-10">
-      <h1 className="text-2xl font-medium tracking-tight">OKLCH tokens & oil-slick</h1>
+      <h1 className="text-2xl font-medium tracking-tight">OKLCH tokens, silver edges & dispersion</h1>
       <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-muted">
         Hex is declared first, then <span className="mono text-muted-strong">oklch()</span> so supporting engines win.
         Spectrum stops share L = 0.74. Gradients interpolate <span className="mono text-muted-strong">in oklch increasing hue</span>.
-        P3 raises chroma at the same lightness.
+        P3 raises chroma at the same lightness. The default look is monochrome silver on black; the spectrum below is the
+        dispersion palette, used only for the faint fringe at hovered edges, the colour picker and this page.
       </p>
+
+      <h2 className="mt-10 text-sm uppercase tracking-[0.16em] text-muted-strong">Silver ramps (resting edges)</h2>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="h-12 w-full border border-line" style={{ background: "var(--silver-linear)" }} />
+        <div className="flex h-12 w-full items-center border border-line bg-surface px-4">
+          <div className="h-px w-full" style={{ background: "var(--silver-hairline)" }} />
+        </div>
+      </div>
 
       <h2 className="mt-10 text-sm uppercase tracking-[0.16em] text-muted-strong">Dark canvas</h2>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -26,7 +35,7 @@ export default function GradientsPage() {
         ))}
       </div>
 
-      <h2 className="mt-10 text-sm uppercase tracking-[0.16em] text-muted-strong">Equal-L spectrum</h2>
+      <h2 className="mt-10 text-sm uppercase tracking-[0.16em] text-muted-strong">Equal-L dispersion spectrum</h2>
       <div className="mt-3 h-16 w-full border border-line" style={{ background: "var(--spectrum-linear)" }} />
       <div className="mt-3 grid grid-cols-5 gap-2">
         {tokens.spectrum.map((s, i) => (
@@ -43,13 +52,12 @@ export default function GradientsPage() {
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-2">
-        <div className="oil-slick relative h-48 overflow-hidden border border-line-strong">
-          <div className="absolute inset-0 bg-background/20" />
-          <div className="relative p-5 text-sm text-foreground">Oil-slick surface</div>
+        <div className="chrome-still relative h-48 overflow-hidden border border-line-strong" style={{ backgroundImage: "url(/chrome/field.webp)" }}>
+          <div className="relative p-5 text-sm text-foreground [text-shadow:0_1px_8px_#000]">Chrome still (reduced-motion fallback)</div>
         </div>
-        <div className="relative h-48 overflow-hidden border border-line-strong" style={{ background: "var(--spectrum-conic)" }}>
-          <div className="absolute inset-0 bg-background/45" />
-          <div className="relative p-5 text-sm text-foreground">Conic spectrum</div>
+        <div className="dispersion-edge relative h-48 border border-line-strong bg-surface" data-selected>
+          <div className="p-5 text-sm text-foreground">Dispersion edge (spectral hairline, selected)</div>
+          <div className="px-5 text-[12px] text-muted">Spectrum appears only as a thin fringe.</div>
         </div>
       </div>
     </main>

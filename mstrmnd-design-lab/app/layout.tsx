@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "MSTRMND design lab",
-  description: "Liquid-chrome palette, oil-slick shader, and UI SDK primitives.",
+  description: "Liquid-chrome palette, mercury shader, and UI SDK primitives.",
 };
 
 const LINKS = [
