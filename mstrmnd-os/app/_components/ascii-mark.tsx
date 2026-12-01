@@ -1,5 +1,5 @@
 /**
- * Terminal-style MSTRMND mark — skills-TUI energy, platinum on obsidian.
+ * Terminal-style MSTRMND mark — skills-TUI energy, chrome on true black.
  * Static pre block so it stays sharp in auth + empty states.
  */
 const LINES = [

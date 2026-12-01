@@ -70,22 +70,22 @@ export function FieldCanvas() {
     backend === null ? "BOOTING" : backend === "failed" ? "NO GPU" : backend.toUpperCase();
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-[#0a0a0b]">
+    <div className="relative h-dvh w-screen overflow-hidden bg-background">
       <canvas ref={canvasRef} className="block h-full w-full touch-none" />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(10,10,11,0.22),transparent_18%,transparent_78%,rgba(10,10,11,0.45))]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4 font-mono text-[10px] tracking-[0.2em] text-[#e8e2d0]/80 sm:p-6 sm:text-[11px] sm:tracking-[0.28em]">
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(5,5,5,0.22),transparent_18%,transparent_78%,rgba(5,5,5,0.45))]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4 font-mono text-[10px] tracking-[0.2em] text-foreground/80 sm:p-6 sm:text-[11px] sm:tracking-[0.28em]">
         <div>
           <Link
             href="/"
             className="pointer-events-auto"
           >
-            <PixelWordmark className="text-sm tracking-[0.35em] text-[#e8e2d0]" />
+            <PixelWordmark className="text-sm tracking-[0.35em] text-foreground" />
           </Link>
-          <div className="mt-1 text-[#e8e2d0]/45">FIELD</div>
+          <div className="mt-1 text-foreground/45">FIELD</div>
         </div>
         <div className="text-right">
           <div>{badge}</div>
-          <div className="mt-1 hidden text-[#e8e2d0]/45 sm:block">POINTER MOVES THE LAMP</div>
+          <div className="mt-1 hidden text-foreground/45 sm:block">POINTER MOVES THE LAMP</div>
         </div>
       </div>
     </div>

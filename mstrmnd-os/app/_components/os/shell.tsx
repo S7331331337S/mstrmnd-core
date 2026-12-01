@@ -222,7 +222,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => chats.newChat("sidebar")}
-          className="group flex h-10 items-center gap-2.5 border border-foreground bg-foreground px-3 text-sm font-medium text-accent-ink transition-opacity hover:opacity-90"
+          className="chrome-fill group flex h-10 items-center gap-2.5 px-3 text-sm font-medium"
         >
           <Icon name="plus" />
           <span className="flex-1 text-left">New chat</span>
@@ -254,7 +254,7 @@ export function Sidebar({
                   : "text-muted-strong hover:bg-surface-2/60 hover:text-foreground"
               }`}
             >
-              {active && <span className="absolute inset-y-1.5 left-0 w-[2px] bg-accent" />}
+              {active && <span className="spectrum-rail absolute inset-y-1.5 left-0" />}
               <Icon name={item.icon} className={active ? "text-foreground" : "text-muted"} />
               {item.label}
             </Link>

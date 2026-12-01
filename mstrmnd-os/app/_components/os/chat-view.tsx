@@ -5,6 +5,7 @@ import type { EveMessage, EveToolPart } from "eve/react";
 import { Icon } from "./icons";
 import { Composer } from "./composer";
 import { EmptyState } from "./empty-state";
+import { ChromeField } from "./chrome-field";
 import { ActivityPanel, type GatewayInfo } from "./activity-panel";
 import { ThinkingRow, Transcript, type RespondFn } from "./transcript";
 import { useAttachments, type SentFile, type Uploader } from "./attachments";
@@ -143,7 +144,10 @@ export function ChatView(props: ChatViewProps) {
                 <div className="ml-auto h-10 w-1/2 bg-surface-2/60" />
               </div>
             ) : empty ? (
-              <EmptyState firstName={props.firstName} provider={props.provider} />
+              <div className="relative min-h-[28rem]">
+                <ChromeField className="absolute inset-0 -z-10" pointer={false} />
+                <EmptyState firstName={props.firstName} provider={props.provider} />
+              </div>
             ) : (
               <>
                 <Transcript

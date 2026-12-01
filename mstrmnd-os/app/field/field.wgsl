@@ -1,12 +1,12 @@
-// MSTRMND Field — platinum-only industrial volume.
-// Accent is #e8e2d0 over #0a0a0b. No second hue.
+// MSTRMND Field — liquid-chrome industrial volume.
+// Accent is #d8d8d8 over #050505. No second hue on the metal.
 
 @group(0) @binding(0) var<uniform> time: f32;
 @group(0) @binding(1) var<uniform> pointer: vec2f;
 @group(0) @binding(2) var<uniform> resolution: vec2f;
 
-const OBSIDIAN = vec3f(0.039215686, 0.039215686, 0.043137255);
-const PLATINUM = vec3f(0.9098039, 0.8862745, 0.8156863);
+const CANVAS = vec3f(0.019607843, 0.019607843, 0.019607843);
+const CHROME = vec3f(0.8470588, 0.8470588, 0.8470588);
 
 fn hash21(p: vec2f) -> f32 {
   return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
@@ -151,7 +151,7 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let lamp = vec3f(lampUv.x * 1.8, 1.45, lampUv.y * 1.6);
   let grain = hash21(uv * resolution + time) * 0.035;
 
-  var col = OBSIDIAN;
+  var col = CANVAS;
   if (found) {
     let n = normalAt(p);
     let l = normalize(lamp - p);
@@ -161,26 +161,26 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     let spec = pow(max(dot(n, h), 0.0), 48.0);
     let rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
     let sh = shadowAt(p + n * 0.012, l);
-    var albedo = PLATINUM * 0.22;
+    var albedo = CHROME * 0.22;
     if (hit.y < 1.5) {
       let g = gridFloor(p);
-      albedo = mix(OBSIDIAN * 1.4, PLATINUM * 0.55, g);
+      albedo = mix(CANVAS * 1.4, CHROME * 0.55, g);
     } else {
       let mill = 0.5 + 0.5 * sin((p.x + p.z) * 42.0);
-      albedo = PLATINUM * (0.18 + mill * 0.07);
+      albedo = CHROME * (0.18 + mill * 0.07);
     }
     let lit = albedo * (0.08 + ndotl * 0.95 * sh)
-      + PLATINUM * spec * 0.85 * sh
-      + PLATINUM * rim * 0.18;
+      + CHROME * spec * 0.85 * sh
+      + CHROME * rim * 0.18;
     let fog = 1.0 - exp(-t * 0.11);
-    col = mix(lit, OBSIDIAN, fog);
+    col = mix(lit, CANVAS, fog);
   } else {
     let haze = fbm(st * 2.4 + vec2f(time * 0.04, 0.0));
-    col = mix(OBSIDIAN, PLATINUM * 0.07, haze * 0.55);
+    col = mix(CANVAS, CHROME * 0.07, haze * 0.55);
     let glow = exp(-length(st - lampUv * 0.22) * 3.2);
     let beam = exp(-abs(st.x) * 9.0) * (0.55 + 0.45 * sin(time * 0.7));
-    col += PLATINUM * glow * 0.08;
-    col += PLATINUM * beam * 0.045;
+    col += CHROME * glow * 0.08;
+    col += CHROME * beam * 0.045;
   }
 
   let vignette = smoothstep(1.25, 0.35, length(st));

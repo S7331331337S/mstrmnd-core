@@ -70,7 +70,7 @@ builds a plain Node container.
 
 ## Notes
 
-- Brand: ONE accent — Platinum `#e8e2d0` over obsidian `#0a0a0b`. No second hue.
+- Brand: liquid-chrome — true black `#050505`, graphite surfaces, silver `#d8d8d8`. One signal color, mint `#00FFA3`, for links and success only. Spectrum / oil-slick is an edge detail, never a fill.
 - Human approval is a hard stop for consequential actions (`execute_code` is
   approval-gated).
 - Third-Mind is file-backed for dev/CI; the production adapter (Neon/Postgres +

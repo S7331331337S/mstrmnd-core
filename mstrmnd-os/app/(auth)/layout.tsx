@@ -3,6 +3,7 @@ import { PixelWordmark } from "@/app/_components/pixel-wordmark";
 import { AsciiMark } from "@/app/_components/ascii-mark";
 import { ClassicAuthLayout } from "@/app/_components/classic/auth-layout";
 import { redesignFlag } from "@/lib/flags";
+import { ChromeField } from "@/app/_components/os/chrome-field";
 
 const TENETS = [
   ["Orchestrated", "Maestro hands work to Researcher, Critic and Memory-Keeper."],
@@ -14,14 +15,15 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
   if (!(await redesignFlag())) return <ClassicAuthLayout>{children}</ClassicAuthLayout>;
   return (
     <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-surface p-10 lg:flex">
-        <div className="dot-grid fade-mask-b pointer-events-none absolute inset-0 opacity-60" />
-        <Link href="/" className="relative flex items-center gap-3">
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-background p-10 lg:flex">
+        <ChromeField className="absolute inset-0" />
+        <div className="dot-grid fade-mask-b pointer-events-none absolute inset-0 z-[1] opacity-25" />
+        <Link href="/" className="relative z-[1] flex items-center gap-3">
           <span className="h-2 w-2 rounded-full bg-accent pulse" />
           <PixelWordmark animate={false} />
           <span className="label-legible">/ OS</span>
         </Link>
-        <div className="relative flex max-w-[560px] flex-col gap-8">
+        <div className="relative z-[1] flex max-w-[560px] flex-col gap-8">
           <AsciiMark fit tagline="intelligence layer · not the model" />
           <p className="display-pixel text-[28px] leading-[1.15] text-foreground">
             A private alliance of specialized minds. Continuous, coordinated, built to execute.
@@ -35,7 +37,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
             ))}
           </ul>
         </div>
-        <span className="label-legible relative">Human approval is a hard stop</span>
+        <span className="label-legible relative z-[1]">Human approval is a hard stop</span>
       </aside>
 
       <div className="flex min-h-dvh flex-col">

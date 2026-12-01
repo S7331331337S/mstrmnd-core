@@ -98,14 +98,14 @@ export function ClassicAuthForm({
           />
         </label>
 
-        {error && <span role="alert" className="label-legible !text-foreground">
+        {error && <span role="alert" className="label-legible !text-danger">
             {error}
           </span>}
 
         <button
           type="submit"
           disabled={busy}
-          className="mt-1 display-pixel border border-foreground bg-foreground px-3 py-2 text-sm font-medium text-background hover:bg-foreground/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-foreground"
+          className="chrome-fill mt-1 display-pixel px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy
             ? isSignUp
@@ -121,14 +121,14 @@ export function ClassicAuthForm({
         {isSignUp ? (
           <>
             Already have an account?{" "}
-            <Link href="/sign-in" className="text-foreground hover:underline">
+            <Link href="/sign-in" className="text-signal hover:underline">
               Sign in
             </Link>
           </>
         ) : (
           <>
             New here?{" "}
-            <Link href="/sign-up" className="text-foreground hover:underline">
+            <Link href="/sign-up" className="text-signal hover:underline">
               Create an account
             </Link>
           </>

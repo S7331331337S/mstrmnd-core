@@ -72,6 +72,10 @@ Local Obsidian is a **first-party adapter**, not the boundary of the platform.
   the Hermes skill engine (`generate_issue_kit.py`) is fixed to Platinum-only — do not
   reintroduce cyan/teal/blue as an accent. Regression guard: `verify_issue_kit.py` must
   assert platinum present and cyan/teal/blue pixel windows ≈ 0 on every kit.
+  The OS shell (`core.mstrmnd.dev`) is a separate visual system: liquid-chrome
+  (true black `#050505`, silver `#d8d8d8`) with one mint signal `#00FFA3` for links
+  and success, and prism/oil-slick spectrum only as an edge detail. Editorial
+  issue kits stay Platinum-only as above.
 - **Model-agnostic:** providers are replaceable; do not couple domain logic to one vendor.
 - **Adapters at the edge:** Obsidian and other vendors translate into stable schemas.
 - **Host-agnostic:** hosting is an adapter too. Domain code (agents, tools,

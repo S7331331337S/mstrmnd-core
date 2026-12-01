@@ -139,7 +139,7 @@ export function Composer({
           <button
             type="submit"
             disabled={!canSend}
-            className="grid h-9 w-9 place-items-center border border-foreground bg-foreground text-accent-ink transition-opacity hover:opacity-90 disabled:border-line-strong disabled:bg-transparent disabled:text-faint"
+            className="chrome-fill grid h-9 w-9 place-items-center disabled:cursor-not-allowed"
             aria-label="Send"
           >
             <Icon name="arrow-up" />

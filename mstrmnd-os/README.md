@@ -163,7 +163,7 @@ Landed so far:
   [vgpu.sh](https://vgpu.sh) MCP (`docs`, `examples`) over modern HTTP
   (`agent/lib/vgpu-mcp.ts`). Swap the URL with `MSTRMND_VGPU_MCP_URL`. Also
   registered in `.cursor/mcp.json` for Cursor agents. Public `/field` is a
-  platinum raymarch using `vgpu` when WebGPU is present, WebGL2 otherwise.
+  liquid-chrome raymarch using `vgpu` when WebGPU is present, WebGL2 otherwise.
 - Multi-tenant Third-Mind memory with `memory_{read,write,search,list}` tools, a
   durable file-backed store, and an interactive dashboard — scoped per workspace.
 - Swiss/dark Alliance command UI streaming live Maestro turns via `useEveAgent`.
