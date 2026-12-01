@@ -88,6 +88,53 @@ export function genUiMessages(): EveMessage[] {
             { url: "https://vercel.com/docs/vercel-blob", title: "Vercel Blob", description: "Private storage behind your chat attachments.", source: "vercel.com" },
           ],
         }),
+        tool("sh", "show_shader", "Platinum rings", {
+          title: "Platinum rings",
+          caption: "WGSL on WebGPU, GLSL on WebGL2 · move the pointer",
+          aspect: "16:9",
+          uniforms: { time: true, resolution: true, mouse: true },
+          wgsl: `@fragment
+fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
+  var p = uv * 2.0 - 1.0;
+  p.x = p.x * u.resolution.x / u.resolution.y;
+  let m = (u.mouse * 2.0 - 1.0) * vec2f(u.resolution.x / u.resolution.y, 1.0);
+  let d = length(p - m * 0.5);
+  let ring = 0.5 + 0.5 * sin(14.0 * d - 2.0 * u.time);
+  let col = vec3f(0.91, 0.89, 0.82) * ring * (1.0 - 0.45 * length(p));
+  return vec4f(col, 1.0);
+}`,
+          glsl: `void main() {
+  vec2 p = v_uv * 2.0 - 1.0;
+  p.x *= u_resolution.x / u_resolution.y;
+  vec2 m = (u_mouse * 2.0 - 1.0) * vec2(u_resolution.x / u_resolution.y, 1.0);
+  float d = length(p - m * 0.5);
+  float ring = 0.5 + 0.5 * sin(14.0 * d - 2.0 * u_time);
+  vec3 col = vec3(0.91, 0.89, 0.82) * ring * (1.0 - 0.45 * length(p));
+  fragColor = vec4(col, 1.0);
+}`,
+        }),
+        tool("sg", "show_shader", "Static gradient (GLSL only)", {
+          title: "Static gradient · GLSL only",
+          aspect: "21:9",
+          uniforms: { time: false },
+          glsl: `void main() {
+  float v = smoothstep(1.2, 0.2, distance(v_uv, vec2(0.5)));
+  fragColor = vec4(vec3(0.91, 0.89, 0.82) * (0.15 + 0.85 * v * v_uv.x), 1.0);
+}`,
+        }),
+        tool("se", "show_shader", "Broken shader", {
+          title: "Broken shader (compile error)",
+          aspect: "21:9",
+          glsl: `void main() {
+  vec3 col = vec3(0.9, 0.8, 0.7);
+  fragColor = vec4(colr, 1.0);
+}`,
+          wgsl: `@fragment
+fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
+  let col = vec3f(0.9, 0.8, 0.7);
+  return vec4f(colr, 1.0);
+}`,
+        }),
         tool("q", "ask_choices", "Choose the board update format", {
           prompt: "How should I frame Friday's update?",
           options: [

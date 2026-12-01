@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { EveToolPart } from "eve/react";
 import {
   chartTicks,
@@ -12,8 +12,10 @@ import {
   type LinksSpec,
   type MetricsSpec,
   type PlanSpec,
+  type ShaderSpec,
   type TableSpec,
 } from "@/lib/genui";
+import { ShaderCanvas, type ShaderStatus } from "@/app/_components/shader/shader-canvas";
 import { Icon, type IconName } from "./icons";
 
 /**
@@ -28,6 +30,7 @@ const META: Record<GenUiName, { icon: IconName; label: string }> = {
   show_metrics: { icon: "activity", label: "Metrics" },
   show_plan: { icon: "list", label: "Plan" },
   show_links: { icon: "link", label: "Links" },
+  show_shader: { icon: "cube", label: "Shader" },
   ask_choices: { icon: "spark", label: "Choose" },
 };
 
@@ -71,6 +74,8 @@ export function GenUiPart({
       return <GenPlan spec={parsed.spec as PlanSpec} />;
     case "show_links":
       return <GenLinks spec={parsed.spec as LinksSpec} />;
+    case "show_shader":
+      return <GenShader spec={parsed.spec as ShaderSpec} onReply={onReply} busy={busy} />;
     case "ask_choices":
       return <GenChoices spec={parsed.spec as ChoicesSpec} onReply={onReply} answeredWith={answeredWith} busy={busy} />;
   }
@@ -377,6 +382,110 @@ export function GenLinks({ spec }: { spec: LinksSpec }) {
         </a>
       ))}
     </div>
+  );
+}
+
+/* ----------------------------------------------------------------- shader */
+
+function subscribeReducedMotion(cb: () => void) {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+const BACKEND_LABEL = { webgpu: "WebGPU", webgl2: "WebGL2" } as const;
+
+/**
+ * A fragment shader from the agent, drawn in a sandboxed iframe (see
+ * lib/shader). Controls: play/pause. Honors prefers-reduced-motion by
+ * starting paused on a still frame. Compile errors show here and can be
+ * sent back to Maestro in one click.
+ */
+export function GenShader({ spec, onReply, busy }: { spec: ShaderSpec; onReply?: (text: string) => void; busy?: boolean }) {
+  const [status, setStatus] = useState<ShaderStatus>({ state: "loading" });
+  // Reduced motion starts on a still frame; the person can still press play.
+  const reduced = useSyncExternalStore(subscribeReducedMotion, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
+  const [userPaused, setUserPaused] = useState<boolean | null>(null);
+  const paused = userPaused ?? reduced;
+  const [sent, setSent] = useState(false);
+  const animated = spec.uniforms?.time !== false;
+
+  const title = spec.title || "Shader";
+  const err = status.state === "error" ? status.error : null;
+  const report = () => {
+    if (!err || !onReply) return;
+    const lines = err.errors.map((e) => `- ${e.line ? `line ${e.line}: ` : ""}${e.message}`).join("\n");
+    onReply(
+      err.kind === "unsupported" && spec.wgsl && !spec.glsl
+        ? `The shader "${title}" can't run here (no WebGPU). Please send a GLSL ES 3.00 version with show_shader.`
+        : `The shader "${title}" failed (${err.backend}):\n${lines}\nPlease fix it and call show_shader again.`,
+    );
+    setSent(true);
+  };
+
+  return (
+    <Frame
+      icon="cube"
+      title={title}
+      meta={status.state === "ready" ? BACKEND_LABEL[status.backend] : status.state === "error" ? "Error" : "Compiling"}
+    >
+      <div className="relative">
+        <ShaderCanvas
+          wgsl={spec.wgsl}
+          glsl={spec.glsl}
+          uniforms={spec.uniforms}
+          aspect={spec.aspect}
+          paused={paused}
+          onStatus={setStatus}
+          label={`${title} (shader output)`}
+          className={err ? "opacity-30" : ""}
+        />
+        {err && (
+          <div role="alert" className="absolute inset-0 flex flex-col gap-2 overflow-auto bg-surface/90 p-3" data-shader-error>
+            <span className="label !text-foreground">{err.kind === "unsupported" ? "Can't run here" : err.kind === "compile" ? `${BACKEND_LABEL[err.backend as "webgpu" | "webgl2"] ?? "Shader"} compile error` : "Runtime error"}</span>
+            <ul className="mono flex flex-col gap-1 text-[11.5px] text-muted-strong">
+              {err.errors.map((e, i) => (
+                <li key={i} className="break-words">
+                  {e.line ? <span className="text-foreground">line {e.line} · </span> : null}
+                  {e.message}
+                </li>
+              ))}
+            </ul>
+            {onReply && (
+              <button
+                type="button"
+                onClick={report}
+                disabled={busy || sent}
+                className="mt-auto h-8 w-fit border border-line-strong px-3 text-[12.5px] text-foreground hover:border-foreground disabled:opacity-40"
+              >
+                {sent ? "Sent to Maestro" : err.kind === "unsupported" ? "Ask for a GLSL version" : "Send error to Maestro"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-2 border-t border-line px-3 py-2">
+        {animated && status.state === "ready" && (
+          <button
+            type="button"
+            onClick={() => setUserPaused(!paused)}
+            aria-pressed={paused}
+            aria-label={paused ? "Play shader" : "Pause shader"}
+            className="flex h-7 w-7 items-center justify-center border border-line-strong text-foreground hover:border-foreground"
+          >
+            <Icon name={paused ? "play" : "pause"} size={12} />
+          </button>
+        )}
+        <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{spec.caption ?? (animated ? "Animated · 30 fps cap" : "Static")}</span>
+      </div>
+      <details className="border-t border-line text-[12px]">
+        <summary className="label cursor-pointer px-3 py-2 hover:text-foreground">Source</summary>
+        <div className="flex flex-col gap-2 px-3 pb-3">
+          {spec.wgsl && <pre className="mono max-h-56 overflow-auto bg-surface-2 p-2 text-[11px] leading-snug text-muted-strong" data-shader-source="wgsl">{spec.wgsl}</pre>}
+          {spec.glsl && <pre className="mono max-h-56 overflow-auto bg-surface-2 p-2 text-[11px] leading-snug text-muted-strong" data-shader-source="glsl">{spec.glsl}</pre>}
+        </div>
+      </details>
+    </Frame>
   );
 }
 

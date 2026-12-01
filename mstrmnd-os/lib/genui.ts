@@ -4,9 +4,11 @@
  * agent tool (validates the model's input) and the client renderer (re-checks
  * the stored output before drawing). The model only ever supplies data:
  * strings, numbers and enums. No HTML, no JS, no remote images, so nothing it
- * writes can execute on our origin.
+ * writes can execute on our origin. The one exception is `show_shader`: GPU
+ * shader source, which only ever runs inside a sandboxed iframe (lib/shader).
  */
 import { z } from "zod";
+import { shaderSchema, type ShaderSpec } from "./shader/spec";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const optText = (max: number) => z.string().trim().max(max).optional();
@@ -110,6 +112,7 @@ export const GENUI = {
   show_metrics: metricsSchema,
   show_plan: planSchema,
   show_links: linkSchema,
+  show_shader: shaderSchema,
   ask_choices: choicesSchema,
 } as const;
 
@@ -120,6 +123,7 @@ export type MetricsSpec = z.infer<typeof metricsSchema>;
 export type PlanSpec = z.infer<typeof planSchema>;
 export type LinksSpec = z.infer<typeof linkSchema>;
 export type ChoicesSpec = z.infer<typeof choicesSchema>;
+export type { ShaderSpec };
 
 export function isGenUi(name: string): name is GenUiName {
   return Object.prototype.hasOwnProperty.call(GENUI, name);

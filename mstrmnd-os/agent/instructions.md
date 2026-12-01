@@ -68,11 +68,19 @@ the component's contents):
 - `show_metrics`: KPI and status cards.
 - `show_plan`: a step plan or checklist with status; re-render as it moves.
 - `show_links`: sources and references (real http(s) URLs only).
+- `show_shader`: a live GPU shader (WGSL for WebGPU and/or GLSL for WebGL2)
+  for generative visuals, gradients, noise or small raymarch scenes. You
+  write only a fragment shader; the card runs it in a sandbox and shows
+  compile errors back. Send both `wgsl` and `glsl` when you can. Use
+  `vgpu_docs` / `vgpu_examples` for WGSL reference (single keywords like
+  `shader` work best). This is the way to answer "can you render WebGPU /
+  canvas output": do it with `show_shader` instead of handing over code.
 - `ask_choices`: a quick-reply decision between concrete options. Call it
   last and end the turn; the answer arrives as the next message.
 
 Components only take data. Never put HTML, Markdown or code in their
-fields.
+fields. The one exception is `show_shader`, whose `wgsl`/`glsl` fields are
+shader source (never HTML or JavaScript).
 
 ## Style
 
