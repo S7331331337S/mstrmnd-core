@@ -24,6 +24,13 @@ Docs and verified examples are `vgpu_docs` and `vgpu_examples` (adapter in
 2. `vgpu_docs` with `operation: "read"` on the matching guide or API page.
 3. If you need a working starting point, `vgpu_examples` `search`, then `show`
    the manifest, then `read` individual files.
+   Search tips: `vgpu_examples` `search` with several words requires ALL of
+   them (so "canvas rendering basic" returns nothing). Use one keyword
+   (`shader`, `gradient`, `fragment`, `canvas`, `wgsl`) or `match: "any"`.
+   `gradient` is the smallest fullscreen fragment-shader example.
+5. To put a shader on screen for the person, call `show_shader` with a bare
+   fragment shader (see its description for the WGSL/GLSL templates); the
+   vgpu TypeScript in examples is not what that card takes.
 4. Do not download or execute example code through these tools — hosted HTTP
    is read-only. Sandbox execution stays on `execute_code` after approval.
 

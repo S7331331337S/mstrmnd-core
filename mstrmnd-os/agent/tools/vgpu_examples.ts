@@ -10,7 +10,7 @@ import { objectRootSchema } from "../lib/tool-schema";
  */
 export default defineTool({
   description:
-    "Search, inspect, and read verified vgpu WebGPU examples (browser canvas, headless Node). Use search then show then read. Read-only; does not execute code. Requires human approval.",
+    "Search, inspect, and read verified vgpu WebGPU examples (browser canvas, headless Node). Use search then show then read. Search tip: multi-word queries must match every word, so prefer single keywords (`shader`, `gradient`, `fragment`, `canvas`) or pass match: any. Read-only; does not execute code. Requires human approval.",
   approval: always(),
   // objectRootSchema: providers (OpenAI) need an object root; the union below
   // still validates every call at runtime.

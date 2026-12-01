@@ -114,8 +114,19 @@ function parseJsonRpc(raw: string): Record<string, unknown> | null {
 
 function unwrapToolResult(result: unknown): unknown {
   if (!isRecord(result)) return result ?? { ok: false as const, error: "empty vgpu MCP result" };
-  if (result.structuredContent !== undefined) return result.structuredContent;
   const content = result.content;
+  if (result.structuredContent !== undefined) {
+    // `read` operations put the file text in content[0].text and only metadata
+    // in structuredContent; returning the metadata alone hides the code.
+    const sc = result.structuredContent;
+    if (isRecord(sc) && sc.operation === "read" && Array.isArray(content) && isRecord(content[0])) {
+      const first = content[0];
+      if (first.type === "text" && typeof first.text === "string" && sc.content === undefined) {
+        return { ...sc, content: first.text };
+      }
+    }
+    return sc;
+  }
   if (Array.isArray(content) && content.length === 1 && isRecord(content[0])) {
     const first = content[0];
     if (first.type === "text" && typeof first.text === "string") {

@@ -62,9 +62,20 @@ async function capture() {
 
 test("gatewayFallbacks parses a comma list and ignores blanks", () => {
   clearEnv();
+  assert.deepEqual(gatewayFallbacks(), ["openai/gpt-oss-120b"]);
+  process.env.MSTRMND_MODEL_FALLBACKS = "";
   assert.deepEqual(gatewayFallbacks(), []);
   process.env.MSTRMND_MODEL_FALLBACKS = " openai/gpt-5.4 , ,xai/grok-4.6 ";
   assert.deepEqual(gatewayFallbacks(), ["openai/gpt-5.4", "xai/grok-4.6"]);
+});
+
+test("unset provider and model resolve to the current Gateway default, not a retired slug", async () => {
+  clearEnv();
+  process.env.AI_GATEWAY_API_KEY = "test-key";
+  const req = await capture();
+  assert.equal(req.headers.get("ai-language-model-id"), "google/gemini-2.5-flash");
+  const opts = req.body.providerOptions as { gateway?: { models?: string[] } } | undefined;
+  assert.deepEqual(opts?.gateway?.models, ["openai/gpt-oss-120b"]);
 });
 
 test("MSTRMND_PROVIDER=gateway sends the primary model and fallback chain to AI Gateway", async () => {
@@ -85,6 +96,7 @@ test("no fallbacks configured sends no gateway routing options", async () => {
   clearEnv();
   process.env.MSTRMND_PROVIDER = "gateway";
   process.env.MSTRMND_MODEL = "anthropic/claude-sonnet-5.5";
+  process.env.MSTRMND_MODEL_FALLBACKS = "";
   process.env.AI_GATEWAY_API_KEY = "test-key";
   const req = await capture();
   const opts = req.body.providerOptions as { gateway?: { models?: string[] } } | undefined;

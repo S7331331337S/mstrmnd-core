@@ -3,6 +3,17 @@
 import { useState } from "react";
 import type { EveMessage } from "eve/react";
 import { ChatView } from "@/app/_components/os/chat-view";
+import type { Uploader } from "@/app/_components/os/attachments";
+import { genUiMessages } from "./genui-fixtures";
+
+/** /design never uploads: files are "stored" in the browser only. */
+const fakeUpload: Uploader = (file) =>
+  new Promise((resolve) =>
+    setTimeout(
+      () => resolve({ ref: `fixture:${file.name}`, mediaType: file.type || "text/plain", filename: file.name, size: file.size }),
+      600,
+    ),
+  );
 
 const t = (s: string) => s;
 
@@ -86,20 +97,26 @@ function fixtureMessages(approved: string | null): EveMessage[] {
   ] as unknown as EveMessage[];
 }
 
-export function DesignFixtures({ provider }: { provider: string }) {
+export function DesignFixtures({ provider, set }: { provider: string; set?: string }) {
   const [approved, setApproved] = useState<string | null>(null);
-  const messages = fixtureMessages(approved);
+  const [reply, setReply] = useState<string | null>(null);
+  const genui = set === "genui";
+  const base = genui ? genUiMessages() : fixtureMessages(approved);
+  const messages = reply
+    ? ([...base, { id: "reply", role: "user", metadata: { status: "complete" }, parts: [{ type: "text", text: reply }] }] as unknown as EveMessage[])
+    : base;
   return (
     <div id="approval-host" className="h-full">
       <ChatView
-        title="Research the top 3 agent-commerce trends this month"
+        title={genui ? "Where do we stand for Friday?" : "Research the top 3 agent-commerce trends this month"}
         messages={messages}
-        status={approved === "approve" ? "busy" : "idle"}
+        status={!genui && approved === "approve" ? "busy" : "idle"}
         turnOpen
         subagentEvents={1}
         provider={provider}
         firstName="Steele"
-        onSend={() => {}}
+        onSend={(text) => genui && text && setReply(text)}
+        uploader={fakeUpload}
         onStop={() => setApproved(null)}
         onNewChat={() => setApproved(null)}
         respond={(answers) => setApproved(answers[0]?.optionId ?? null)}
@@ -107,7 +124,7 @@ export function DesignFixtures({ provider }: { provider: string }) {
           primary: "google/gemini-2.5-flash",
           fallbacks: ["openai/gpt-oss-120b"],
           runs: 5,
-          lastModel: "openai/gpt-oss-120b",
+          lastModel: genui ? "google/gemini-2.5-flash" : "openai/gpt-oss-120b",
           usage: { inputTokens: 18420, outputTokens: 2310, cacheReadTokens: 6100, costUsd: 0.0042 },
         }}
         banner={

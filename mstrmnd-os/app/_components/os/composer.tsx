@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { COMPOSER_FOCUS_EVENT, COMPOSER_PREFILL_EVENT } from "./chat-sessions";
+import { AttachButton, AttachmentTray, type AttachmentsState, type SentFile } from "./attachments";
 
 export function Composer({
   onSend,
@@ -10,13 +11,19 @@ export function Composer({
   canStop,
   busy,
   disabled,
+  attachments,
+  modelNotice,
   placeholder = "Give Maestro a goal…",
 }: {
-  onSend: (text: string) => void;
+  onSend: (text: string, files: SentFile[]) => void;
   onStop: () => void;
   canStop: boolean;
   busy: boolean;
   disabled?: boolean;
+  /** Attachment tray state; omit to hide attaching. */
+  attachments?: AttachmentsState;
+  /** Shown above the tray when the current model can't read some attachments. */
+  modelNotice?: string | null;
   placeholder?: string;
 }) {
   const [value, setValue] = useState("");
@@ -51,11 +58,13 @@ export function Composer({
   }, [value]);
 
   const trimmed = value.trim();
-  const canSend = trimmed.length > 0 && !busy && !disabled;
+  const uploading = attachments?.uploading ?? false;
+  const hasFiles = (attachments?.ready ?? 0) > 0;
+  const canSend = (trimmed.length > 0 || hasFiles) && !uploading && !busy && !disabled;
 
   const submit = () => {
     if (!canSend) return;
-    onSend(trimmed);
+    onSend(trimmed, attachments?.take() ?? []);
     setValue("");
   };
 
@@ -68,6 +77,13 @@ export function Composer({
       className="group border border-line-strong bg-surface transition-colors focus-within:border-foreground/50"
       style={{ boxShadow: "0 0 0 6px var(--glow)" }}
     >
+      {modelNotice && (attachments?.items.length ?? 0) > 0 && (
+        <p role="note" className="flex items-start gap-2 border-b border-line px-4 py-2 text-[12px] text-muted">
+          <Icon name="shield" size={12} className="mt-0.5 shrink-0" />
+          {modelNotice}
+        </p>
+      )}
+      {attachments && <AttachmentTray state={attachments} />}
       <label htmlFor="maestro-composer" className="sr-only">
         Message Maestro
       </label>
@@ -78,6 +94,14 @@ export function Composer({
         value={value}
         disabled={disabled}
         onChange={(e) => setValue(e.target.value)}
+        onPaste={(e) => {
+          if (!attachments) return;
+          const files = Array.from(e.clipboardData.files);
+          if (files.length > 0) {
+            e.preventDefault();
+            attachments.add(files);
+          }
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
@@ -91,13 +115,14 @@ export function Composer({
         className="block max-h-[220px] min-h-[52px] w-full resize-none bg-transparent px-4 pt-4 pb-2 text-base leading-relaxed text-foreground outline-none focus-visible:outline-none placeholder:text-faint disabled:opacity-50 sm:text-[15px]"
       />
       <div className="flex items-center justify-between gap-3 px-3 pb-3">
-        <span className="hidden items-center gap-1.5 text-[11px] text-faint sm:flex">
+        {attachments && <AttachButton onFiles={attachments.add} disabled={disabled} />}
+        <span className="mr-auto hidden items-center gap-1.5 text-[11px] text-faint sm:flex">
           <span className="kbd">↵</span> send
           <span className="kbd ml-2">⇧↵</span> new line
           <span className="kbd ml-2">⌘K</span> commands
         </span>
-        <span className="text-[11px] text-faint sm:hidden">
-          {busy ? "Maestro is working" : "Maestro · alliance"}
+        <span className="mr-auto text-[11px] text-faint sm:hidden">
+          {uploading ? "Uploading…" : busy ? "Maestro is working" : "Maestro · alliance"}
         </span>
         {canStop ? (
           <button

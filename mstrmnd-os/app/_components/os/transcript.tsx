@@ -4,6 +4,9 @@ import { useState, type ReactNode } from "react";
 import type { EveInteractionPart, EveMessage, EveMessagePart, EveToolPart } from "eve/react";
 import { Icon, type IconName } from "./icons";
 import { RichText } from "./rich-text";
+import { GenUiPart } from "./genui";
+import { isGenUi } from "@/lib/genui";
+import { attachmentDisplayUrl, formatBytes } from "@/lib/attachments";
 
 export type Answer = { interactionId: string; optionId?: string; text?: string };
 export type RespondFn = (answers: readonly Answer[]) => void;
@@ -92,11 +95,14 @@ function inputSummary(part: EveToolPart): string {
 export function Transcript({
   messages,
   respond,
+  onReply,
   busy,
   disabled,
 }: {
   messages: readonly EveMessage[];
   respond: RespondFn;
+  /** Sends a quick-reply answer (generative UI choice cards) as the next message. */
+  onReply?: (text: string) => void;
   busy?: boolean;
   disabled?: boolean;
 }) {
@@ -110,6 +116,9 @@ export function Transcript({
             <AssistantMessage
               message={m}
               respond={respond}
+              onReply={onReply}
+              answeredWith={nextUserText(messages, i)}
+              busy={busy}
               disabled={disabled}
               streaming={!!busy && i === messages.length - 1}
             />
@@ -120,31 +129,78 @@ export function Transcript({
   );
 }
 
+/** Text of the first user message after index `i`, if the person has replied. */
+export function nextUserText(messages: readonly EveMessage[], i: number): string | undefined {
+  for (let j = i + 1; j < messages.length; j++) {
+    if (messages[j].role === "user") return textOf(messages[j]).trim();
+  }
+  return undefined;
+}
+
+type FilePart = Extract<EveMessagePart, { type: "file" }>;
+
+/** Viewable URL for a sent file: our attachment route or an inline image. */
+export function fileViewUrl(f: Pick<FilePart, "url" | "mediaType">): string | null {
+  const app = attachmentDisplayUrl(f.url);
+  if (app) return app;
+  if (f.url && /^data:image\/(png|jpeg|gif|webp);base64,/.test(f.url)) return f.url;
+  return null;
+}
+
+function SentFiles({ files }: { files: FilePart[] }) {
+  return (
+    <div className="flex max-w-[min(85%,560px)] flex-wrap justify-end gap-2">
+      {files.map((f, i) => {
+        const url = fileViewUrl(f);
+        const name = f.filename ?? f.mediaType;
+        if (url && f.mediaType.startsWith("image/")) {
+          return (
+            <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block border border-line-strong bg-surface-2" title={name}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={name} loading="lazy" className="block h-28 w-auto max-w-[220px] object-cover" />
+            </a>
+          );
+        }
+        const body = (
+          <>
+            <Icon name="file" size={13} className="text-muted-strong" />
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-[12.5px] text-foreground">{name}</span>
+              <span className="mono text-[10px] text-faint">
+                {f.mediaType === "application/pdf" ? "PDF" : (f.mediaType.split("/")[1] ?? "file").toUpperCase()}
+                {f.size ? ` · ${formatBytes(f.size)}` : ""}
+              </span>
+            </span>
+          </>
+        );
+        return url ? (
+          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="flex max-w-[260px] items-center gap-2 border border-line-strong bg-surface-2 px-3 py-2 hover:border-foreground/50">
+            {body}
+          </a>
+        ) : (
+          <span key={i} className="flex max-w-[260px] items-center gap-2 border border-line-strong bg-surface-2 px-3 py-2">
+            {body}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function UserMessage({ message }: { message: EveMessage }) {
-  const files = message.parts.filter((p) => p.type === "file");
+  if (typeof window !== "undefined") console.log("DEBUGPARTS", JSON.stringify(message.parts.filter((p) => p.type === "file")));
+  const files = message.parts.filter((p): p is FilePart => p.type === "file");
+  const text = textOf(message);
   const pending = message.metadata?.status === "submitted";
   const failed = message.metadata?.status === "failed";
   return (
-    <div className="flex flex-col items-end gap-1.5">
-      <div
-        className={`max-w-[min(85%,560px)] border border-line-strong bg-surface-2 px-4 py-3 text-[15px] leading-relaxed text-foreground whitespace-pre-wrap ${
-          pending ? "opacity-70" : ""
-        }`}
-      >
-        {textOf(message)}
-        {files.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {files.map((f, i) =>
-              f.type === "file" ? (
-                <span key={i} className="mono flex items-center gap-1.5 border border-line px-2 py-1 text-[11px] text-muted">
-                  <Icon name="file" size={12} />
-                  {f.filename ?? f.mediaType}
-                </span>
-              ) : null,
-            )}
-          </div>
-        )}
-      </div>
+    <div className={`flex flex-col items-end gap-1.5 ${pending ? "opacity-70" : ""}`}>
+      {files.length > 0 && <SentFiles files={files} />}
+      {text && (
+        <div className="max-w-[min(85%,560px)] border border-line-strong bg-surface-2 px-4 py-3 text-[15px] leading-relaxed text-foreground whitespace-pre-wrap">
+          {text}
+        </div>
+      )}
       <span className="label">{failed ? "Not sent" : pending ? "Sending…" : "You"}</span>
     </div>
   );
@@ -153,11 +209,17 @@ function UserMessage({ message }: { message: EveMessage }) {
 function AssistantMessage({
   message,
   respond,
+  onReply,
+  answeredWith,
+  busy,
   streaming,
   disabled,
 }: {
   message: EveMessage;
   respond: RespondFn;
+  onReply?: (text: string) => void;
+  answeredWith?: string;
+  busy?: boolean;
   streaming: boolean;
   disabled?: boolean;
 }) {
@@ -200,7 +262,7 @@ function AssistantMessage({
           if (part.type === "reasoning") return <Reasoning key={part.id ?? i} text={part.text} live={part.state === "streaming"} />;
           if (part.type === "tool") {
             if (part.hidden || part.parentCallId) return null;
-            return (
+            const card = (
               <ToolCall
                 key={part.callId}
                 part={part}
@@ -209,6 +271,19 @@ function AssistantMessage({
                 disabled={disabled}
               />
             );
+            if (isGenUi(part.name) && !part.interaction) {
+              return (
+                <GenUiPart
+                  key={part.callId}
+                  part={part}
+                  onReply={onReply}
+                  answeredWith={answeredWith}
+                  busy={busy || disabled}
+                  fallback={card}
+                />
+              );
+            }
+            return card;
           }
           if (part.type === "interaction")
             return <InteractionCard key={part.interactionId} interaction={part} respond={respond} disabled={disabled} />;

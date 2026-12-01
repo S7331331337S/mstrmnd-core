@@ -14,7 +14,10 @@ export type OsEvent =
   | "session_switch"
   | "command_palette_open"
   | "theme_change"
-  | "ui_switch";
+  | "ui_switch"
+  | "attachment_add"
+  | "attachment_error"
+  | "genui_reply";
 
 export function trackOs(name: OsEvent, props?: Record<string, string | number | boolean>) {
   try {
