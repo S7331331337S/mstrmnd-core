@@ -16,7 +16,30 @@
  */
 import { z } from "zod";
 
-export const SHADER_LIMITS = { code: 8000, minCode: 20 } as const;
+export const SHADER_LIMITS = { code: 8000, minCode: 20, params: 8 } as const;
+
+/** Names the host already uses; a param can't shadow them. */
+const RESERVED_PARAMS = new Set(["time", "resolution", "mouse"]);
+
+/**
+ * A tunable float the person can drag live. In WGSL it's `u.<key>`, in GLSL
+ * `u_<key>`; the host updates it without recompiling the shader.
+ */
+export const shaderParamSchema = z
+  .object({
+    key: z.string().regex(/^[a-z][a-z0-9_]{0,19}$/, "Use lowercase letters, digits and _ (max 20), starting with a letter."),
+    label: z.string().trim().min(1).max(48).optional(),
+    min: z.number().finite(),
+    max: z.number().finite(),
+    step: z.number().finite().positive().optional(),
+    value: z.number().finite(),
+  })
+  .superRefine((p, ctx) => {
+    if (RESERVED_PARAMS.has(p.key)) ctx.addIssue({ code: "custom", path: ["key"], message: `"${p.key}" is a built-in uniform.` });
+    if (p.max <= p.min) ctx.addIssue({ code: "custom", message: `${p.key}: max must be greater than min.` });
+    if (p.value < p.min || p.value > p.max) ctx.addIssue({ code: "custom", message: `${p.key}: value must be within min and max.` });
+  });
+export type ShaderParam = z.infer<typeof shaderParamSchema>;
 
 export const ASPECTS = {
   "1:1": 1,
@@ -43,8 +66,11 @@ export const shaderSchema = z
     glsl: code.optional(),
     uniforms: shaderUniformsSchema.optional(),
     aspect: z.enum(["1:1", "4:3", "16:9", "21:9", "3:4"]).optional(),
+    params: z.array(shaderParamSchema).max(SHADER_LIMITS.params).optional(),
   })
   .superRefine((v, ctx) => {
+    const keys = (v.params ?? []).map((p) => p.key);
+    if (new Set(keys).size !== keys.length) ctx.addIssue({ code: "custom", path: ["params"], message: "Param keys must be unique." });
     if (!v.wgsl && !v.glsl) {
       ctx.addIssue({ code: "custom", message: "Provide `wgsl`, `glsl` or both (WGSL is used on WebGPU, GLSL on WebGL2)." });
     }
@@ -81,12 +107,17 @@ export function aspectRatio(a?: ShaderAspect): number {
 
 /* --------------------------------------------------------------- preludes */
 
-/** Prepended to the agent's WGSL. Error lines are reported relative to the agent's code. */
-export const WGSL_PRELUDE = `struct Uniforms {
+/**
+ * Prepended to the agent's WGSL. Error lines are reported relative to the agent's code.
+ * Params append `f32` fields after `mouse`, so the base layout never moves.
+ */
+export function wgslPrelude(paramKeys: readonly string[] = []): string {
+  const extra = paramKeys.map((k) => `  ${k}: f32,\n`).join("");
+  return `struct Uniforms {
   time: f32,
   resolution: vec2f,
   mouse: vec2f,
-};
+${extra}};
 @group(0) @binding(0) var<uniform> u: Uniforms;
 struct VsOut {
   @builtin(position) pos: vec4f,
@@ -101,16 +132,23 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VsOut {
   return o;
 }
 `;
+}
 
 /** Prepended to the agent's GLSL. */
-export const GLSL_PRELUDE = `#version 300 es
+export function glslPrelude(paramKeys: readonly string[] = []): string {
+  const extra = paramKeys.map((k) => `uniform float u_${k};\n`).join("");
+  return `#version 300 es
 precision highp float;
 uniform float u_time;
 uniform vec2 u_resolution;
 uniform vec2 u_mouse;
-in vec2 v_uv;
+${extra}in vec2 v_uv;
 out vec4 fragColor;
 `;
+}
+
+export const WGSL_PRELUDE = wgslPrelude();
+export const GLSL_PRELUDE = glslPrelude();
 
 export const GLSL_VERTEX = `#version 300 es
 in vec2 a_pos;

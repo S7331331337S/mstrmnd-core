@@ -7,6 +7,7 @@ const PAGES = [
   { href: "/states", title: "States", body: "Hover, focus, active, disabled, selected, and loading — 160ms, sheen, press." },
   { href: "/genui", title: "genUI", body: "Tool cards, approval, attachment chips, and a shader card in the same language." },
   { href: "/uisdk", title: "UI SDK", body: "What we adopted from @ui-sdk: Button, Toggle, ColorPicker — unstyled, chrome-wrapped." },
+  { href: "/controls", title: "Controls", body: "Leva-style tweak panel: sliders, toggles, choices and color, driving a live shader and model settings." },
 ];
 
 export default function Page() {

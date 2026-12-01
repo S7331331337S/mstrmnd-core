@@ -6,6 +6,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGateway, defaultSettingsMiddleware, wrapLanguageModel, type LanguageModel } from "ai";
 import { withToolSchemaGuard } from "./tool-schema";
 import { withAttachmentGuard } from "./attachment-guard";
+import { DEFAULT_FALLBACKS, DEFAULT_MODEL } from "../../lib/models/select";
 
 /** Vercel AI Gateway key, accepting either env var name. */
 function gatewayKey(): string | undefined {
@@ -31,14 +32,24 @@ export function gatewayFallbacks(): string[] {
  * OIDC token the platform injects per request, so a deployed project needs no
  * key at all. A non-empty key always wins over OIDC.
  */
-function gatewayModel(id: string): LanguageModel {
+/** Per-call sampling settings a person picked in the chat (already validated). */
+export interface CallSettings {
+  temperature?: number;
+  maxOutputTokens?: number;
+  topP?: number;
+}
+
+function gatewayModel(id: string, settings: CallSettings = {}): LanguageModel {
   const model = createGateway({ apiKey: gatewayKey() })(id);
   const fallbacks = gatewayFallbacks().filter((f) => f !== id);
-  if (fallbacks.length === 0) return model;
+  if (fallbacks.length === 0 && Object.keys(settings).length === 0) return model;
   return wrapLanguageModel({
     model,
     middleware: defaultSettingsMiddleware({
-      settings: { providerOptions: { gateway: { models: fallbacks } } },
+      settings: {
+        ...settings,
+        ...(fallbacks.length > 0 ? { providerOptions: { gateway: { models: fallbacks } } } : {}),
+      },
     }),
   });
 }
@@ -80,9 +91,9 @@ function compatibleModel(id: string): LanguageModel {
 export type ModelHint = "fast" | "balanced" | "capable";
 
 /** Default Gateway slug when MSTRMND_MODEL is unset. Must stay in the catalog. */
-export const DEFAULT_GATEWAY_MODEL = "google/gemini-2.5-flash";
-/** Default fallback when MSTRMND_MODEL_FALLBACKS is unset and we use the Gateway. */
-export const DEFAULT_GATEWAY_FALLBACK = "openai/gpt-oss-120b";
+export const DEFAULT_GATEWAY_MODEL = DEFAULT_MODEL;
+/** Default fallbacks (in order) when MSTRMND_MODEL_FALLBACKS is unset and we use the Gateway. */
+export const DEFAULT_GATEWAY_FALLBACK = DEFAULT_FALLBACKS.join(",");
 
 function modelId(fallback: string, override?: string): string {
   return override ?? process.env.MSTRMND_MODEL ?? fallback;
@@ -101,20 +112,20 @@ export function modelIdForHint(hint?: ModelHint): string | undefined {
  * with a non-object input schema is normalized or dropped (with a warning)
  * instead of failing the whole chat turn at the provider.
  */
-export function resolveModel(overrideId?: string): LanguageModel | string {
-  const provider = resolveProviderModel(overrideId);
+export function resolveModel(overrideId?: string, settings?: CallSettings): LanguageModel | string {
+  const provider = resolveProviderModel(overrideId, settings);
   const usesGateway = (provider as { provider?: string }).provider?.startsWith("gateway") ?? false;
   return withToolSchemaGuard(withAttachmentGuard(provider, () => (usesGateway ? gatewayFallbacks() : [])));
 }
 
-function resolveProviderModel(overrideId?: string): LanguageModel {
+function resolveProviderModel(overrideId?: string, settings?: CallSettings): LanguageModel {
   const provider = process.env.MSTRMND_PROVIDER?.toLowerCase();
 
   if (provider === "compatible") {
     return compatibleModel(modelId("gpt-4o", overrideId));
   }
   if (provider === "gateway") {
-    return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId));
+    return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId), settings);
   }
   if (provider === "openai") {
     return createOpenAI({ apiKey: process.env.OPENAI_API_KEY })(
@@ -143,7 +154,7 @@ function resolveProviderModel(overrideId?: string): LanguageModel {
     return compatibleModel(modelId("gpt-4o", overrideId));
   }
   if (gatewayKey()) {
-    return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId));
+    return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId), settings);
   }
   if (process.env.ANTHROPIC_API_KEY) {
     return createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY })(
@@ -168,7 +179,7 @@ function resolveProviderModel(overrideId?: string): LanguageModel {
 
   // Nothing configured: build a Gateway model so the failure is a clear
   // "missing credential" at request time rather than a silent default.
-  return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId));
+  return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId), settings);
 }
 
 /** Human-readable label for the active provider (for UI / status surfaces). */

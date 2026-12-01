@@ -113,6 +113,57 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   fragColor = vec4(col, 1.0);
 }`,
         }),
+        tool("sp", "show_shader", "Liquid chrome (live knobs)", {
+          title: "Liquid chrome · live knobs",
+          caption: "Drag the sliders: the shader updates without recompiling",
+          aspect: "21:9",
+          uniforms: { time: true, resolution: true },
+          params: [
+            { key: "speed", label: "Speed", min: 0, max: 3, step: 0.05, value: 0.6 },
+            { key: "scale", label: "Scale", min: 1, max: 12, step: 0.1, value: 4.5 },
+            { key: "warp", label: "Warp", min: 0, max: 2, step: 0.05, value: 0.9 },
+            { key: "glow", label: "Glow", min: 0, max: 1, step: 0.01, value: 0.35 },
+          ],
+          wgsl: `@fragment
+fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
+  var p = (uv - 0.5) * u.scale;
+  p.x = p.x * u.resolution.x / u.resolution.y;
+  let t = u.time * u.speed;
+  for (var i = 0; i < 4; i = i + 1) {
+    let f = f32(i) + 1.0;
+    p = p + u.warp * vec2f(sin(p.y * f + t), cos(p.x * f - t)) / f;
+  }
+  let v = 0.5 + 0.5 * sin(p.x + p.y + t);
+  let chrome = vec3f(0.62, 0.64, 0.68) + vec3f(0.32, 0.30, 0.26) * v;
+  let rim = pow(v, 6.0) * u.glow;
+  return vec4f(chrome * (0.25 + 0.75 * v) + vec3f(rim), 1.0);
+}`,
+          glsl: `void main() {
+  vec2 p = (v_uv - 0.5) * u_scale;
+  p.x *= u_resolution.x / u_resolution.y;
+  float t = u_time * u_speed;
+  for (int i = 0; i < 4; i++) {
+    float f = float(i) + 1.0;
+    p += u_warp * vec2(sin(p.y * f + t), cos(p.x * f - t)) / f;
+  }
+  float v = 0.5 + 0.5 * sin(p.x + p.y + t);
+  vec3 chrome = vec3(0.62, 0.64, 0.68) + vec3(0.32, 0.30, 0.26) * v;
+  float rim = pow(v, 6.0) * u_glow;
+  fragColor = vec4(chrome * (0.25 + 0.75 * v) + vec3(rim), 1.0);
+}`,
+        }),
+        tool("sc", "show_controls", "Scenario knobs", {
+          title: "Scenario: Friday board update",
+          description: "Tune the assumptions, then send them back and I'll rebuild the forecast.",
+          controls: [
+            { type: "number", key: "close_rate", label: "Close rate", min: 5, max: 60, step: 1, value: 28, unit: "%" },
+            { type: "number", key: "deal_size", label: "Avg. deal size", min: 2, max: 40, step: 0.5, value: 12, unit: "k" },
+            { type: "select", key: "horizon", label: "Horizon", options: [{ value: "4w", label: "4w" }, { value: "8w", label: "8w" }, { value: "12w", label: "12w" }], value: "8w" },
+            { type: "toggle", key: "include_stalled", label: "Include stalled leads", value: false },
+            { type: "color", key: "accent", label: "Chart accent", value: "#d8d8d8" },
+          ],
+          applyLabel: "Rebuild forecast",
+        }),
         tool("sg", "show_shader", "Static gradient (GLSL only)", {
           title: "Static gradient · GLSL only",
           aspect: "21:9",

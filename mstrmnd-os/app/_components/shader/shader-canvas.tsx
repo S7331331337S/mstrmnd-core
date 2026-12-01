@@ -21,6 +21,8 @@ export function ShaderCanvas({
   wgsl,
   glsl,
   uniforms,
+  params,
+  values,
   aspect,
   paused,
   onStatus,
@@ -31,6 +33,10 @@ export function ShaderCanvas({
   wgsl?: string;
   glsl?: string;
   uniforms?: ShaderSpec["uniforms"];
+  /** Declared tunables; changing only `values` never recompiles the shader. */
+  params?: ShaderSpec["params"];
+  /** Live values for `params`, pushed to the iframe as they change. */
+  values?: Record<string, number>;
   aspect?: ShaderAspect;
   paused: boolean;
   onStatus?: (s: ShaderStatus) => void;
@@ -56,9 +62,13 @@ export function ShaderCanvas({
   );
 
   const uniformKey = JSON.stringify(resolveUniforms(uniforms));
+  const paramsKey = JSON.stringify(params ?? []);
   const doc = useMemo(
-    () => (origin ? buildShaderDoc({ wgsl, glsl, uniforms: JSON.parse(uniformKey), id: nonce, parentOrigin: origin }) : null),
-    [origin, wgsl, glsl, uniformKey, nonce],
+    () =>
+      origin
+        ? buildShaderDoc({ wgsl, glsl, uniforms: JSON.parse(uniformKey), params: JSON.parse(paramsKey), id: nonce, parentOrigin: origin })
+        : null,
+    [origin, wgsl, glsl, uniformKey, paramsKey, nonce],
   );
 
   // Listen only to this iframe, with this nonce, and validate the payload.
@@ -96,6 +106,14 @@ export function ShaderCanvas({
     const cmd: ShaderCommand = { source: "mstrmnd-shader-host", id: nonce, cmd: "run", value: run };
     win.postMessage(cmd, "*"); // iframe origin is opaque; the message carries no secrets
   }, [run, ready, nonce]);
+
+  const valuesKey = JSON.stringify(values ?? {});
+  useEffect(() => {
+    const win = frame.current?.contentWindow;
+    if (!win || !ready || paramsKey === "[]") return;
+    const cmd: ShaderCommand = { source: "mstrmnd-shader-host", id: nonce, cmd: "params", values: JSON.parse(valuesKey) };
+    win.postMessage(cmd, "*");
+  }, [valuesKey, ready, nonce, paramsKey]);
 
   return (
     <div className={`relative overflow-hidden bg-[#050505] ${fill ? "h-full w-full" : "w-full"} ${className}`} style={fill ? undefined : { aspectRatio: aspectRatio(aspect) }}>

@@ -16,13 +16,12 @@
  * `app/_components/shader/shader-canvas.tsx`) and share the uniform contract.
  */
 import {
-  GLSL_PRELUDE,
-  GLSL_PRELUDE_LINES,
   GLSL_VERTEX,
   SHADER_RUNTIME,
-  WGSL_PRELUDE,
-  WGSL_PRELUDE_LINES,
+  glslPrelude,
+  lineCount,
   resolveUniforms,
+  wgslPrelude,
   type ShaderSpec,
 } from "./spec";
 
@@ -44,7 +43,9 @@ export function safeJson(value: unknown): string {
 }
 
 /** Host → iframe commands (`postMessage` with targetOrigin "*": the iframe origin is opaque). */
-export type ShaderCommand = { source: "mstrmnd-shader-host"; id: string; cmd: "run"; value: boolean };
+export type ShaderCommand =
+  | { source: "mstrmnd-shader-host"; id: string; cmd: "run"; value: boolean }
+  | { source: "mstrmnd-shader-host"; id: string; cmd: "params"; values: Record<string, number> };
 
 export const SHADER_RUNTIME_SOURCE = String.raw`
 (function () {
@@ -54,6 +55,8 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
   var FRAME_MS = 1000 / cfg.maxFps;
   var running = false, raf = 0, prev = 0, t = 0, backend = "none";
   var mouse = [0.5, 0.5];
+  var paramVals = {};
+  for (var pi = 0; pi < cfg.params.length; pi++) paramVals[cfg.params[pi].key] = cfg.params[pi].value;
   var drawFn = null, disposed = false, failed = false;
 
   function post(m) {
@@ -76,7 +79,8 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
     return {
       time: cfg.uniforms.time ? time : 0,
       res: cfg.uniforms.resolution ? [cv.width, cv.height] : [0, 0],
-      mouse: cfg.uniforms.mouse ? mouse : [0.5, 0.5]
+      mouse: cfg.uniforms.mouse ? mouse : [0.5, 0.5],
+      params: cfg.params.map(function (p) { return paramVals[p.key]; })
     };
   }
   function renderOnce(time) {
@@ -102,7 +106,16 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
   document.addEventListener("visibilitychange", apply);
   window.addEventListener("message", function (e) {
     var d = e.data;
-    if (!d || d.source !== "mstrmnd-shader-host" || d.id !== cfg.id || d.cmd !== "run") return;
+    if (!d || d.source !== "mstrmnd-shader-host" || d.id !== cfg.id) return;
+    if (d.cmd === "params" && d.values && typeof d.values === "object") {
+      for (var i = 0; i < cfg.params.length; i++) {
+        var k = cfg.params[i].key, v = d.values[k];
+        if (typeof v === "number" && isFinite(v)) paramVals[k] = Math.min(cfg.params[i].max, Math.max(cfg.params[i].min, v));
+      }
+      if (!running) renderOnce(t || (cfg.uniforms.time ? cfg.staticTime : 0));
+      return;
+    }
+    if (d.cmd !== "run") return;
     wantRun = !!d.value; apply();
   });
   var resizeObs = window.ResizeObserver ? new ResizeObserver(function () { if (!running) renderOnce(t || cfg.staticTime); }) : null;
@@ -158,9 +171,9 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
     } catch (e) {
       fail("compile", "webgpu", [{ line: null, message: String((e && e.message) || e).slice(0, 600) }]); return "failed";
     }
-    var buf = device.createBuffer({ size: 32, usage: 0x40 | 0x8 });
+    var buf = device.createBuffer({ size: 64, usage: 0x40 | 0x8 });
     var bind = device.createBindGroup({ layout: bgl, entries: [{ binding: 0, resource: { buffer: buf } }] });
-    var data = new Float32Array(8);
+    var data = new Float32Array(16);
     device.addEventListener("uncapturederror", function (ev) {
       fail("runtime", "webgpu", [{ line: null, message: String(ev.error && ev.error.message || "GPU error").slice(0, 600) }]);
     });
@@ -176,6 +189,7 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
     });
     drawFn = function (u) {
       data[0] = u.time; data[2] = u.res[0]; data[3] = u.res[1]; data[4] = u.mouse[0]; data[5] = u.mouse[1];
+      for (var pk = 0; pk < u.params.length; pk++) data[6 + pk] = u.params[pk];
       device.queue.writeBuffer(buf, 0, data);
       var enc = device.createCommandEncoder();
       var pass = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: "clear", storeOp: "store" }] });
@@ -215,9 +229,11 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(pg, "a_pos"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var uT = gl.getUniformLocation(pg, "u_time"), uR = gl.getUniformLocation(pg, "u_resolution"), uM = gl.getUniformLocation(pg, "u_mouse");
+    var uP = cfg.params.map(function (p) { return gl.getUniformLocation(pg, "u_" + p.key); });
     drawFn = function (u) {
       gl.viewport(0, 0, cv.width, cv.height);
       if (uT) gl.uniform1f(uT, u.time); if (uR) gl.uniform2f(uR, u.res[0], u.res[1]); if (uM) gl.uniform2f(uM, u.mouse[0], u.mouse[1]);
+      for (var pj = 0; pj < uP.length; pj++) if (uP[pj]) gl.uniform1f(uP[pj], u.params[pj]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     backend = "webgl2";
@@ -253,6 +269,8 @@ export interface ShaderDocInput {
   wgsl?: string;
   glsl?: string;
   uniforms?: ShaderSpec["uniforms"];
+  /** Tunable floats (names, ranges, defaults); live values arrive through the `params` command. */
+  params?: ShaderSpec["params"];
   /** Random per-mount id: the host ignores messages that don't carry it. */
   id: string;
   /** The host page origin, so the iframe can post to it and nobody else. */
@@ -260,16 +278,21 @@ export interface ShaderDocInput {
 }
 
 export function buildShaderDoc(input: ShaderDocInput): string {
+  const params = (input.params ?? []).map((p) => ({ key: p.key, min: p.min, max: p.max, value: p.value }));
+  const keys = params.map((p) => p.key);
+  const wgslP = wgslPrelude(keys);
+  const glslP = glslPrelude(keys);
   const cfg = {
     id: input.id,
     parentOrigin: input.parentOrigin,
     wgsl: input.wgsl ?? "",
     glsl: input.glsl ?? "",
-    wgslPrelude: WGSL_PRELUDE,
-    glslPrelude: GLSL_PRELUDE,
+    wgslPrelude: wgslP,
+    glslPrelude: glslP,
+    params,
     glslVertex: GLSL_VERTEX,
-    wgslPreludeLines: WGSL_PRELUDE_LINES,
-    glslPreludeLines: GLSL_PRELUDE_LINES,
+    wgslPreludeLines: lineCount(wgslP),
+    glslPreludeLines: lineCount(glslP),
     uniforms: resolveUniforms(input.uniforms),
     maxDpr: SHADER_RUNTIME.maxDpr,
     maxFps: SHADER_RUNTIME.maxFps,

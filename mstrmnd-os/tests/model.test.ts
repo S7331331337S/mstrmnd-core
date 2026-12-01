@@ -62,7 +62,7 @@ async function capture() {
 
 test("gatewayFallbacks parses a comma list and ignores blanks", () => {
   clearEnv();
-  assert.deepEqual(gatewayFallbacks(), ["openai/gpt-oss-120b"]);
+  assert.deepEqual(gatewayFallbacks(), ["google/gemini-2.5-flash", "openai/gpt-oss-120b"]);
   process.env.MSTRMND_MODEL_FALLBACKS = "";
   assert.deepEqual(gatewayFallbacks(), []);
   process.env.MSTRMND_MODEL_FALLBACKS = " openai/gpt-5.4 , ,xai/grok-4.6 ";
@@ -73,9 +73,9 @@ test("unset provider and model resolve to the current Gateway default, not a ret
   clearEnv();
   process.env.AI_GATEWAY_API_KEY = "test-key";
   const req = await capture();
-  assert.equal(req.headers.get("ai-language-model-id"), "google/gemini-2.5-flash");
+  assert.equal(req.headers.get("ai-language-model-id"), "google/gemini-4-neon");
   const opts = req.body.providerOptions as { gateway?: { models?: string[] } } | undefined;
-  assert.deepEqual(opts?.gateway?.models, ["openai/gpt-oss-120b"]);
+  assert.deepEqual(opts?.gateway?.models, ["google/gemini-2.5-flash", "openai/gpt-oss-120b"]);
 });
 
 test("MSTRMND_PROVIDER=gateway sends the primary model and fallback chain to AI Gateway", async () => {

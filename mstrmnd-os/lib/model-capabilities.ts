@@ -13,6 +13,7 @@ const FULL: ModelInputCaps = { images: true, pdfs: true };
 
 /** Catalog snapshot for the ids this app routes to (AI Gateway, 2026-11). */
 const KNOWN: Record<string, ModelInputCaps> = {
+  "google/gemini-4-neon": FULL,
   "google/gemini-2.5-flash": FULL,
   "google/gemini-2.5-flash-lite": FULL,
   "google/gemini-2.5-pro": FULL,
@@ -28,9 +29,21 @@ const RULES: Array<[RegExp, ModelInputCaps]> = [
   [/grok-4|grok-2-vision|pixtral|llama-4|qwen.*vl/i, { images: true, pdfs: false }],
 ];
 
+/**
+ * Capabilities read from the live Gateway catalog for models picked at
+ * runtime. They win over the snapshot and the name rules above.
+ */
+const live = new Map<string, ModelInputCaps>();
+
+export function rememberCaps(modelId: string, caps: ModelInputCaps): void {
+  live.set(modelId.trim().toLowerCase(), caps);
+}
+
 export function modelCaps(modelId: string | undefined | null): ModelInputCaps {
   if (!modelId) return TEXT_ONLY;
   const id = modelId.trim().toLowerCase();
+  const seen = live.get(id);
+  if (seen) return seen;
   if (KNOWN[id]) return KNOWN[id];
   for (const [re, caps] of RULES) if (re.test(id)) return caps;
   return TEXT_ONLY;
