@@ -95,7 +95,7 @@ function Frame({
   children: React.ReactNode;
 }) {
   return (
-    <section className="genui pop border border-line bg-surface" data-genui>
+    <section className="genui prism-card pop" data-genui>
       <header className={`flex items-center gap-2.5 border-b border-line px-3 py-2 ${live ? "sweep" : ""}`}>
         <Icon name={icon} size={13} className="text-muted-strong" />
         <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{title}</span>
@@ -268,9 +268,9 @@ export function GenChart({ spec }: { spec: ChartSpec }) {
 /* ---------------------------------------------------------------- metrics */
 
 const STATUS_MARK: Record<string, string> = {
-  good: "bg-accent",
-  warn: "border border-accent bg-transparent",
-  bad: "bg-muted-strong",
+  good: "bg-signal",
+  warn: "bg-warn",
+  bad: "bg-danger",
   neutral: "bg-faint",
 };
 
@@ -312,7 +312,7 @@ export function GenPlan({ spec }: { spec: PlanSpec }) {
   return (
     <Frame icon="list" title={spec.title ?? "Plan"} meta={`${done}/${spec.steps.length} done`}>
       <div className="h-px bg-line">
-        <div className="h-px bg-foreground transition-[width]" style={{ width: `${pct}%` }} />
+        <div className="h-px bg-[image:var(--spectrum-linear)] transition-[width]" style={{ width: `${pct}%` }} />
       </div>
       <ol className="px-3 py-2">
         {spec.steps.map((s, i) => (
@@ -326,7 +326,7 @@ export function GenPlan({ spec }: { spec: PlanSpec }) {
               {s.status === "done" ? (
                 <Icon name="check" size={11} />
               ) : s.status === "doing" ? (
-                <span className="h-1.5 w-1.5 rounded-full bg-accent pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-signal pulse" />
               ) : s.status === "blocked" ? (
                 <Icon name="x" size={10} className="text-muted" />
               ) : (
@@ -368,7 +368,7 @@ export function GenLinks({ spec }: { spec: LinksSpec }) {
           target="_blank"
           rel="noopener noreferrer nofollow ugc"
           referrerPolicy="no-referrer"
-          className="group flex min-w-0 flex-col gap-1.5 border border-line bg-surface px-3 py-3 transition-colors hover:border-foreground/50"
+          className="prism-card pressable group flex min-w-0 flex-col gap-1.5 px-3 py-3"
         >
           <span className="flex items-center gap-2">
             <Icon name="globe" size={12} className="text-faint" />
@@ -456,7 +456,7 @@ export function GenShader({ spec, onReply, busy }: { spec: ShaderSpec; onReply?:
                 type="button"
                 onClick={report}
                 disabled={busy || sent}
-                className="mt-auto h-8 w-fit border border-line-strong px-3 text-[12.5px] text-foreground hover:border-foreground disabled:opacity-40"
+                className="chrome-fill pressable mt-auto h-8 w-fit px-3 text-[12.5px] disabled:opacity-40"
               >
                 {sent ? "Sent to Maestro" : err.kind === "unsupported" ? "Ask for a GLSL version" : "Send error to Maestro"}
               </button>
@@ -471,7 +471,7 @@ export function GenShader({ spec, onReply, busy }: { spec: ShaderSpec; onReply?:
             onClick={() => setUserPaused(!paused)}
             aria-pressed={paused}
             aria-label={paused ? "Play shader" : "Pause shader"}
-            className="flex h-7 w-7 items-center justify-center border border-line-strong text-foreground hover:border-foreground"
+            className="icon-btn pressable flex h-7 w-7 items-center justify-center"
           >
             <Icon name={paused ? "play" : "pause"} size={12} />
           </button>
@@ -525,10 +525,10 @@ export function GenChoices({
                 disabled={disabled}
                 onClick={() => choose(o.label)}
                 aria-pressed={chosen}
-                className={`flex min-w-0 max-w-full flex-col items-start gap-0.5 border px-3 py-2 text-left transition-colors ${
+                className={`pressable flex min-w-0 max-w-full flex-col items-start gap-0.5 px-3 py-2 text-left ${
                   chosen
-                    ? "border-foreground bg-foreground text-accent-ink"
-                    : "border-line-strong bg-surface-2 text-foreground hover:border-foreground disabled:opacity-50 disabled:hover:border-line-strong"
+                    ? "chrome-fill"
+                    : "border border-line-strong bg-surface-2 text-foreground hover:border-foreground disabled:opacity-50 disabled:hover:border-line-strong"
                 }`}
               >
                 <span className="text-[13px]">{o.label}</span>
@@ -552,9 +552,9 @@ export function GenChoices({
               maxLength={300}
               placeholder="Something else…"
               aria-label="Other answer"
-              className="h-9 min-w-0 flex-1 border border-line bg-surface-2 px-3 text-[13px] text-foreground outline-none placeholder:text-faint focus:border-foreground/50 focus-visible:outline-none"
+              className="h-9 min-w-0 flex-1 border border-line bg-surface-2 px-3 text-[13px] text-foreground outline-none placeholder:text-faint"
             />
-            <button type="submit" disabled={disabled || !other.trim()} className="h-9 border border-line-strong px-3 text-[13px] text-foreground disabled:opacity-40">
+            <button type="submit" disabled={disabled || !other.trim()} className="chrome-fill pressable h-9 px-3 text-[13px] disabled:opacity-40">
               Send
             </button>
           </form>

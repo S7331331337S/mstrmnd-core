@@ -144,7 +144,7 @@ export function AttachButton({ onFiles, disabled }: { onFiles: (f: FileList) => 
         type="button"
         onClick={() => input.current?.click()}
         disabled={disabled}
-        className="grid h-9 w-9 place-items-center border border-line text-muted transition-colors hover:border-line-strong hover:text-foreground disabled:opacity-40"
+        className="icon-btn pressable grid h-9 w-9 place-items-center text-muted disabled:opacity-40"
         aria-label="Attach files"
         title="Attach images, PDFs, or text/CSV/Markdown files"
       >
@@ -177,9 +177,9 @@ export function AttachmentTray({ state }: { state: AttachmentsState }) {
             <li
               key={a.id}
               data-attachment={a.status}
-              className={`pop group relative flex h-14 max-w-[240px] items-center gap-2.5 border bg-surface-2 pr-8 ${
-                a.status === "error" ? "border-foreground/60" : "border-line-strong"
-              }`}
+              className={`prism-card pop group relative flex h-14 max-w-[240px] items-center gap-2.5 pr-8 ${
+                a.status === "uploading" ? "sweep" : ""
+              } ${a.status === "error" ? "border-danger" : ""}`}
             >
               {a.previewUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element

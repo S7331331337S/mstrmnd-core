@@ -10,7 +10,7 @@ void main() {
   gl_Position = vec4(p, 0.0, 1.0);
 }`;
 
-// Same platinum field as field.wgsl, ported for machines without WebGPU.
+// Same chrome field as field.wgsl, ported for machines without WebGPU.
 const FRAG = `#version 300 es
 precision highp float;
 uniform float time;
@@ -19,8 +19,8 @@ uniform vec2 resolution;
 in vec2 vUv;
 out vec4 fragColor;
 
-const vec3 OBSIDIAN = vec3(0.039215686, 0.039215686, 0.043137255);
-const vec3 PLATINUM = vec3(0.9098039, 0.8862745, 0.8156863);
+const vec3 CANVAS = vec3(0.019607843);
+const vec3 CHROME = vec3(0.8470588);
 
 float hash21(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -132,7 +132,7 @@ void main() {
   vec2 lampUv = vec2(pointer.x * 2.0 - 1.0, 1.0 - pointer.y * 2.0);
   vec3 lamp = vec3(lampUv.x * 1.8, 1.45, lampUv.y * 1.6);
   float grain = hash21(vUv * resolution + time) * 0.035;
-  vec3 col = OBSIDIAN;
+  vec3 col = CANVAS;
   if (found) {
     vec3 n = normalAt(p);
     vec3 l = normalize(lamp - p);
@@ -142,21 +142,21 @@ void main() {
     float spec = pow(max(dot(n, h), 0.0), 48.0);
     float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
     float sh = shadowAt(p + n * 0.012, l);
-    vec3 albedo = PLATINUM * 0.22;
+    vec3 albedo = CHROME * 0.22;
     if (hit.y < 1.5) {
-      albedo = mix(OBSIDIAN * 1.4, PLATINUM * 0.55, gridFloor(p));
+      albedo = mix(CANVAS * 1.4, CHROME * 0.55, gridFloor(p));
     } else {
       float mill = 0.5 + 0.5 * sin((p.x + p.z) * 42.0);
-      albedo = PLATINUM * (0.18 + mill * 0.07);
+      albedo = CHROME * (0.18 + mill * 0.07);
     }
-    vec3 lit = albedo * (0.08 + ndotl * 0.95 * sh) + PLATINUM * spec * 0.85 * sh + PLATINUM * rim * 0.18;
-    col = mix(lit, OBSIDIAN, 1.0 - exp(-t * 0.11));
+    vec3 lit = albedo * (0.08 + ndotl * 0.95 * sh) + CHROME * spec * 0.85 * sh + CHROME * rim * 0.18;
+    col = mix(lit, CANVAS, 1.0 - exp(-t * 0.11));
   } else {
     float haze = fbm(st * 2.4 + vec2(time * 0.04, 0.0));
-    col = mix(OBSIDIAN, PLATINUM * 0.07, haze * 0.55);
-    col += PLATINUM * exp(-length(st - lampUv * 0.22) * 3.2) * 0.08;
+    col = mix(CANVAS, CHROME * 0.07, haze * 0.55);
+    col += CHROME * exp(-length(st - lampUv * 0.22) * 3.2) * 0.08;
     float beam = exp(-abs(st.x) * 9.0) * (0.55 + 0.45 * sin(time * 0.7));
-    col += PLATINUM * beam * 0.045;
+    col += CHROME * beam * 0.045;
   }
   col *= 0.72 + 0.28 * smoothstep(1.25, 0.35, length(st));
   col += grain;

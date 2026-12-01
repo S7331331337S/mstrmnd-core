@@ -1,0 +1,370 @@
+/*
+ * MSTRMND effects layer — chrome, prism, oil-slick, and interactive states.
+ * Dark-mode first. Rainbow / oil-slick is a signature on CTAs, cards,
+ * dividers, active and streaming states. The chat reading surface stays calm.
+ */
+
+@property --spectrum-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 210deg;
+}
+
+/* ----- Interactive rhythm ----- */
+button,
+a,
+[role="button"],
+[role="menuitem"],
+[role="option"],
+input,
+textarea,
+select,
+.pressable,
+.chrome-fill,
+.prism-card,
+.icon-btn {
+  transition:
+    color var(--duration-os) var(--ease-os),
+    background-color var(--duration-os) var(--ease-os),
+    background var(--duration-os) var(--ease-os),
+    border-color var(--duration-os) var(--ease-os),
+    box-shadow var(--duration-os) var(--ease-os),
+    transform var(--duration-os) var(--ease-os),
+    filter var(--duration-os) var(--ease-os),
+    opacity var(--duration-os) var(--ease-os),
+    outline-color var(--duration-os) var(--ease-os);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----- Focus ----- */
+@layer base {
+  :focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 3px var(--chrome-mid),
+      0 0 0 4px color-mix(in oklch, var(--signal) 55%, transparent);
+  }
+}
+
+input:hover:not(:disabled):not(:focus-visible),
+textarea:hover:not(:disabled):not(:focus-visible),
+select:hover:not(:disabled):not(:focus-visible) {
+  border-color: var(--chrome-mid);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: transparent;
+  background-image:
+    linear-gradient(var(--surface), var(--surface)),
+    var(--spectrum-linear);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    0 0 0 3px var(--background),
+    0 0 18px color-mix(in oklch, var(--signal) 18%, transparent);
+}
+
+/* ----- Chrome fill (primary CTAs) ----- */
+.chrome-fill {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--accent-ink);
+  border: 1px solid transparent;
+  border-radius: var(--radius-os);
+  background:
+    linear-gradient(
+      165deg in oklch,
+      var(--chrome-hi) 0%,
+      var(--chrome) 28%,
+      var(--chrome-mid) 55%,
+      var(--chrome) 78%,
+      var(--chrome-hi) 100%
+    )
+      padding-box,
+    var(--spectrum-linear) border-box;
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+.chrome-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    110deg in oklch,
+    transparent 20%,
+    color-mix(in oklch, var(--spectrum-3) 35%, transparent) 42%,
+    color-mix(in oklch, var(--spectrum-4) 30%, transparent) 52%,
+    color-mix(in oklch, var(--spectrum-1) 28%, transparent) 62%,
+    transparent 82%
+  );
+  background-size: 220% 100%;
+  background-position: 0% 50%;
+  mix-blend-mode: overlay;
+  transition: opacity var(--duration-os) var(--ease-os);
+}
+.chrome-fill:hover:not(:disabled):not([aria-disabled="true"])::after,
+.chrome-fill[data-pending]::after {
+  opacity: 0.9;
+}
+.chrome-fill:hover:not(:disabled):not([aria-disabled="true"]) {
+  filter: brightness(1.07);
+}
+.chrome-fill:active:not(:disabled):not([aria-disabled="true"]),
+.pressable:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.98);
+}
+.chrome-fill:disabled,
+.chrome-fill[aria-disabled="true"] {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--faint);
+  filter: none;
+  cursor: not-allowed;
+}
+.chrome-fill:disabled::after,
+.chrome-fill[aria-disabled="true"]::after {
+  opacity: 0;
+}
+[data-theme="light"] .chrome-fill:not(:disabled):not([aria-disabled="true"]) {
+  color: var(--accent-ink);
+  background:
+    linear-gradient(165deg in oklch, var(--chrome-hi), var(--chrome), var(--chrome-mid), var(--chrome-hi))
+      padding-box,
+    var(--spectrum-linear) border-box;
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+/* ----- Prism rails, rules, cards ----- */
+.spectrum-rail {
+  width: 2px;
+  background: linear-gradient(to bottom in oklch increasing hue, var(--spectrum-1), var(--spectrum-3), var(--spectrum-5));
+}
+
+.prism-rule {
+  height: 1px;
+  border: 0;
+  background: var(--spectrum-linear);
+  opacity: 0.85;
+}
+
+.prism-edge {
+  border-top: 1px solid transparent;
+  border-image: var(--spectrum-linear) 1;
+}
+
+.prism-card {
+  position: relative;
+  isolation: isolate;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.prism-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  padding: 1px;
+  background: var(--spectrum-linear);
+  opacity: 0;
+  transition: opacity var(--duration-os) var(--ease-os);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.prism-card:hover::before,
+.prism-card:focus-within::before,
+.prism-card[data-selected]::before {
+  opacity: 0.95;
+}
+.prism-card:hover,
+.prism-card:focus-within {
+  background: var(--surface-2);
+}
+
+/* ----- Oil-slick field (CSS fallback + first paint) ----- */
+.oil-slick {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      ellipse 70% 55% at 18% 28%,
+      color-mix(in oklch, var(--chrome) 18%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse 50% 40% at 84% 74%,
+      color-mix(in oklch, var(--chrome-mid) 16%, transparent),
+      transparent 55%
+    ),
+    conic-gradient(
+      in oklch increasing hue at 64% 42%,
+      color-mix(in oklch, var(--spectrum-1) 0%, transparent),
+      color-mix(in oklch, var(--spectrum-1) 22%, transparent),
+      color-mix(in oklch, var(--spectrum-2) 20%, transparent),
+      color-mix(in oklch, var(--spectrum-3) 24%, transparent),
+      color-mix(in oklch, var(--spectrum-4) 22%, transparent),
+      color-mix(in oklch, var(--spectrum-5) 20%, transparent),
+      color-mix(in oklch, var(--spectrum-1) 0%, transparent)
+    );
+  background-size: 130% 130%, 150% 150%, 180% 180%;
+  background-blend-mode: screen, screen, soft-light;
+}
+
+@keyframes oil-drift {
+  from { background-position: 0% 8%, 100% 90%, 40% 30%; }
+  to { background-position: 28% 36%, 72% 58%, 62% 54%; }
+}
+@keyframes sheen-slide {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oil-slick {
+    animation: oil-drift 28s ease-in-out infinite alternate;
+  }
+  .chrome-fill:hover:not(:disabled):not([aria-disabled="true"])::after,
+  .chrome-fill[data-pending]::after {
+    animation: sheen-slide 1.1s var(--ease-os);
+  }
+}
+
+/* Streaming / progress hairline */
+.sweep {
+  position: relative;
+  overflow: hidden;
+}
+.sweep::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 1px;
+  width: 48%;
+  background: linear-gradient(
+    90deg in oklch increasing hue,
+    transparent,
+    var(--spectrum-1),
+    var(--spectrum-3),
+    var(--spectrum-5),
+    transparent
+  );
+  animation: sweep 1.6s var(--ease-os) infinite;
+}
+
+/* Icon / quiet buttons */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border: 1px solid transparent;
+}
+.icon-btn:hover:not(:disabled) {
+  color: var(--foreground);
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+}
+.icon-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.icon-btn[data-pressed],
+.icon-btn[aria-pressed="true"] {
+  color: var(--foreground);
+  border-color: var(--chrome-mid);
+}
+
+/* Links (mint signal, quiet hover) */
+a.text-signal,
+.link-signal {
+  color: var(--signal);
+  text-underline-offset: 0.2em;
+}
+a.text-signal:hover,
+.link-signal:hover {
+  text-decoration: underline;
+  filter: brightness(1.08);
+}
+
+/* Nav item hover / selected */
+.nav-item {
+  position: relative;
+  color: var(--muted-strong);
+}
+.nav-item:hover {
+  background: color-mix(in oklch, var(--surface-2) 70%, transparent);
+  color: var(--foreground);
+}
+.nav-item[aria-current="page"],
+.nav-item[data-selected] {
+  background: var(--surface-2);
+  color: var(--foreground);
+}
+
+/* Chat reading surface stays calm — no rainbow fill behind messages. */
+.reading-surface {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Chip */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--muted-strong);
+  padding: 0.2rem 0.5rem;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chip:hover,
+.chip[data-selected] {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
+    var(--spectrum-linear) border-box;
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oil-slick,
+  .sweep::after,
+  .chrome-fill:hover::after,
+  .chrome-fill[data-pending]::after {
+    animation: none !important;
+  }
+  .chrome-fill:active,
+  .pressable:active,
+  .icon-btn:active {
+    transform: none;
+  }
+  button, a, [role="button"], input, textarea, select,
+  .pressable, .chrome-fill, .prism-card, .icon-btn {
+    transition: none;
+  }
+}
+
+/* UI SDK Button pending content */
+[data-slot="button"]:not([data-pending]) [data-show="pending"],
+[data-slot="button"][data-pending] [data-show="idle"] {
+  display: none;
+}

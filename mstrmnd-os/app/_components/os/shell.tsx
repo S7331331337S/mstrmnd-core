@@ -9,6 +9,7 @@ import { NAV } from "./nav";
 import { ChatSessionsProvider, focusComposer, relativeTime, useChatSessions } from "./chat-sessions";
 import { CommandPalette } from "./command-palette";
 import { useTheme } from "./theme";
+import { ThemeToggle } from "@/app/design-layer";
 import { signOut } from "./sign-out";
 import { trackOs } from "./analytics";
 
@@ -222,7 +223,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => chats.newChat("sidebar")}
-          className="group flex h-10 items-center gap-2.5 border border-foreground bg-foreground px-3 text-sm font-medium text-accent-ink transition-opacity hover:opacity-90"
+          className="chrome-fill group flex h-10 items-center gap-2.5 px-3 text-sm font-medium"
         >
           <Icon name="plus" />
           <span className="flex-1 text-left">New chat</span>
@@ -248,13 +249,11 @@ export function Sidebar({
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`relative flex h-9 items-center gap-3 px-2 text-sm transition-colors ${
-                active
-                  ? "bg-surface-2 text-foreground"
-                  : "text-muted-strong hover:bg-surface-2/60 hover:text-foreground"
+              className={`nav-item relative flex h-9 items-center gap-3 px-2 text-sm ${
+                active ? "text-foreground" : ""
               }`}
             >
-              {active && <span className="absolute inset-y-1.5 left-0 w-[2px] bg-accent" />}
+              {active && <span className="spectrum-rail absolute inset-y-1.5 left-0" />}
               <Icon name={item.icon} className={active ? "text-foreground" : "text-muted"} />
               {item.label}
             </Link>
@@ -308,15 +307,13 @@ export function Sidebar({
             <span className="truncate text-[13px] text-foreground">{label}</span>
             <span className="truncate text-[11px] text-faint">{user.email}</span>
           </span>
-          <button
-            type="button"
-            onClick={toggle}
-            className="grid h-8 w-8 place-items-center text-muted hover:text-foreground"
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            title={theme === "dark" ? "Light mode" : "Dark mode"}
+          <ThemeToggle
+            pressed={theme === "light"}
+            onPressedChange={() => toggle()}
+            label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
           >
             <Icon name={theme === "dark" ? "sun" : "moon"} />
-          </button>
+          </ThemeToggle>
           <button
             type="button"
             disabled={busy}

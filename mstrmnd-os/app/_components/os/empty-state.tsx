@@ -31,7 +31,7 @@ export function EmptyState({ firstName, provider }: { firstName: string; provide
             key={s.title}
             type="button"
             onClick={() => focusComposer(s.prompt)}
-            className="group flex flex-col gap-2 bg-surface p-4 text-left transition-colors hover:bg-surface-2"
+            className="prism-card pressable group flex flex-col gap-2 p-4 text-left"
           >
             <span className="flex items-center justify-between">
               <span className="mono text-[10px] text-faint">0{i + 1}</span>
@@ -54,7 +54,7 @@ export function EmptyState({ firstName, provider }: { firstName: string; provide
           { n: "2", t: "Maestro orchestrates", d: "Context, delegation and tool calls stream in live." },
           { n: "3", t: "You approve", d: "Code runs and other consequential steps pause for you." },
         ].map((s) => (
-          <div key={s.n} className="flex flex-col gap-1.5 border-t border-line-strong pt-3">
+          <div key={s.n} className="flex flex-col gap-1.5 border-t-0 pt-3 prism-edge">
             <span className="display-pixel text-sm text-foreground">
               {s.n}. {s.t}
             </span>

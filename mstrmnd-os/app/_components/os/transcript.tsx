@@ -155,7 +155,7 @@ function SentFiles({ files }: { files: FilePart[] }) {
         const name = f.filename ?? f.mediaType;
         if (url && f.mediaType.startsWith("image/")) {
           return (
-            <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block border border-line-strong bg-surface-2" title={name}>
+            <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="prism-card pressable block" title={name}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url} alt={name} loading="lazy" className="block h-28 w-auto max-w-[220px] object-cover" />
             </a>
@@ -174,11 +174,11 @@ function SentFiles({ files }: { files: FilePart[] }) {
           </>
         );
         return url ? (
-          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="flex max-w-[260px] items-center gap-2 border border-line-strong bg-surface-2 px-3 py-2 hover:border-foreground/50">
+          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="chip pressable flex max-w-[260px] items-center gap-2 px-3 py-2">
             {body}
           </a>
         ) : (
-          <span key={i} className="flex max-w-[260px] items-center gap-2 border border-line-strong bg-surface-2 px-3 py-2">
+          <span key={i} className="chip flex max-w-[260px] items-center gap-2 px-3 py-2">
             {body}
           </span>
         );
@@ -188,7 +188,6 @@ function SentFiles({ files }: { files: FilePart[] }) {
 }
 
 function UserMessage({ message }: { message: EveMessage }) {
-  if (typeof window !== "undefined") console.log("DEBUGPARTS", JSON.stringify(message.parts.filter((p) => p.type === "file")));
   const files = message.parts.filter((p): p is FilePart => p.type === "file");
   const text = textOf(message);
   const pending = message.metadata?.status === "submitted";

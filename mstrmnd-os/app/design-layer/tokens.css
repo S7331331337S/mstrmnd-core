@@ -1,0 +1,161 @@
+/*
+ * MSTRMND design tokens — OKLCH is the source of truth.
+ * Hex is declared first as a fallback for older engines; supporting
+ * browsers then take the oklch() value. P3 media queries raise chroma
+ * without changing lightness.
+ *
+ * Spectrum stops share lightness (L = 0.74) so rainbows stay even.
+ * Gradients interpolate `in oklch`. Adjacent prism stops use
+ * `increasing hue` (the long spectral path from red through mint to
+ * violet). Closed oil-slick conics list stops all the way around the
+ * hue circle.
+ */
+
+:root,
+[data-theme="dark"] {
+  --background: #050505;
+  --background: oklch(0.115 0 0);
+  --surface: #0e0e0e;
+  --surface: oklch(0.164 0 0);
+  --surface-2: #1b1b1b;
+  --surface-2: oklch(0.222 0 0);
+  --surface-3: #2b2a2b;
+  --surface-3: oklch(0.286 0 0);
+  --foreground: #e8e8e8;
+  --foreground: oklch(0.931 0 0);
+  --muted: #8a8a8c;
+  --muted: oklch(0.634 0 0);
+  --faint: #565659;
+  --faint: oklch(0.454 0 0);
+  --muted-strong: #c4c4c5;
+  --muted-strong: oklch(0.821 0 0);
+  --line: #1b1b1b;
+  --line: oklch(0.222 0 0);
+  --line-strong: #2b2a2b;
+  --line-strong: oklch(0.286 0 0);
+  --accent: #d8d8d8;
+  --accent: oklch(0.882 0 0);
+  --accent-ink: #050505;
+  --accent-ink: oklch(0.115 0 0);
+  --chrome: #d8d8d8;
+  --chrome: oklch(0.882 0 0);
+  --chrome-hi: #f2f2f2;
+  --chrome-hi: oklch(0.961 0 0);
+  --chrome-mid: #acacad;
+  --chrome-mid: oklch(0.745 0 0);
+  --steel: #7a7879;
+  --steel: oklch(0.575 0 0);
+  --signal: #00ffa3;
+  --signal: oklch(0.881 0.205 158);
+  --signal-ink: #050505;
+  --signal-ink: oklch(0.115 0 0);
+  --ok: #00ffa3;
+  --ok: oklch(0.881 0.205 158);
+  --warn: #c9a04a;
+  --warn: oklch(0.727 0.115 84);
+  --danger: #c07070;
+  --danger: oklch(0.633 0.102 20);
+  --glow: oklch(0.882 0 0 / 7%);
+  --scrim: oklch(0 0 0 / 76%);
+  --shadow-pop: 0 24px 80px -24px oklch(0 0 0 / 80%), 0 0 0 1px var(--line-strong);
+
+  /* Equal-lightness prism stops (L = 0.74). Hex is the sRGB mapping. */
+  --spectrum-1: #f98187;
+  --spectrum-1: oklch(0.74 0.147 18);
+  --spectrum-2: #df9c2a;
+  --spectrum-2: oklch(0.74 0.144 75);
+  --spectrum-3: #31c883;
+  --spectrum-3: oklch(0.74 0.159 158);
+  --spectrum-4: #30bce1;
+  --spectrum-4: oklch(0.74 0.124 220);
+  --spectrum-5: #a39ef9;
+  --spectrum-5: oklch(0.74 0.129 285);
+
+  --spectrum-linear: linear-gradient(
+    90deg in oklch increasing hue,
+    var(--spectrum-1),
+    var(--spectrum-2),
+    var(--spectrum-3),
+    var(--spectrum-4),
+    var(--spectrum-5)
+  );
+  --spectrum-conic: conic-gradient(
+    in oklch increasing hue,
+    var(--spectrum-1),
+    var(--spectrum-2),
+    var(--spectrum-3),
+    var(--spectrum-4),
+    var(--spectrum-5),
+    var(--spectrum-1)
+  );
+  --ease-os: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-os: 160ms;
+  --radius-os: 0px;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --background: #f5f5f5;
+  --background: oklch(0.97 0 0);
+  --surface: #fafafa;
+  --surface: oklch(0.985 0 0);
+  --surface-2: #eeeeee;
+  --surface-2: oklch(0.949 0 0);
+  --surface-3: #e4e4e4;
+  --surface-3: oklch(0.92 0 0);
+  --foreground: #161616;
+  --foreground: oklch(0.2 0 0);
+  --muted: #5c5c5c;
+  --muted: oklch(0.475 0 0);
+  --faint: #9a9a9a;
+  --faint: oklch(0.68 0 0);
+  --muted-strong: #3a3a3a;
+  --muted-strong: oklch(0.35 0 0);
+  --line: #e6e6e6;
+  --line: oklch(0.925 0 0);
+  --line-strong: #cccccc;
+  --line-strong: oklch(0.85 0 0);
+  --accent: #1b1b1b;
+  --accent: oklch(0.222 0 0);
+  --accent-ink: #f5f5f5;
+  --accent-ink: oklch(0.97 0 0);
+  --chrome: #2b2a2b;
+  --chrome: oklch(0.286 0 0);
+  --chrome-hi: #1b1b1b;
+  --chrome-hi: oklch(0.222 0 0);
+  --chrome-mid: #565659;
+  --chrome-mid: oklch(0.454 0 0);
+  --steel: #7a7879;
+  --steel: oklch(0.575 0 0);
+  --signal: #00734d;
+  --signal: oklch(0.491 0.108 162);
+  --signal-ink: #f5f5f5;
+  --signal-ink: oklch(0.97 0 0);
+  --ok: #00734d;
+  --ok: oklch(0.491 0.108 162);
+  --warn: #8a6a12;
+  --warn: oklch(0.542 0.105 86);
+  --danger: #9e3f3f;
+  --danger: oklch(0.497 0.127 23);
+  --glow: oklch(0.222 0 0 / 5%);
+  --scrim: oklch(0.97 0 0 / 72%);
+  --shadow-pop: 0 24px 80px -28px oklch(0.2 0 0 / 28%), 0 0 0 1px var(--line-strong);
+  color-scheme: light;
+}
+
+@media (color-gamut: p3) {
+  :root,
+  [data-theme="dark"] {
+    --signal: oklch(0.881 0.24 158);
+    --ok: oklch(0.881 0.24 158);
+    --spectrum-1: oklch(0.74 0.19 18);
+    --spectrum-2: oklch(0.74 0.18 75);
+    --spectrum-3: oklch(0.74 0.2 158);
+    --spectrum-4: oklch(0.74 0.16 220);
+    --spectrum-5: oklch(0.74 0.18 285);
+  }
+  [data-theme="light"] {
+    --signal: oklch(0.491 0.14 162);
+    --ok: oklch(0.491 0.14 162);
+  }
+}

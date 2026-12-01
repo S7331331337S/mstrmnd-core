@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AsciiMark } from "@/app/_components/ascii-mark";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ChromeButton } from "@/app/design-layer";
 
 export function AuthForm({
   mode,
@@ -98,14 +99,14 @@ export function AuthForm({
           />
         </label>
 
-        {error && <span role="alert" className="label-legible !text-foreground">
+        {error && <span role="alert" className="label-legible !text-danger">
             {error}
           </span>}
 
-        <button
+        <ChromeButton
           type="submit"
           disabled={busy}
-          className="mt-2 h-11 display-pixel border border-foreground bg-foreground px-3 text-sm font-medium text-background hover:bg-foreground/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-foreground"
+          className="mt-2 h-11 display-pixel px-3 text-sm font-medium disabled:opacity-50"
         >
           {busy
             ? isSignUp
@@ -114,21 +115,21 @@ export function AuthForm({
             : isSignUp
               ? "Create account"
               : "Sign in"}
-        </button>
+        </ChromeButton>
       </form>
 
       <p className="text-sm text-muted">
         {isSignUp ? (
           <>
             Already have an account?{" "}
-            <Link href="/sign-in" className="text-foreground hover:underline">
+            <Link href="/sign-in" className="text-signal hover:underline">
               Sign in
             </Link>
           </>
         ) : (
           <>
             New here?{" "}
-            <Link href="/sign-up" className="text-foreground hover:underline">
+            <Link href="/sign-up" className="text-signal hover:underline">
               Create an account
             </Link>
           </>

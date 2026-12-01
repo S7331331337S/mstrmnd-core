@@ -1,52 +1,11 @@
 @import "tailwindcss";
+@import "./design-layer/tokens.css";
+@import "./design-layer/effects.css";
 
 /*
- * MSTRMND — Swiss / dark visual system.
- * ONE accent only: Platinum #e8e2d0 over obsidian #0a0a0b. No second hue.
+ * MSTRMND OS shell — typography and motion.
+ * Tokens and effects: ./design-layer (OKLCH source of truth).
  */
-:root,
-[data-theme="dark"] {
-  --background: #0a0a0b;
-  --surface: #101012;
-  --surface-2: #16161a;
-  --surface-3: #1c1c21;
-  --foreground: #e8e2d0;
-  --muted: #8a877d;
-  --faint: #55534c;
-  /* Small-text tone: ≥ 9:1 on --background (see sign-in UX PR). */
-  --muted-strong: #b4b0a3;
-  --line: #1e1e22;
-  --line-strong: #2a2a30;
-  --accent: #e8e2d0;
-  --accent-ink: #0a0a0b;
-  --glow: rgba(232, 226, 208, 0.07);
-  --scrim: rgba(5, 5, 6, 0.72);
-  --shadow-pop: 0 24px 80px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--line-strong);
-  color-scheme: dark;
-}
-
-/*
- * Light mode is the same single-accent system inverted: obsidian ink on a warm
- * paper ground. Still monochrome; the accent becomes the ink.
- */
-[data-theme="light"] {
-  --background: #f4f2ec;
-  --surface: #fbfaf6;
-  --surface-2: #eeebe3;
-  --surface-3: #e6e2d8;
-  --foreground: #0d0d0e;
-  --muted: #5f5c54;
-  --faint: #9a968b;
-  --muted-strong: #3b3933;
-  --line: #e3dfd5;
-  --line-strong: #cfcabd;
-  --accent: #0d0d0e;
-  --accent-ink: #f4f2ec;
-  --glow: rgba(13, 13, 14, 0.05);
-  --scrim: rgba(244, 242, 236, 0.7);
-  --shadow-pop: 0 24px 80px -28px rgba(20, 18, 12, 0.35), 0 0 0 1px var(--line-strong);
-  color-scheme: light;
-}
 
 @theme inline {
   --color-background: var(--background);
@@ -61,6 +20,15 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
+  --color-chrome: var(--chrome);
+  --color-chrome-hi: var(--chrome-hi);
+  --color-chrome-mid: var(--chrome-mid);
+  --color-steel: var(--steel);
+  --color-signal: var(--signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-pixel-square: var(--font-geist-pixel-square);
@@ -143,7 +111,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--foreground) 22%, transparent);
+  background: color-mix(in oklch, var(--foreground) 22%, transparent);
 }
 
 /* Thin, restrained scrollbars */
@@ -166,21 +134,14 @@ body {
 }
 
 /* ------------------------------------------------------------------------
- * OS shell (redesign) — motion + surfaces. One accent, no second hue.
+ * OS shell typography and motion. Color, prism and oil-slick effects
+ * live in ./design-layer.
  * --------------------------------------------------------------------- */
 
 body {
-  transition: background-color 240ms ease, color 240ms ease;
+  transition: background-color var(--duration-os, 160ms) var(--ease-os, ease),
+    color var(--duration-os, 160ms) var(--ease-os, ease);
 }
-
-@layer base {
-  :focus-visible {
-    outline: 1px solid var(--foreground);
-    outline-offset: 2px;
-  }
-}
-
-
 
 @layer components {
 .kbd {
@@ -268,30 +229,6 @@ body {
   animation: sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* Running tool calls: a single platinum sweep across the hairline. */
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
-.sweep {
-  position: relative;
-  overflow: hidden;
-}
-.sweep::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 1px;
-  width: 33%;
-  background: linear-gradient(90deg, transparent, var(--foreground), transparent);
-  animation: sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
 /* Streaming caret */
 @keyframes caret {
   50% {
@@ -345,6 +282,7 @@ body {
   background: transparent;
 }
 
+
 @media (prefers-reduced-motion: reduce) {
   .rise,
   .pop,
@@ -353,7 +291,6 @@ body {
   .sheet-in,
   .attention,
   .pulse,
-  .sweep::after,
   .caret::after {
     animation: none !important;
   }

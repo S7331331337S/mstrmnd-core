@@ -15,8 +15,8 @@ const EXPERIMENTS: { id: ExperimentId; label: string; index: string }[] = [
 
 const BG_CHARS = "+*-.:01x·";
 const FG_CHARS = "01";
-const PLATINUM = "#e8e2d0";
-const OBSIDIAN = "#0a0a0b";
+const CHROME = "#d8d8d8";
+const CANVAS = "#050505";
 
 function inCircle(x: number, y: number, cx: number, cy: number, r: number) {
   const dx = x - cx;
@@ -113,7 +113,7 @@ export function LabCanvas() {
       canvas.height = h;
     }
 
-    ctx.fillStyle = OBSIDIAN;
+    ctx.fillStyle = CANVAS;
     ctx.fillRect(0, 0, w, h);
 
     const cell = Math.max(7, Math.floor(10 * dpr));
@@ -139,7 +139,7 @@ export function LabCanvas() {
           const kind = pickFg(hash(i, j, 7));
           const alpha = 0.55 + lamp * 0.45;
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = PLATINUM;
+          ctx.fillStyle = CHROME;
           const s = cell * (0.35 + hash(i, j, 3) * 0.35);
           if (kind === "dot") {
             ctx.beginPath();
@@ -164,7 +164,7 @@ export function LabCanvas() {
           // Sparse ASCII field
           if (r > 0.62 - lamp * 0.25) continue;
           ctx.globalAlpha = 0.12 + lamp * 0.35;
-          ctx.fillStyle = PLATINUM;
+          ctx.fillStyle = CHROME;
           ctx.font = `${Math.floor(cell * 0.55)}px ui-monospace, monospace`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -198,22 +198,22 @@ export function LabCanvas() {
   }, [draw]);
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-[#0a0a0b] text-[#e8e2d0]">
+    <div className="relative h-dvh w-screen overflow-hidden bg-background text-foreground">
       <canvas ref={canvasRef} className="block h-full w-full touch-none" />
 
       {/* Top chrome */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-5">
         <div className="pointer-events-auto">
           <Link href="/" className="inline-flex items-center gap-3">
-            <PixelWordmark className="text-sm tracking-[0.16em] text-[#e8e2d0]" />
+            <PixelWordmark className="text-sm tracking-[0.16em] text-foreground" />
           </Link>
-          <div className="label mt-1 text-[#e8e2d0]/50">LAB · EXPERIMENT</div>
+          <div className="label mt-1 text-foreground/50">LAB · EXPERIMENT</div>
         </div>
         <div className="flex flex-col items-end gap-1 font-mono text-[11px]">
-          <span className="border border-[#e8e2d0]/35 bg-[#e8e2d0] px-2 py-0.5 text-[#0a0a0b]">
+          <span className="border border-foreground/35 bg-foreground px-2 py-0.5 text-background">
             {readout.a}
           </span>
-          <span className="border border-[#e8e2d0]/35 bg-[#e8e2d0] px-2 py-0.5 text-[#0a0a0b]">
+          <span className="border border-foreground/35 bg-foreground px-2 py-0.5 text-background">
             {readout.b}
           </span>
         </div>
@@ -228,8 +228,8 @@ export function LabCanvas() {
             onClick={() => setExperiment(e.id)}
             className={`label-grid border px-3 py-1.5 transition-colors ${
               experiment === e.id
-                ? "border-[#e8e2d0] bg-[#e8e2d0] text-[#0a0a0b]"
-                : "border-[#e8e2d0]/35 text-[#e8e2d0]/70 hover:text-[#e8e2d0]"
+                ? "border-foreground bg-foreground text-background"
+                : "border-foreground/35 text-foreground/70 hover:text-foreground"
             }`}
           >
             {e.index} {e.label}
@@ -239,19 +239,19 @@ export function LabCanvas() {
 
       {/* Dotted wordmark label */}
       <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-6">
-        <div className="relative w-full max-w-lg border border-[#e8e2d0]/4 px-5 py-4">
-          <span className="absolute left-3 top-2 font-mono text-[10px] tracking-[0.2em] text-[#e8e2d0]/70">
+        <div className="relative w-full max-w-lg border border-foreground/4 px-5 py-4">
+          <span className="absolute left-3 top-2 font-mono text-[10px] tracking-[0.2em] text-foreground/70">
             {expMeta.index}
           </span>
           <p
-            className="text-center text-4xl sm:text-5xl tracking-[0.35em] text-[#e8e2d0]"
+            className="text-center text-4xl sm:text-5xl tracking-[0.35em] text-foreground"
             style={{
               fontFamily: "var(--font-geist-pixel-circle), ui-monospace, monospace",
             }}
           >
             {expMeta.label.toUpperCase()}
           </p>
-          <p className="label mt-2 text-center text-[#e8e2d0]/45">
+          <p className="label mt-2 text-center text-foreground/45">
             pointer moves the lamp · ascii field
           </p>
         </div>
