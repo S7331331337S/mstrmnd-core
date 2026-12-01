@@ -252,6 +252,11 @@ function toolFiles(): string[] {
 const SCHEMALESS_STUBS = ["bash.ts", "edit_file.ts", "read_file.ts", "write_file.ts"].map((f) =>
   path.join("agent", "tools", f),
 );
+// defineDynamic tool files: the default export is a resolver, so the schemas
+// are checked on the modules that define the tools they return.
+const DYNAMIC_TOOL_FILES: Record<string, string> = {
+  [path.join("agent", "tools", "grok_bot.ts")]: path.join("agent", "lib", "grok-bot-tools.ts"),
+};
 
 async function eveSchema(): Promise<{
   serializeModelInputSchema: (s: unknown) => Json | null | undefined;
@@ -279,6 +284,17 @@ test("every authored tool serializes (via eve) to an object-root schema", async 
     const rel = path.relative(ROOT, file);
     const mod = await import(pathToFileURL(file).href);
     const def = mod.default as { inputSchema?: unknown } | undefined;
+    if (DYNAMIC_TOOL_FILES[rel]) {
+      const lib = await import(pathToFileURL(path.join(ROOT, DYNAMIC_TOOL_FILES[rel])).href);
+      const defs = Object.values(lib).filter((v): v is { inputSchema: unknown } => !!v && typeof v === "object" && "inputSchema" in v);
+      assert.ok(defs.length > 0, `${rel}: dynamic tools found`);
+      for (const d of defs) {
+        const schema = serializeModelInputSchema(toInputSchema(d.inputSchema));
+        assert.equal(schema?.type, "object", `${rel}: dynamic tool root type is object`);
+      }
+      checked.push(rel);
+      continue;
+    }
     if (!def || def.inputSchema === undefined) {
       if (SCHEMALESS_STUBS.includes(rel)) stubs.push(rel);
       else unexpected.push(rel);

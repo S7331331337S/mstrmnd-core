@@ -14,6 +14,10 @@ export const NAV: NavItem[] = [
   { href: "/cockpit", label: "Cockpit", hint: "Board writeback drafts", icon: "cockpit" },
   { href: "/field", label: "Field", hint: "WebGPU field visual", icon: "field" },
   { href: "/lab", label: "Lab", hint: "Shader lab", icon: "lab" },
+  // Feature-flagged (NEXT_PUBLIC_MSTRMND_PLUGINS=1, inlined at build time).
+  ...(process.env.NEXT_PUBLIC_MSTRMND_PLUGINS === "1"
+    ? [{ href: "/plugins", label: "Plugins", hint: "Connect agents and MCP tools", icon: "cube" as const }]
+    : []),
 ];
 
 export const STARTERS: { title: string; prompt: string; teaches: string }[] = [

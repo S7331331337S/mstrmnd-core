@@ -11,5 +11,7 @@ initBotId({
     { path: "/api/auth/signup", method: "POST" },
     { path: "/api/third-mind", method: "POST" },
     { path: "/api/attachments", method: "POST" },
+    { path: "/api/plugins", method: "POST" },
+    { path: "/api/plugins/keys", method: "POST" },
   ],
 });

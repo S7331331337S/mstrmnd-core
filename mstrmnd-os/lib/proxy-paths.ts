@@ -28,6 +28,10 @@ export const PUBLIC_PREFIXES = [
   "/sign-up",
   "/api/auth",
   "/api/board",
+  // Grok Bot routine callbacks: authenticated by a per-job reply token.
+  "/api/plugins/callback",
+  // Long-run Workflow PoC: 404 in production; preview sits behind Vercel Authentication.
+  "/api/poc",
   "/eve",
   "/field",
   "/lab",
