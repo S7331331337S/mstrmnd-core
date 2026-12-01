@@ -33,10 +33,13 @@ export const GET = async (req: Request) => {
     try {
       const { getCache } = await import("@vercel/functions");
       const c = getCache({ namespace: "labs-diag" });
-      const k = "t" + Date.now();
-      await c.set(k, 1, { ttl: 60 });
-      out.set = "ok";
-      out.get = await c.get(k);
+      const k = "fixedkey";
+      const t0 = Date.now();
+      out.before = await c.get(k);
+      out.getMs = Date.now() - t0;
+      await c.set(k, ((typeof out.before === "number" ? out.before : 0) as number) + 1, { ttl: 600, tags: ["labs-brief-extractor"], name: "daily-cap" });
+      out.after = await c.get(k);
+      out.total = Date.now() - t0;
     } catch (e) {
       out.err = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : "unknown";
     }
