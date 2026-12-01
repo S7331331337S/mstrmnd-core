@@ -28,7 +28,7 @@ function usePrefersReducedMotion() {
 export function ChromeField({
   className = "",
   pointer = true,
-  film = 1.35,
+  film = 1.85,
   speed = 1,
 }: {
   className?: string;

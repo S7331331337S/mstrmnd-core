@@ -67,13 +67,13 @@ All interactive transitions are 160ms with `--ease-os`. Reduced-motion disables 
 
 ## Hero shader
 
-`ChromeField` reuses the `show_shader` runtime from PR #99 (`lib/shader/spec.ts`, `lib/shader/doc.ts`, `ShaderCanvas`). The hero is a fragment-only WGSL + GLSL ES 3.00 pair on the shared uniform contract (`u.time`, `u.resolution`, `u.mouse`):
+`ChromeField` reuses the `show_shader` runtime from PR #99 (`lib/shader/spec.ts`, `lib/shader/doc.ts`, `ShaderCanvas`). The hero is a fragment-only WGSL + GLSL ES 3.00 pair on the shared uniform contract (`u.time`, `u.resolution`, `u.mouse`). Thin-film bands walk the equal-L spectrum (red, amber, mint, cyan, violet) over chrome and black:
 
 1. WebGPU (WGSL) when the device has it.
 2. The handwritten WebGL2 path (GLSL) otherwise — this is what we verify on the box, which has no WebGPU.
 3. CSS `.oil-slick` if WebGL is missing or `prefers-reduced-motion` is on.
 
-The sandboxed iframe already caps FPS (30), DPR (2) and canvas side, and pauses when off-screen or the tab is hidden. `film` and `speed` are baked as constants (defaults 1.35 / 1) so live controls don't extend the uniform block. No three.js, and the hero no longer has its own vgpu host.
+The sandboxed iframe already caps FPS (30), DPR (2) and canvas side, and pauses when off-screen or the tab is hidden. `film` and `speed` are baked as constants (defaults 1.85 / 1) so live controls don't extend the uniform block. No three.js, and the hero no longer has its own vgpu host.
 
 ## UI SDK (`@ui-sdk/react` / `@ui-sdk/core`, Apache-2.0, beta)
 

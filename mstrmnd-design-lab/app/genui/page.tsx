@@ -45,7 +45,7 @@ export default function GenUiPage() {
 
         <article className="prism-card overflow-hidden p-0">
           <div className="relative h-48">
-            <ChromeField className="h-full w-full" film={1.7} pointer={false} />
+            <ChromeField className="h-full w-full" film={1.85} pointer={false} />
           </div>
           <div className="p-5">
             <div className="mono text-[11px] uppercase tracking-[0.14em] text-muted-strong">Shader card</div>
