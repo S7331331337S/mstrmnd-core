@@ -60,6 +60,7 @@ export function LightField({ params, className = "", onMode, onStats }: Props) {
     let frames = 0;
     let scale = 1;
     let sinceAdapt = 0;
+    let warm = 15;
     let sumDt = 0;
     let statClock = 0;
     let statFrames = 0;
@@ -147,14 +148,23 @@ export function LightField({ params, className = "", onMode, onStats }: Props) {
       canvas.dataset.frames = String(frames);
 
       // Adaptive render scale: if the GPU can't hold ~60fps, trade resolution for it.
-      sumDt += dt;
-      if (++sinceAdapt >= 40) {
-        if (sumDt / sinceAdapt > 0.0195 && scale > 0.5) {
-          scale = Math.max(0.5, scale * 0.8);
-          resize();
+      if (warm > 0) {
+        warm--;
+      } else {
+        sumDt += dt;
+        if (++sinceAdapt >= 40) {
+          const avg = sumDt / sinceAdapt;
+          if (avg > 0.0195 && scale > 0.5) {
+            scale = Math.max(0.5, scale * 0.8);
+            resize();
+          } else if (avg < 0.0094 && scale < 1) {
+            // Headroom: step back up only if the predicted cost at the larger size still fits.
+            scale = Math.min(1, scale * 1.25);
+            resize();
+          }
+          sinceAdapt = 0;
+          sumDt = 0;
         }
-        sinceAdapt = 0;
-        sumDt = 0;
       }
       statFrames++;
       if (now - statClock >= 500) {
@@ -168,6 +178,9 @@ export function LightField({ params, className = "", onMode, onStats }: Props) {
       if (running || disposed || mq.matches || !gl || document.hidden) return;
       running = true;
       lastNow = 0;
+      sinceAdapt = 0;
+      sumDt = 0;
+      warm = 15;
       statClock = 0;
       statFrames = 0;
       raf = requestAnimationFrame(frame);
