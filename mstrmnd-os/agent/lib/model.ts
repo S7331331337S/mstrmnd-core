@@ -18,7 +18,9 @@ function gatewayKey(): string | undefined {
  * model fails or its provider is unavailable. Unset means no fallback.
  */
 export function gatewayFallbacks(): string[] {
-  return (process.env.MSTRMND_MODEL_FALLBACKS ?? "")
+  const raw = process.env.MSTRMND_MODEL_FALLBACKS;
+  const source = raw === undefined ? DEFAULT_GATEWAY_FALLBACK : raw;
+  return source
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -77,6 +79,11 @@ function compatibleModel(id: string): LanguageModel {
  */
 export type ModelHint = "fast" | "balanced" | "capable";
 
+/** Default Gateway slug when MSTRMND_MODEL is unset. Must stay in the catalog. */
+export const DEFAULT_GATEWAY_MODEL = "google/gemini-2.5-flash";
+/** Default fallback when MSTRMND_MODEL_FALLBACKS is unset and we use the Gateway. */
+export const DEFAULT_GATEWAY_FALLBACK = "openai/gpt-oss-120b";
+
 function modelId(fallback: string, override?: string): string {
   return override ?? process.env.MSTRMND_MODEL ?? fallback;
 }
@@ -107,7 +114,7 @@ function resolveProviderModel(overrideId?: string): LanguageModel {
     return compatibleModel(modelId("gpt-4o", overrideId));
   }
   if (provider === "gateway") {
-    return gatewayModel(modelId("xai/grok-4", overrideId));
+    return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId));
   }
   if (provider === "openai") {
     return createOpenAI({ apiKey: process.env.OPENAI_API_KEY })(
@@ -136,7 +143,7 @@ function resolveProviderModel(overrideId?: string): LanguageModel {
     return compatibleModel(modelId("gpt-4o", overrideId));
   }
   if (gatewayKey()) {
-    return gatewayModel(modelId("xai/grok-4", overrideId));
+    return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId));
   }
   if (process.env.ANTHROPIC_API_KEY) {
     return createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY })(
@@ -161,7 +168,7 @@ function resolveProviderModel(overrideId?: string): LanguageModel {
 
   // Nothing configured: build a Gateway model so the failure is a clear
   // "missing credential" at request time rather than a silent default.
-  return gatewayModel(modelId("xai/grok-4", overrideId));
+  return gatewayModel(modelId(DEFAULT_GATEWAY_MODEL, overrideId));
 }
 
 /** Human-readable label for the active provider (for UI / status surfaces). */
