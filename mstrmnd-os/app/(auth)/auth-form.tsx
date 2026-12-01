@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AsciiMark } from "@/app/_components/ascii-mark";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ChromeButton } from "@/app/design-layer";
 
 export function AuthForm({
   mode,
@@ -102,10 +103,10 @@ export function AuthForm({
             {error}
           </span>}
 
-        <button
+        <ChromeButton
           type="submit"
           disabled={busy}
-          className="chrome-fill mt-2 h-11 display-pixel px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-2 h-11 display-pixel px-3 text-sm font-medium disabled:opacity-50"
         >
           {busy
             ? isSignUp
@@ -114,7 +115,7 @@ export function AuthForm({
             : isSignUp
               ? "Create account"
               : "Sign in"}
-        </button>
+        </ChromeButton>
       </form>
 
       <p className="text-sm text-muted">

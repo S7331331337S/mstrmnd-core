@@ -26,6 +26,7 @@ export function ShaderCanvas({
   onStatus,
   label,
   className = "",
+  fill = false,
 }: {
   wgsl?: string;
   glsl?: string;
@@ -35,6 +36,8 @@ export function ShaderCanvas({
   onStatus?: (s: ShaderStatus) => void;
   label: string;
   className?: string;
+  /** Skip the fixed aspect box and fill the parent (used by the chrome hero). */
+  fill?: boolean;
 }) {
   const nonce = useId().replace(/[^a-zA-Z0-9]/g, "");
   const frame = useRef<HTMLIFrameElement>(null);
@@ -95,7 +98,7 @@ export function ShaderCanvas({
   }, [run, ready, nonce]);
 
   return (
-    <div className={`relative w-full overflow-hidden bg-[#0a0a0b] ${className}`} style={{ aspectRatio: aspectRatio(aspect) }}>
+    <div className={`relative overflow-hidden bg-[#050505] ${fill ? "h-full w-full" : "w-full"} ${className}`} style={fill ? undefined : { aspectRatio: aspectRatio(aspect) }}>
       {doc && (
         <iframe
           ref={frame}

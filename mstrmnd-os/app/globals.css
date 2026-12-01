@@ -1,76 +1,11 @@
 @import "tailwindcss";
+@import "./design-layer/tokens.css";
+@import "./design-layer/effects.css";
 
 /*
- * MSTRMND — Swiss / liquid-chrome visual system.
- * True-black canvas, graphite surfaces, silver chrome accents.
- * One signal color: mint #00FFA3, used sparingly for links and success.
- * Spectrum (prism / oil-slick) is an edge detail only — never a rainbow fill.
- * Type and density follow Geist restraint: 1px hairlines, tight rhythm, no
- * decorative chrome beyond the hero shader and spectrum edges.
+ * MSTRMND OS shell — typography and motion.
+ * Tokens and effects: ./design-layer (OKLCH source of truth).
  */
-:root,
-[data-theme="dark"] {
-  --background: #050505;
-  --surface: #0e0e0e;
-  --surface-2: #1b1b1b;
-  --surface-3: #2b2a2b;
-  --foreground: #e8e8e8;
-  --muted: #8a8a8c;
-  --faint: #565659;
-  /* Small-text tone: ≥ 9:1 on --background (see sign-in UX PR). */
-  --muted-strong: #c4c4c5;
-  --line: #1b1b1b;
-  --line-strong: #2b2a2b;
-  --accent: #d8d8d8;
-  --accent-ink: #050505;
-  --chrome: #d8d8d8;
-  --chrome-hi: #f2f2f2;
-  --chrome-mid: #acacad;
-  --steel: #7a7879;
-  --signal: #00ffa3;
-  --signal-ink: #050505;
-  --ok: #00ffa3;
-  --warn: #c9a04a;
-  --danger: #c07070;
-  --glow: rgba(216, 216, 216, 0.07);
-  --scrim: rgba(0, 0, 0, 0.76);
-  --shadow-pop: 0 24px 80px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--line-strong);
-  --spectrum-linear: linear-gradient(90deg, #ff4d6d, #ffac00, #00ffa3, #00d1ff, #7a5cff);
-  color-scheme: dark;
-}
-
-/*
- * Light mode is the same system inverted: graphite ink on a cool silver
- * off-white. Signal mint darkens to keep WCAG AA on the paper ground.
- */
-[data-theme="light"] {
-  --background: #f5f5f5;
-  --surface: #fafafa;
-  --surface-2: #eeeeee;
-  --surface-3: #e4e4e4;
-  --foreground: #161616;
-  --muted: #5c5c5c;
-  --faint: #9a9a9a;
-  --muted-strong: #3a3a3a;
-  --line: #e6e6e6;
-  --line-strong: #cccccc;
-  --accent: #1b1b1b;
-  --accent-ink: #f5f5f5;
-  --chrome: #2b2a2b;
-  --chrome-hi: #1b1b1b;
-  --chrome-mid: #565659;
-  --steel: #7a7879;
-  --signal: #00734d;
-  --signal-ink: #f5f5f5;
-  --ok: #00734d;
-  --warn: #8a6a12;
-  --danger: #9e3f3f;
-  --glow: rgba(27, 27, 27, 0.05);
-  --scrim: rgba(245, 245, 245, 0.72);
-  --shadow-pop: 0 24px 80px -28px rgba(16, 16, 16, 0.28), 0 0 0 1px var(--line-strong);
-  --spectrum-linear: linear-gradient(90deg, #ff4d6d, #ffac00, #00ffa3, #00d1ff, #7a5cff);
-  color-scheme: light;
-}
 
 @theme inline {
   --color-background: var(--background);
@@ -176,7 +111,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--foreground) 22%, transparent);
+  background: color-mix(in oklch, var(--foreground) 22%, transparent);
 }
 
 /* Thin, restrained scrollbars */
@@ -199,32 +134,14 @@ body {
 }
 
 /* ------------------------------------------------------------------------
- * OS shell (redesign) — motion + surfaces. Chrome base, mint signal,
- * spectrum only as an edge.
+ * OS shell typography and motion. Color, prism and oil-slick effects
+ * live in ./design-layer.
  * --------------------------------------------------------------------- */
 
 body {
-  transition: background-color 240ms ease, color 240ms ease;
+  transition: background-color var(--duration-os, 160ms) var(--ease-os, ease),
+    color var(--duration-os, 160ms) var(--ease-os, ease);
 }
-
-@property --spectrum-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 210deg;
-}
-
-@layer base {
-  :focus-visible {
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-    box-shadow:
-      0 0 0 2px var(--background),
-      0 0 0 3px var(--chrome-mid),
-      0 0 0 4px color-mix(in oklab, var(--signal) 55%, transparent);
-  }
-}
-
-
 
 @layer components {
 .kbd {
@@ -312,38 +229,6 @@ body {
   animation: sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* Running tool calls: a thin spectrum sweep across the hairline. */
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
-.sweep {
-  position: relative;
-  overflow: hidden;
-}
-.sweep::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 1px;
-  width: 40%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    #ff4d6d,
-    #ffac00,
-    #00ffa3,
-    #00d1ff,
-    transparent
-  );
-  animation: sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
 /* Streaming caret */
 @keyframes caret {
   50% {
@@ -397,102 +282,6 @@ body {
   background: transparent;
 }
 
-/* Metallic fill with a 1px spectrum edge — primary buttons and CTAs. */
-.chrome-fill {
-  color: var(--accent-ink);
-  border: 1px solid transparent;
-  background:
-    linear-gradient(
-      165deg,
-      var(--chrome-hi) 0%,
-      var(--chrome) 28%,
-      var(--chrome-mid) 55%,
-      #cfcfd0 78%,
-      var(--chrome-hi) 100%
-    )
-      padding-box,
-    var(--spectrum-linear) border-box;
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-}
-.chrome-fill:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.chrome-fill:disabled {
-  background: transparent;
-  border-color: var(--line-strong);
-  color: var(--faint);
-  filter: none;
-}
-[data-theme="light"] .chrome-fill:not(:disabled) {
-  color: var(--accent-ink);
-  background:
-    linear-gradient(165deg, #2b2a2b 0%, #1b1b1b 40%, #161616 72%, #2b2a2b 100%)
-      padding-box,
-    var(--spectrum-linear) border-box;
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-}
-
-/* Active nav rail — a 2px prism sliver, not a solid fill. */
-.spectrum-rail {
-  width: 2px;
-  background: linear-gradient(to bottom, #ff4d6d, #ffac00, #00ffa3, #00d1ff);
-}
-
-/* Static CSS fallback (and first paint) for the hero shader. */
-.oil-slick {
-  background-color: var(--background);
-  background-image:
-    radial-gradient(
-      ellipse 70% 55% at 18% 28%,
-      color-mix(in oklab, var(--chrome) 16%, transparent),
-      transparent 58%
-    ),
-    radial-gradient(
-      ellipse 50% 40% at 84% 74%,
-      color-mix(in oklab, var(--chrome-mid) 14%, transparent),
-      transparent 55%
-    ),
-    conic-gradient(
-      from 210deg at 64% 42%,
-      transparent 0deg,
-      color-mix(in oklab, #00d1ff 10%, transparent) 50deg,
-      color-mix(in oklab, #00ffa3 8%, transparent) 110deg,
-      color-mix(in oklab, #ffac00 6%, transparent) 170deg,
-      color-mix(in oklab, #ff4d6d 5%, transparent) 230deg,
-      color-mix(in oklab, #7a5cff 6%, transparent) 290deg,
-      transparent 340deg
-    );
-  background-size: 130% 130%, 150% 150%, 180% 180%;
-  background-blend-mode: screen, screen, soft-light;
-}
-@keyframes oil-drift {
-  from {
-    background-position: 0% 8%, 100% 90%, 40% 30%;
-  }
-  to {
-    background-position: 28% 36%, 72% 58%, 62% 54%;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .oil-slick {
-    animation: oil-drift 28s ease-in-out infinite alternate;
-  }
-}
-
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: none;
-  border-color: transparent;
-  background-image:
-    linear-gradient(var(--surface), var(--surface)),
-    var(--spectrum-linear);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  box-shadow: 0 0 0 3px var(--background), 0 0 16px color-mix(in oklab, var(--signal) 14%, transparent);
-}
 
 @media (prefers-reduced-motion: reduce) {
   .rise,
@@ -502,9 +291,7 @@ select:focus-visible {
   .sheet-in,
   .attention,
   .pulse,
-  .sweep::after,
-  .caret::after,
-  .oil-slick {
+  .caret::after {
     animation: none !important;
   }
   body {

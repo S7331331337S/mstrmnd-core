@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { ChromeButton } from "@/app/design-layer";
 import { COMPOSER_FOCUS_EVENT, COMPOSER_PREFILL_EVENT } from "./chat-sessions";
 import { AttachButton, AttachmentTray, type AttachmentsState, type SentFile } from "./attachments";
 
@@ -74,7 +75,7 @@ export function Composer({
         e.preventDefault();
         submit();
       }}
-      className="group border border-line-strong bg-surface transition-colors focus-within:border-foreground/50"
+      className="group prism-edge border border-line-strong bg-surface transition-colors focus-within:border-foreground/50"
       style={{ boxShadow: "0 0 0 6px var(--glow)" }}
     >
       {modelNotice && (attachments?.items.length ?? 0) > 0 && (
@@ -136,14 +137,14 @@ export function Composer({
             <span className="kbd hidden sm:inline-flex">esc</span>
           </button>
         ) : (
-          <button
+          <ChromeButton
             type="submit"
             disabled={!canSend}
-            className="chrome-fill grid h-9 w-9 place-items-center disabled:cursor-not-allowed"
+            className="grid h-9 w-9 place-items-center"
             aria-label="Send"
           >
             <Icon name="arrow-up" />
-          </button>
+          </ChromeButton>
         )}
       </div>
     </form>

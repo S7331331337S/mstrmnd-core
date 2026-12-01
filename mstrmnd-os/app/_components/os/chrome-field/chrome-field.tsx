@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { ChromeFieldHandle, ChromeFieldPointer } from "./types";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { ShaderCanvas, type ShaderStatus } from "@/app/_components/shader/shader-canvas";
+import { chromeFieldGlsl, chromeFieldWgsl } from "./chrome-field-source";
 
 function subscribeReducedMotion(cb: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -18,105 +19,45 @@ function usePrefersReducedMotion() {
 }
 
 /**
- * Lazy liquid-chrome hero. CSS oil-slick is the first paint and the fallback
- * when WebGL is missing or the user prefers reduced motion. The shader is
- * imported only on the client, capped at 24fps / 1.5x DPR, and paused when
- * off-screen or the tab is hidden so it never contends with the chat UI.
+ * Liquid-chrome hero, rendered through the shared show_shader runtime
+ * (`lib/shader` + `ShaderCanvas`): WebGPU when the device has it, otherwise
+ * the handwritten WebGL2 path, with a CSS oil-slick fallback when WebGL is
+ * missing or the user prefers reduced motion. The iframe already caps FPS/DPR
+ * and pauses off-screen or in a hidden tab.
  */
 export function ChromeField({
   className = "",
   pointer = true,
+  film = 1.35,
+  speed = 1,
 }: {
   className?: string;
   pointer?: boolean;
+  film?: number;
+  speed?: number;
 }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const [fallbackOnly, setFallbackOnly] = useState(false);
-  const showCanvas = !reducedMotion && !fallbackOnly;
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || reducedMotion) return;
-
-    const pointerState: ChromeFieldPointer = { x: 0.62, y: 0.38 };
-    const getPointer = () => pointerState;
-
-    const onPointer = (event: PointerEvent) => {
-      const host = hostRef.current;
-      if (!host) return;
-      const rect = host.getBoundingClientRect();
-      if (rect.width < 1 || rect.height < 1) return;
-      pointerState.x = (event.clientX - rect.left) / rect.width;
-      pointerState.y = (event.clientY - rect.top) / rect.height;
-    };
-    if (pointer) {
-      window.addEventListener("pointermove", onPointer, { passive: true });
-    }
-
-    let cancelled = false;
-    let handle: ChromeFieldHandle | undefined;
-    let visible = true;
-
-    const sync = () => {
-      if (!handle) return;
-      if (document.hidden || !visible) handle.pause();
-      else handle.resume();
-    };
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        visible = Boolean(entry?.isIntersecting);
-        sync();
-      },
-      { threshold: 0.05 },
-    );
-    io.observe(canvas);
-    document.addEventListener("visibilitychange", sync);
-
-    const start = async () => {
-      try {
-        const { createWebGpuChromeField } = await import("./chrome-field-webgpu");
-        const gpu = await createWebGpuChromeField(canvas, getPointer);
-        if (cancelled) {
-          gpu.dispose();
-          return;
-        }
-        handle = gpu;
-        sync();
-        return;
-      } catch {
-        // Cloud browsers and many laptops still lack WebGPU.
-      }
-      if (cancelled) return;
-      try {
-        const { createWebGlChromeField } = await import("./chrome-field-webgl");
-        handle = createWebGlChromeField(canvas, getPointer);
-        sync();
-      } catch {
-        if (!cancelled) setFallbackOnly(true);
-      }
-    };
-
-    void start();
-
-    return () => {
-      cancelled = true;
-      io.disconnect();
-      document.removeEventListener("visibilitychange", sync);
-      if (pointer) window.removeEventListener("pointermove", onPointer);
-      handle?.dispose();
-    };
-  }, [pointer, reducedMotion]);
+  const [status, setStatus] = useState<ShaderStatus>({ state: "loading" });
+  const failed = status.state === "error";
+  const wgsl = useMemo(() => chromeFieldWgsl(film, speed), [film, speed]);
+  const glsl = useMemo(() => chromeFieldGlsl(film, speed), [film, speed]);
+  const ready = status.state === "ready" && !failed && !reducedMotion;
 
   return (
-    <div
-      ref={hostRef}
-      className={`oil-slick pointer-events-none overflow-hidden ${className}`}
-      aria-hidden
-    >
-      {showCanvas && <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />}
+    <div className={`relative overflow-hidden bg-background ${className}`} aria-hidden>
+      <div className="oil-slick absolute inset-0" />
+      {!reducedMotion && (
+        <ShaderCanvas
+          wgsl={wgsl}
+          glsl={glsl}
+          uniforms={{ time: true, resolution: true, mouse: pointer }}
+          paused={false}
+          fill
+          onStatus={setStatus}
+          label="Liquid chrome field"
+          className={`absolute inset-0 h-full w-full ${ready ? "" : "pointer-events-none opacity-0"}`}
+        />
+      )}
     </div>
   );
 }
