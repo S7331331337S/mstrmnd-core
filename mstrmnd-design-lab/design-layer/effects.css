@@ -198,19 +198,29 @@ select:focus-visible {
 .oil-slick {
   background-color: var(--background);
   background-image:
-    radial-gradient(ellipse 42% 36% at 24% 34%, color-mix(in oklch, var(--spectrum-1) 58%, transparent), transparent 70%),
-    radial-gradient(ellipse 38% 32% at 68% 26%, color-mix(in oklch, var(--spectrum-2) 55%, transparent), transparent 68%),
-    radial-gradient(ellipse 44% 38% at 52% 64%, color-mix(in oklch, var(--spectrum-3) 60%, transparent), transparent 70%),
-    radial-gradient(ellipse 36% 30% at 82% 60%, color-mix(in oklch, var(--spectrum-4) 58%, transparent), transparent 68%),
-    radial-gradient(ellipse 40% 34% at 16% 74%, color-mix(in oklch, var(--spectrum-5) 57%, transparent), transparent 70%),
-    radial-gradient(ellipse 55% 48% at 48% 46%, color-mix(in oklch, var(--chrome) 24%, transparent), transparent 72%);
-  background-size: 150% 150%, 160% 160%, 155% 155%, 165% 165%, 150% 150%, 140% 140%;
+    radial-gradient(ellipse 30% 24% at 22% 30%, color-mix(in oklch, var(--spectrum-1) 90%, transparent), transparent 58%),
+    radial-gradient(ellipse 28% 22% at 72% 22%, color-mix(in oklch, var(--spectrum-2) 88%, transparent), transparent 56%),
+    radial-gradient(ellipse 32% 26% at 50% 64%, color-mix(in oklch, var(--spectrum-3) 92%, transparent), transparent 58%),
+    radial-gradient(ellipse 26% 22% at 84% 58%, color-mix(in oklch, var(--spectrum-4) 90%, transparent), transparent 56%),
+    radial-gradient(ellipse 28% 24% at 14% 74%, color-mix(in oklch, var(--spectrum-5) 90%, transparent), transparent 58%),
+    linear-gradient(
+      118deg in oklch increasing hue,
+      transparent 16%,
+      color-mix(in oklch, var(--spectrum-1) 58%, transparent) 28%,
+      color-mix(in oklch, var(--spectrum-2) 58%, transparent) 38%,
+      color-mix(in oklch, var(--spectrum-3) 58%, transparent) 48%,
+      color-mix(in oklch, var(--spectrum-4) 58%, transparent) 58%,
+      color-mix(in oklch, var(--spectrum-5) 58%, transparent) 68%,
+      transparent 80%
+    ),
+    radial-gradient(ellipse 16% 10% at 46% 40%, color-mix(in oklch, var(--chrome-hi) 46%, transparent), transparent 52%);
+  background-size: 100% 100%;
   background-blend-mode: screen;
 }
 
 @keyframes oil-drift {
-  from { background-position: 0% 8%, 100% 90%, 40% 30%; }
-  to { background-position: 28% 36%, 72% 58%, 62% 54%; }
+  from { background-position: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 40%, 0% 0%; }
+  to { background-position: 12% 18%, -10% 8%, 8% -12%, -8% 10%, 10% -8%, 20% 60%, 6% 4%; }
 }
 @keyframes sheen-slide {
   from { background-position: 0% 50%; }
