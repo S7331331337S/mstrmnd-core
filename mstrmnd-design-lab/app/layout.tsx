@@ -16,6 +16,7 @@ const LINKS = [
   ["/states", "States"],
   ["/genui", "genUI"],
   ["/uisdk", "UI SDK"],
+  ["/controls", "Controls"],
 ] as const;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

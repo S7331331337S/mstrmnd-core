@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { EveMessage } from "eve/react";
 import { ChatView } from "@/app/_components/os/chat-view";
+import type { CatalogPayload } from "@/app/_components/os/use-model-catalog";
+import type { ModelPref } from "@/lib/chat-model-prefs";
 import type { Uploader } from "@/app/_components/os/attachments";
 import { genUiMessages } from "./genui-fixtures";
 
@@ -97,7 +99,8 @@ function fixtureMessages(approved: string | null): EveMessage[] {
   ] as unknown as EveMessage[];
 }
 
-export function DesignFixtures({ provider, set }: { provider: string; set?: string }) {
+export function DesignFixtures({ provider, set, catalog }: { provider: string; set?: string; catalog: CatalogPayload }) {
+  const [pref, setPref] = useState<ModelPref>({ params: {} });
   const [approved, setApproved] = useState<string | null>(null);
   const [reply, setReply] = useState<string | null>(null);
   const genui = set === "genui";
@@ -120,8 +123,11 @@ export function DesignFixtures({ provider, set }: { provider: string; set?: stri
         onStop={() => setApproved(null)}
         onNewChat={() => setApproved(null)}
         respond={(answers) => setApproved(answers[0]?.optionId ?? null)}
+        modelControl={{ catalog: { status: "ready", data: catalog }, pref, defaultModel: catalog.default, onChange: setPref }}
         gateway={{
-          primary: "google/gemini-2.5-flash",
+          primary: pref.model ?? catalog.default,
+          selected: pref.model,
+          reasoning: pref.params.reasoning,
           fallbacks: ["openai/gpt-oss-120b"],
           runs: 5,
           lastModel: genui ? "google/gemini-2.5-flash" : "openai/gpt-oss-120b",

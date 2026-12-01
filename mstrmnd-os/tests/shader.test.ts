@@ -9,6 +9,8 @@ import {
   WGSL_PRELUDE,
   WGSL_PRELUDE_LINES,
   WGSL_TEMPLATE,
+  glslPrelude,
+  wgslPrelude,
   parseShaderMessage,
   resolveUniforms,
   shaderSchema,
@@ -178,4 +180,78 @@ test("vgpu adapter: `read` returns the file text, not just its metadata", async 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+/* ------------------------------------------------------------ live params */
+
+const PARAMS = [
+  { key: "speed", label: "Speed", min: 0, max: 3, step: 0.05, value: 1 },
+  { key: "warp", min: 0, max: 2, value: 0.5 },
+];
+
+test("params: schema accepts declared knobs and rejects reserved, duplicate and out-of-range ones", () => {
+  const base = { title: "t", glsl: GLSL_TEMPLATE };
+  assert.equal(shaderSchema.safeParse({ ...base, params: PARAMS }).success, true);
+  assert.equal(shaderSchema.safeParse({ ...base, params: [{ key: "time", min: 0, max: 1, value: 0 }] }).success, false, "reserved name");
+  assert.equal(shaderSchema.safeParse({ ...base, params: [PARAMS[0], PARAMS[0]] }).success, false, "duplicate key");
+  assert.equal(shaderSchema.safeParse({ ...base, params: [{ key: "Speed", min: 0, max: 1, value: 0 }] }).success, false, "lowercase only");
+  assert.equal(shaderSchema.safeParse({ ...base, params: [{ key: "a", min: 1, max: 0, value: 0 }] }).success, false, "max > min");
+  assert.equal(shaderSchema.safeParse({ ...base, params: [{ key: "a", min: 0, max: 1, value: 5 }] }).success, false, "value in range");
+  assert.equal(shaderSchema.safeParse({ ...base, params: Array.from({ length: 9 }, (_, i) => ({ key: `p${i}`, min: 0, max: 1, value: 0 })) }).success, false, "max 8");
+});
+
+test("params: preludes append named fields after the built-ins without moving them", () => {
+  const w = wgslPrelude(["speed", "warp"]);
+  assert.match(w, /mouse: vec2f,\n  speed: f32,\n  warp: f32,\n};/);
+  assert.equal(wgslPrelude(), WGSL_PRELUDE, "no params leaves the prelude byte-identical (the hero shader depends on it)");
+  const g = glslPrelude(["speed", "warp"]);
+  assert.match(g, /uniform vec2 u_mouse;\nuniform float u_speed;\nuniform float u_warp;\nin vec2 v_uv;/);
+  assert.equal(glslPrelude(), GLSL_PRELUDE);
+});
+
+test("params: the doc embeds names, ranges and defaults, and error lines account for the longer prelude", () => {
+  const doc = buildShaderDoc({ glsl: GLSL_TEMPLATE, wgsl: WGSL_TEMPLATE, params: PARAMS, id: "p", parentOrigin: "https://x.test" });
+  const cfg = JSON.parse(doc.match(/id="cfg">([\s\S]*?)<\/script>/)![1]);
+  assert.deepEqual(cfg.params, [
+    { key: "speed", min: 0, max: 3, value: 1 },
+    { key: "warp", min: 0, max: 2, value: 0.5 },
+  ]);
+  assert.equal(cfg.glslPreludeLines, GLSL_PRELUDE_LINES + 2);
+  assert.equal(cfg.wgslPreludeLines, WGSL_PRELUDE_LINES + 2);
+});
+
+test("runtime: params reach the GPU as uniforms, update live, and are clamped to the declared range", async () => {
+  const doc = buildShaderDoc({ glsl: GLSL_TEMPLATE, params: PARAMS, id: "lp", parentOrigin: "https://x.test" });
+  const json = doc.match(/id="cfg">([\s\S]*?)<\/script>/)![1];
+  const set: Array<[string, number]> = [];
+  const handlers: Record<string, (e: unknown) => void> = {};
+  const gl = new Proxy(
+    {
+      VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4, ARRAY_BUFFER: 5, STATIC_DRAW: 6, FLOAT: 7, TRIANGLES: 8,
+      getShaderParameter: () => true,
+      getProgramParameter: () => true,
+      getUniformLocation: (_p: unknown, name: string) => ({ name }),
+      uniform1f: (loc: { name: string }, v: number) => set.push([loc.name, v]),
+    } as Record<string, unknown>,
+    { get: (t, k: string) => (k in t ? t[k] : () => ({})) },
+  );
+  const canvas = { width: 0, height: 0, getBoundingClientRect: () => ({ width: 300, height: 150, left: 0, top: 0 }), addEventListener() {}, getContext: (k: string) => (k === "webgl2" ? gl : null) };
+  vm.runInNewContext(SHADER_RUNTIME_SOURCE, {
+    document: { getElementById: (id: string) => (id === "cfg" ? { textContent: json } : canvas), addEventListener() {}, hidden: false },
+    window: { devicePixelRatio: 1, addEventListener: (n: string, f: (e: unknown) => void) => (handlers[n] = f) },
+    navigator: {},
+    parent: { postMessage() {} },
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    ResizeObserver: undefined,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(set.slice(-2), [["u_speed", 1], ["u_warp", 0.5]], "defaults on the first frame");
+  set.length = 0;
+  handlers.message({ data: { source: "mstrmnd-shader-host", id: "lp", cmd: "params", values: { speed: 2.5, warp: 99, nope: 1 } } });
+  assert.deepEqual(set.slice(-2), [["u_speed", 2.5], ["u_warp", 2]], "live update, clamped to max");
+  set.length = 0;
+  handlers.message({ data: { source: "mstrmnd-shader-host", id: "someone-else", cmd: "params", values: { speed: 0 } } });
+  assert.equal(set.length, 0, "other ids are ignored");
 });

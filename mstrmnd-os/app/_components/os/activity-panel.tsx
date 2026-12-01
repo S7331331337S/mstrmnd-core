@@ -16,6 +16,10 @@ export interface GatewayInfo {
   fallbacks: string[];
   runs: number;
   lastModel?: string;
+  /** The model the person picked for this chat (absent = the default). */
+  selected?: string;
+  /** Reasoning level they picked, if any. */
+  reasoning?: string;
   usage?: {
     inputTokens: number;
     outputTokens: number;
@@ -189,18 +193,24 @@ function GatewaySection({ gateway, provider }: { gateway: GatewayInfo; provider:
   const u = gateway.usage;
   return (
     <Section title={provider === "gateway" ? "AI Gateway" : "Model"}>
-      <div className="flex flex-col gap-1.5 border border-line px-3 py-2.5">
+      <div className="flex flex-col gap-1.5 border border-line px-3 py-2.5" data-active-model>
         <span className="flex items-center justify-between gap-2">
-          <span className="label">{gateway.lastModel ? "Last run" : "Primary"}</span>
-          {onFallback ? (
-            <span className="label !text-foreground">Fallback</span>
-          ) : gateway.lastModel ? (
-            <span className="label">Primary</span>
-          ) : null}
+          <span className="label">Active model</span>
+          {gateway.selected ? <span className="label !text-foreground">Your pick</span> : <span className="label">Default</span>}
         </span>
-        <span className="mono truncate text-[12.5px] text-foreground">{gateway.lastModel ?? gateway.primary}</span>
+        <span className="mono truncate text-[12.5px] text-foreground">{gateway.primary}</span>
+        {gateway.reasoning && <span className="mono text-[11px] text-faint">reasoning {gateway.reasoning}</span>}
+        {gateway.lastModel && (
+          <span className="flex items-center justify-between gap-2 border-t border-line pt-1.5">
+            <span className="label">Last run</span>
+            <span className={`mono truncate text-[11px] ${onFallback ? "text-foreground" : "text-faint"}`}>
+              {gateway.lastModel}
+              {onFallback ? " · fallback" : ""}
+            </span>
+          </span>
+        )}
         {onFallback ? (
-          <span className="mono truncate text-[11px] text-faint">primary {gateway.primary} unavailable</span>
+          <span className="mono truncate text-[11px] text-faint">{gateway.primary} unavailable</span>
         ) : gateway.fallbacks.length > 0 ? (
           <span className="mono truncate text-[11px] text-faint">fallback {gateway.fallbacks.join(" → ")}</span>
         ) : null}

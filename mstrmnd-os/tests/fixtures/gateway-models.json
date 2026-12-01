@@ -1,0 +1,1015 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "id": "anthropic/claude-sonnet-4.5",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1759104000,
+   "owned_by": "anthropic",
+   "name": "Claude Sonnet 4.5",
+   "description": "Claude Sonnet 4.5 is the newest model in the Sonnet series, offering improvements and updates over Sonnet 4.",
+   "context_window": 1000000,
+   "max_tokens": 64000,
+   "type": "language",
+   "zdr": "all",
+   "no_training": "all",
+   "tags": [
+    "file-input",
+    "reasoning",
+    "tool-use",
+    "vision",
+    "explicit-caching",
+    "structured-output"
+   ],
+   "regions": [
+    "eu",
+    "us"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text",
+     "image",
+     "pdf"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "supported_parameters": [
+    "max_tokens",
+    "temperature",
+    "stop",
+    "tools",
+    "tool_choice",
+    "reasoning",
+    "include_reasoning",
+    "response_format",
+    "structured_outputs"
+   ],
+   "temperature": true,
+   "reasoning_options": [
+    {
+     "type": "toggle"
+    },
+    {
+     "type": "budget_tokens",
+     "min": 1024
+    }
+   ],
+   "knowledge": "2025-07-31",
+   "pricing": {
+    "input": "0.000003",
+    "input_tiers": [
+     {
+      "cost": "0.000003",
+      "min": 0,
+      "max": 200001
+     },
+     {
+      "cost": "0.000006",
+      "min": 200001
+     }
+    ],
+    "output": "0.000015",
+    "output_tiers": [
+     {
+      "cost": "0.000015",
+      "min": 0,
+      "max": 200001
+     },
+     {
+      "cost": "0.0000225",
+      "min": 200001
+     }
+    ],
+    "input_cache_read": "0.0000003",
+    "input_cache_read_tiers": [
+     {
+      "cost": "0.0000003",
+      "min": 0,
+      "max": 200001
+     },
+     {
+      "cost": "0.0000006",
+      "min": 200001
+     }
+    ],
+    "input_cache_write": "0.00000375",
+    "input_cache_write_tiers": [
+     {
+      "cost": "0.00000375",
+      "min": 0,
+      "max": 200001
+     },
+     {
+      "cost": "0.0000075",
+      "min": 200001
+     }
+    ],
+    "regional": {
+     "eu": {
+      "input": "0.0000033",
+      "input_tiers": [
+       {
+        "cost": "0.0000033",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.0000066",
+        "min": 200001
+       }
+      ],
+      "output": "0.0000165",
+      "output_tiers": [
+       {
+        "cost": "0.0000165",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.00002475",
+        "min": 200001
+       }
+      ],
+      "input_cache_read": "0.00000033",
+      "input_cache_read_tiers": [
+       {
+        "cost": "0.00000033",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.00000066",
+        "min": 200001
+       }
+      ],
+      "input_cache_write": "0.000004125",
+      "input_cache_write_tiers": [
+       {
+        "cost": "0.000004125",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.00000825",
+        "min": 200001
+       }
+      ]
+     },
+     "us": {
+      "input": "0.0000033",
+      "input_tiers": [
+       {
+        "cost": "0.0000033",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.0000066",
+        "min": 200001
+       }
+      ],
+      "output": "0.0000165",
+      "output_tiers": [
+       {
+        "cost": "0.0000165",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.00002475",
+        "min": 200001
+       }
+      ],
+      "input_cache_read": "0.00000033",
+      "input_cache_read_tiers": [
+       {
+        "cost": "0.00000033",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.00000066",
+        "min": 200001
+       }
+      ],
+      "input_cache_write": "0.000004125",
+      "input_cache_write_tiers": [
+       {
+        "cost": "0.000004125",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.00000825",
+        "min": 200001
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "google/gemini-2.5-flash",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1742428800,
+   "owned_by": "google",
+   "name": "Gemini 2.5 Flash",
+   "description": "Gemini 2.5 Flash is a thinking model that offers great, well-rounded capabilities. It is designed to offer a balance between price and performance with multimodal support and a 1M token context window.",
+   "context_window": 1000000,
+   "max_tokens": 65535,
+   "type": "language",
+   "zdr": "all",
+   "no_training": "all",
+   "tags": [
+    "file-input",
+    "reasoning",
+    "tool-use",
+    "vision",
+    "web-search",
+    "implicit-caching",
+    "structured-output"
+   ],
+   "regions": [
+    "eu",
+    "us"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text",
+     "image",
+     "pdf"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "supported_parameters": [
+    "max_tokens",
+    "temperature",
+    "stop",
+    "tools",
+    "tool_choice",
+    "reasoning",
+    "include_reasoning",
+    "response_format",
+    "structured_outputs"
+   ],
+   "temperature": true,
+   "reasoning_options": [
+    {
+     "type": "toggle"
+    },
+    {
+     "type": "effort",
+     "values": [
+      "none",
+      "low",
+      "medium",
+      "high"
+     ]
+    },
+    {
+     "type": "budget_tokens"
+    }
+   ],
+   "knowledge": "2025-01",
+   "pricing": {
+    "input": "0.0000003",
+    "output": "0.0000025",
+    "input_cache_read": "0.00000003",
+    "web_search": "35",
+    "maps_search": "25",
+    "audio_input_token_cost": "0.000001",
+    "service_tiers": {
+     "priority": {
+      "input": "0.00000054",
+      "output": "0.0000045",
+      "input_cache_read": "0.000000054"
+     },
+     "flex": {
+      "input": "0.00000015",
+      "output": "0.00000125"
+     }
+    },
+    "regional": {
+     "eu": {
+      "input": "0.0000003",
+      "output": "0.0000025",
+      "input_cache_read": "0.00000003"
+     },
+     "us": {
+      "input": "0.0000003",
+      "output": "0.0000025",
+      "input_cache_read": "0.00000003"
+     }
+    }
+   }
+  },
+  {
+   "id": "google/gemini-2.5-pro",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1742428800,
+   "owned_by": "google",
+   "name": "Gemini 2.5 Pro",
+   "description": "Gemini 2.5 Pro is our most advanced reasoning Gemini model, capable of solving complex problems. Gemini 2.5 Pro can comprehend vast datasets and challenging problems from different information sources, including text, audio, images, video, and even entire code repositories.",
+   "context_window": 1048576,
+   "max_tokens": 65535,
+   "type": "language",
+   "zdr": "all",
+   "no_training": "all",
+   "tags": [
+    "file-input",
+    "reasoning",
+    "tool-use",
+    "vision",
+    "web-search",
+    "implicit-caching",
+    "structured-output"
+   ],
+   "regions": [
+    "eu",
+    "us"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text",
+     "image",
+     "pdf"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "supported_parameters": [
+    "max_tokens",
+    "temperature",
+    "stop",
+    "tools",
+    "tool_choice",
+    "reasoning",
+    "include_reasoning",
+    "response_format",
+    "structured_outputs"
+   ],
+   "temperature": true,
+   "reasoning_options": [
+    {
+     "type": "effort",
+     "values": [
+      "low",
+      "medium",
+      "high"
+     ]
+    },
+    {
+     "type": "budget_tokens",
+     "min": 128
+    }
+   ],
+   "knowledge": "2025-01",
+   "pricing": {
+    "input": "0.00000125",
+    "input_tiers": [
+     {
+      "cost": "0.00000125",
+      "min": 0,
+      "max": 200001
+     },
+     {
+      "cost": "0.0000025",
+      "min": 200001
+     }
+    ],
+    "output": "0.00001",
+    "output_tiers": [
+     {
+      "cost": "0.00001",
+      "min": 0,
+      "max": 200001
+     },
+     {
+      "cost": "0.000015",
+      "min": 200001
+     }
+    ],
+    "input_cache_read": "0.000000125",
+    "input_cache_read_tiers": [
+     {
+      "cost": "0.000000125",
+      "min": 0,
+      "max": 200001
+     },
+     {
+      "cost": "0.00000025",
+      "min": 200001
+     }
+    ],
+    "web_search": "35",
+    "maps_search": "25",
+    "service_tiers": {
+     "priority": {
+      "input": "0.00000225",
+      "output": "0.000018",
+      "input_cache_read": "0.000000225",
+      "long_context": {
+       "threshold": 200001,
+       "input": "0.0000045",
+       "output": "0.000027",
+       "input_cache_read": "0.00000045"
+      }
+     },
+     "flex": {
+      "input": "0.000000625",
+      "output": "0.000005",
+      "long_context": {
+       "threshold": 200001,
+       "input": "0.00000125",
+       "output": "0.0000075"
+      }
+     }
+    },
+    "regional": {
+     "eu": {
+      "input": "0.00000125",
+      "input_tiers": [
+       {
+        "cost": "0.00000125",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.0000025",
+        "min": 200001
+       }
+      ],
+      "output": "0.00001",
+      "output_tiers": [
+       {
+        "cost": "0.00001",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.000015",
+        "min": 200001
+       }
+      ],
+      "input_cache_read": "0.000000125",
+      "input_cache_read_tiers": [
+       {
+        "cost": "0.000000125",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.00000025",
+        "min": 200001
+       }
+      ]
+     },
+     "us": {
+      "input": "0.00000125",
+      "input_tiers": [
+       {
+        "cost": "0.00000125",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.0000025",
+        "min": 200001
+       }
+      ],
+      "output": "0.00001",
+      "output_tiers": [
+       {
+        "cost": "0.00001",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.000015",
+        "min": 200001
+       }
+      ],
+      "input_cache_read": "0.000000125",
+      "input_cache_read_tiers": [
+       {
+        "cost": "0.000000125",
+        "min": 0,
+        "max": 200001
+       },
+       {
+        "cost": "0.00000025",
+        "min": 200001
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "google/gemini-4-hydrogen",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1794441600,
+   "owned_by": "google",
+   "name": "Gemini 4 Hydrogen",
+   "description": "Gemini 4 Hydrogen is Google's fast multimodal model for reasoning, coding, and agentic workflows. It supports understanding text, images, video, and documents, with tool calling and structured outputs for building responsive applications.",
+   "context_window": 1000000,
+   "max_tokens": 1000000,
+   "type": "language",
+   "zdr": "some",
+   "no_training": "all",
+   "tags": [
+    "reasoning",
+    "file-input",
+    "vision",
+    "tool-use",
+    "web-search",
+    "implicit-caching",
+    "video-input",
+    "structured-output"
+   ],
+   "regions": [
+    "eu",
+    "us"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text",
+     "image",
+     "pdf",
+     "video"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "supported_parameters": [
+    "max_tokens",
+    "temperature",
+    "stop",
+    "tools",
+    "tool_choice",
+    "reasoning",
+    "include_reasoning",
+    "response_format",
+    "structured_outputs"
+   ],
+   "temperature": true,
+   "reasoning_options": [
+    {
+     "type": "effort",
+     "values": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+     ]
+    }
+   ],
+   "pricing": {
+    "input": "0.0000015",
+    "output": "0.0000075",
+    "input_cache_read": "0.000000075",
+    "web_search": "14",
+    "maps_search": "14",
+    "service_tiers": {
+     "priority": {
+      "input": "0.0000027",
+      "output": "0.0000135",
+      "input_cache_read": "0.000000135"
+     }
+    },
+    "regional": {
+     "eu": {
+      "input": "0.00000165",
+      "output": "0.00000825",
+      "input_cache_read": "0.0000000825"
+     },
+     "us": {
+      "input": "0.00000165",
+      "output": "0.00000825",
+      "input_cache_read": "0.0000000825"
+     }
+    }
+   }
+  },
+  {
+   "id": "google/gemini-4-neon",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1794960000,
+   "owned_by": "google",
+   "name": "Gemini 4 Neon",
+   "description": "Gemini 4 Neon is Google's fast multimodal reasoning model for coding, agentic workflows, and complex tasks, delivering high-quality results with low latency. It accepts text, images, video, and documents, with tool calling and structured outputs for building responsive applications.",
+   "context_window": 1000000,
+   "max_tokens": 1000000,
+   "type": "language",
+   "zdr": "some",
+   "no_training": "all",
+   "tags": [
+    "reasoning",
+    "file-input",
+    "vision",
+    "tool-use",
+    "web-search",
+    "implicit-caching",
+    "video-input",
+    "structured-output",
+    "fast"
+   ],
+   "regions": [
+    "eu",
+    "us"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text",
+     "image",
+     "pdf",
+     "video"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "supported_parameters": [
+    "max_tokens",
+    "temperature",
+    "stop",
+    "tools",
+    "tool_choice",
+    "reasoning",
+    "include_reasoning",
+    "response_format",
+    "structured_outputs"
+   ],
+   "temperature": true,
+   "reasoning_options": [
+    {
+     "type": "effort",
+     "values": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+     ]
+    }
+   ],
+   "pricing": {
+    "input": "0.000003",
+    "output": "0.000015",
+    "input_cache_read": "0.00000015",
+    "web_search": "14",
+    "maps_search": "14",
+    "service_tiers": {
+     "priority": {
+      "input": "0.0000054",
+      "output": "0.000027",
+      "input_cache_read": "0.00000027"
+     }
+    },
+    "fast": {
+     "input": "0.0000054",
+     "output": "0.000027",
+     "input_cache_read": "0.00000027"
+    },
+    "regional": {
+     "eu": {
+      "input": "0.0000033",
+      "output": "0.0000165",
+      "input_cache_read": "0.000000165",
+      "fast": {
+       "input": "0.00000594",
+       "output": "0.0000297",
+       "input_cache_read": "0.000000297"
+      }
+     },
+     "us": {
+      "input": "0.0000033",
+      "output": "0.0000165",
+      "input_cache_read": "0.000000165",
+      "fast": {
+       "input": "0.00000594",
+       "output": "0.0000297",
+       "input_cache_read": "0.000000297"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "openai/gpt-5-mini",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1754524800,
+   "owned_by": "openai",
+   "name": "GPT-5 mini",
+   "description": "GPT-5 mini is a cost optimized model that excels at reasoning/chat tasks. It offers an optimal balance between speed, cost, and capability.",
+   "context_window": 400000,
+   "max_tokens": 128000,
+   "type": "language",
+   "zdr": "all",
+   "no_training": "all",
+   "tags": [
+    "file-input",
+    "implicit-caching",
+    "reasoning",
+    "tool-use",
+    "vision",
+    "web-search",
+    "structured-output",
+    "fast"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text",
+     "image",
+     "pdf"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "supported_parameters": [
+    "max_tokens",
+    "stop",
+    "tools",
+    "tool_choice",
+    "reasoning",
+    "include_reasoning",
+    "response_format",
+    "structured_outputs"
+   ],
+   "temperature": false,
+   "reasoning_options": [
+    {
+     "type": "effort",
+     "values": [
+      "minimal",
+      "low",
+      "medium",
+      "high"
+     ]
+    }
+   ],
+   "knowledge": "2024-05-31",
+   "pricing": {
+    "input": "0.00000025",
+    "output": "0.000002",
+    "input_cache_read": "0.000000025",
+    "web_search": "10",
+    "service_tiers": {
+     "priority": {
+      "input": "0.00000045",
+      "output": "0.0000036",
+      "input_cache_read": "0.000000045"
+     },
+     "flex": {
+      "input": "0.000000125",
+      "output": "0.000001",
+      "input_cache_read": "0.0000000125"
+     }
+    },
+    "varies_by_provider": true,
+    "fast": {
+     "input": "0.00000045",
+     "output": "0.0000036",
+     "input_cache_read": "0.000000045"
+    }
+   }
+  },
+  {
+   "id": "openai/gpt-oss-120b",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1754352000,
+   "owned_by": "openai",
+   "name": "GPT OSS 120B",
+   "description": "Extremely capable general-purpose LLM with strong, controllable reasoning capabilities",
+   "context_window": 131072,
+   "max_tokens": 131072,
+   "type": "language",
+   "zdr": "some",
+   "no_training": "all",
+   "tags": [
+    "reasoning",
+    "tool-use",
+    "structured-output",
+    "open-weights",
+    "implicit-caching"
+   ],
+   "regions": [
+    "us"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "supported_parameters": [
+    "max_tokens",
+    "temperature",
+    "stop",
+    "tools",
+    "tool_choice",
+    "reasoning",
+    "include_reasoning",
+    "response_format",
+    "structured_outputs"
+   ],
+   "temperature": true,
+   "reasoning_options": [
+    {
+     "type": "effort",
+     "values": [
+      "low",
+      "medium",
+      "high"
+     ]
+    }
+   ],
+   "knowledge": "2024-06-01",
+   "pricing": {
+    "input": "0.0000001",
+    "output": "0.0000005",
+    "input_cache_read": "0.0000001",
+    "varies_by_provider": true,
+    "regional": {
+     "us": {
+      "input": "0.0000001",
+      "output": "0.0000005",
+      "input_cache_read": "0.0000001"
+     }
+    }
+   }
+  },
+  {
+   "id": "bfl/flux-2-flex",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1764028800,
+   "owned_by": "bfl",
+   "name": "FLUX.2 [flex]",
+   "description": "FLUX.2 is a completely new base model trained for visual intelligence, not just pixel generation, setting a new standard for both image generation and image editing. With FLUX.2 models you can expect the highest quality, higher resolutions (up to 4MP), and new capabilities like multi-ref images. FLUX.2 [flex] supports customizable image generation and editing with adjustable steps and guidance. It's better at typography and text rendering. It supports up to 10 reference images (up to 14 MP total input).\nThis provider gives the option to change the moderation level for inputs and outputs. The control is under safety tolerance and is by default 2 on a range from 0 (more strict) through 6 (more permissive).",
+   "context_window": 0,
+   "max_tokens": 0,
+   "type": "image",
+   "zdr": "none",
+   "no_training": "none",
+   "tags": [
+    "image-generation"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text"
+    ],
+    "output": [
+     "image"
+    ]
+   },
+   "pricing": {}
+  },
+  {
+   "id": "alibaba/qwen3-embedding-0.6b",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1763078400,
+   "owned_by": "alibaba",
+   "name": "Qwen3 Embedding 0.6B",
+   "description": "The Qwen3 Embedding model series is the latest proprietary model of the Qwen family, specifically designed for text embedding and ranking tasks. Building upon the dense foundational models of the Qwen3 series, it provides a comprehensive range of text embeddings and reranking models in various sizes (0.6B, 4B, and 8B).",
+   "context_window": 32768,
+   "max_tokens": 32768,
+   "type": "embedding",
+   "zdr": "none",
+   "no_training": "all",
+   "tags": [
+    "open-weights"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "input": "0.00000001"
+   }
+  },
+  {
+   "id": "elorian/glimpse",
+   "object": "model",
+   "created": 1755815280,
+   "released": 1792108800,
+   "owned_by": "elorian",
+   "name": "Glimpse",
+   "description": "Glimpse is Elorian's visual reasoning model for image and video understanding, with a 220,000-token context window. It tracks objects across motion and viewpoints, interprets spatial relationships, and reasons about physical cause and effect. Designed for scientific chart analysis, video captioning, robotics planning, and visual counting, it combines multimodal understanding with an agent trained to use code and visual inspection tools.",
+   "context_window": 220000,
+   "max_tokens": 4096,
+   "type": "language",
+   "zdr": "none",
+   "no_training": "none",
+   "tags": [
+    "implicit-caching",
+    "reasoning",
+    "video-input",
+    "vision"
+   ],
+   "supported_specifications": [
+    "v2",
+    "v3",
+    "v4"
+   ],
+   "modalities": {
+    "input": [
+     "text",
+     "image",
+     "video"
+    ],
+    "output": [
+     "text"
+    ]
+   },
+   "supported_parameters": [
+    "max_tokens",
+    "temperature",
+    "stop",
+    "reasoning",
+    "include_reasoning"
+   ],
+   "temperature": true,
+   "reasoning_options": [
+    {
+     "type": "effort",
+     "values": [
+      "low",
+      "medium",
+      "xhigh"
+     ]
+    }
+   ],
+   "pricing": {
+    "input": "0.0000006",
+    "output": "0.000003",
+    "input_cache_read": "0.00000006"
+   }
+  }
+ ]
+}

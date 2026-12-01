@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import type { EveToolPart } from "eve/react";
 import {
   chartTicks,
@@ -8,6 +8,7 @@ import {
   parseGenUi,
   type ChartSpec,
   type ChoicesSpec,
+  type ControlsCardSpec,
   type GenUiName,
   type LinksSpec,
   type MetricsSpec,
@@ -16,6 +17,9 @@ import {
   type TableSpec,
 } from "@/lib/genui";
 import { ShaderCanvas, type ShaderStatus } from "@/app/_components/shader/shader-canvas";
+import { ControlPanel, useControlValues } from "@/app/_components/controls";
+import { describeValues, isDefault, type ControlSpec } from "@/lib/controls";
+import { trackOs } from "./analytics";
 import { Icon, type IconName } from "./icons";
 
 /**
@@ -31,6 +35,7 @@ const META: Record<GenUiName, { icon: IconName; label: string }> = {
   show_plan: { icon: "list", label: "Plan" },
   show_links: { icon: "link", label: "Links" },
   show_shader: { icon: "cube", label: "Shader" },
+  show_controls: { icon: "bolt", label: "Controls" },
   ask_choices: { icon: "spark", label: "Choose" },
 };
 
@@ -76,6 +81,8 @@ export function GenUiPart({
       return <GenLinks spec={parsed.spec as LinksSpec} />;
     case "show_shader":
       return <GenShader spec={parsed.spec as ShaderSpec} onReply={onReply} busy={busy} />;
+    case "show_controls":
+      return <GenControls spec={parsed.spec as ControlsCardSpec} onReply={onReply} busy={busy} />;
     case "ask_choices":
       return <GenChoices spec={parsed.spec as ChoicesSpec} onReply={onReply} answeredWith={answeredWith} busy={busy} />;
   }
@@ -409,6 +416,12 @@ export function GenShader({ spec, onReply, busy }: { spec: ShaderSpec; onReply?:
   const paused = userPaused ?? reduced;
   const [sent, setSent] = useState(false);
   const animated = spec.uniforms?.time !== false;
+  const knobs = useMemo<ControlSpec[]>(
+    () => (spec.params ?? []).map((p) => ({ type: "number", key: p.key, label: p.label ?? p.key, min: p.min, max: p.max, step: p.step, value: p.value })),
+    [spec.params],
+  );
+  const tune = useControlValues(knobs);
+  const [tuneSent, setTuneSent] = useState(false);
 
   const title = spec.title || "Shader";
   const err = status.state === "error" ? status.error : null;
@@ -434,6 +447,8 @@ export function GenShader({ spec, onReply, busy }: { spec: ShaderSpec; onReply?:
           wgsl={spec.wgsl}
           glsl={spec.glsl}
           uniforms={spec.uniforms}
+          params={spec.params}
+          values={tune.values as Record<string, number>}
           aspect={spec.aspect}
           paused={paused}
           onStatus={setStatus}
@@ -478,6 +493,36 @@ export function GenShader({ spec, onReply, busy }: { spec: ShaderSpec; onReply?:
         )}
         <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{spec.caption ?? (animated ? "Animated · 30 fps cap" : "Static")}</span>
       </div>
+      {knobs.length > 0 && (
+        <ControlPanel
+          title="Parameters"
+          controls={knobs}
+          values={tune.values}
+          onChange={(next) => {
+            tune.set(next);
+            setTuneSent(false);
+          }}
+          onReset={tune.reset}
+          compact
+          className="border-0 border-t"
+          footer={
+            onReply && (
+              <button
+                type="button"
+                disabled={busy || tuneSent || isDefault(knobs, tune.values)}
+                onClick={() => {
+                  trackOs("controls_apply", { card: "show_shader" });
+                  onReply(`Parameter values for the shader "${title}": ${describeValues(knobs, tune.values)}. Keep these as the new defaults.`);
+                  setTuneSent(true);
+                }}
+                className="label hover:!text-foreground disabled:opacity-40"
+              >
+                {tuneSent ? "Sent to Maestro" : "Send values to Maestro"}
+              </button>
+            )
+          }
+        />
+      )}
       <details className="border-t border-line text-[12px]">
         <summary className="label cursor-pointer px-3 py-2 hover:text-foreground">Source</summary>
         <div className="flex flex-col gap-2 px-3 pb-3">
@@ -485,6 +530,50 @@ export function GenShader({ spec, onReply, busy }: { spec: ShaderSpec; onReply?:
           {spec.glsl && <pre className="mono max-h-56 overflow-auto bg-surface-2 p-2 text-[11px] leading-snug text-muted-strong" data-shader-source="glsl">{spec.glsl}</pre>}
         </div>
       </details>
+    </Frame>
+  );
+}
+
+/* --------------------------------------------------------------- controls */
+
+/**
+ * A panel of knobs the agent declared. Values are clamped to the declared
+ * ranges; pressing the button sends them back to Maestro as a message.
+ */
+export function GenControls({ spec, onReply, busy }: { spec: ControlsCardSpec; onReply?: (text: string) => void; busy?: boolean }) {
+  const t = useControlValues(spec.controls);
+  const [sentValues, setSentValues] = useState<string | null>(null);
+  const summary = describeValues(spec.controls, t.values);
+  const title = spec.title || "Controls";
+  return (
+    <Frame icon="bolt" title={title} meta={`${spec.controls.length} control${spec.controls.length === 1 ? "" : "s"}`}>
+      {spec.description && <p className="border-b border-line px-4 py-2.5 text-[12.5px] text-muted">{spec.description}</p>}
+      <ControlPanel
+        controls={spec.controls}
+        values={t.values}
+        onChange={(next) => {
+          t.set(next);
+        }}
+        onReset={t.reset}
+        title={isDefault(spec.controls, t.values) ? undefined : "Adjusted"}
+        className="border-0"
+        footer={
+          onReply && (
+            <button
+              type="button"
+              disabled={busy || sentValues === summary}
+              onClick={() => {
+                trackOs("controls_apply", { card: "show_controls" });
+                onReply(`Control values for "${title}": ${summary}.`);
+                setSentValues(summary);
+              }}
+              className="chrome-fill pressable h-8 px-3 text-[12.5px] disabled:opacity-40"
+            >
+              {sentValues === summary ? "Sent to Maestro" : (spec.applyLabel ?? "Send values to Maestro")}
+            </button>
+          )
+        }
+      />
     </Frame>
   );
 }
