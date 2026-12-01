@@ -90,6 +90,24 @@ export default function StatesPage() {
           </div>
         </div>
       </section>
+
+      <section className="mt-10">
+        <h2 className="text-sm uppercase tracking-[0.16em] text-muted-strong">Seamless loops</h2>
+        <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted">
+          Live edges use a closed conic (last stop equals the first) spun with CSS{" "}
+          <span className="mono text-muted-strong">--angle</span>. Frozen when motion is reduced.
+        </p>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <div className="loop-ring prism-card p-5">
+            <div className="text-[15px] text-foreground">Live card ring</div>
+            <p className="mt-1 text-[13px] text-muted">The spectrum border turns a full circle with no join.</p>
+          </div>
+          <div className="prism-card p-5">
+            <div className="text-[15px] text-foreground">Closed linear sweep</div>
+            <div className="loop-linear mt-3 h-2 w-full" />
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { tokens } from "@/design-layer/tokens";
+import { PeriodicLoop } from "./periodic-loop";
 
 const DARK = Object.entries(tokens.dark) as [string, { oklch: string; hex: string }][];
 
@@ -59,6 +60,31 @@ export default function GradientsPage() {
           <div className="p-5 text-sm text-foreground">Dispersion edge (spectral hairline, selected)</div>
           <div className="px-5 text-[12px] text-muted">Spectrum appears only as a thin fringe.</div>
         </div>
+      </div>
+
+      <h2 className="mt-10 text-sm uppercase tracking-[0.16em] text-muted-strong">Seamless loops</h2>
+      <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted">
+        The last colour stop equals the first, so a full turn has no join. Conics spin a registered{" "}
+        <span className="mono text-muted-strong">--angle</span> from 0deg to 360deg; linear ramps are two copies of a closed
+        spectrum, 200% wide, panned one period. Motion is frozen when{" "}
+        <span className="mono text-muted-strong">prefers-reduced-motion</span> is on.
+      </p>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="loop-conic relative h-48 overflow-hidden border border-line-strong">
+          <div className="absolute inset-0 bg-background/45" />
+          <div className="relative p-5 text-sm text-foreground">Spinning conic (closed)</div>
+        </div>
+        <div className="flex flex-col justify-between border border-line-strong bg-surface p-5">
+          <div>
+            <div className="text-sm text-foreground">Panning linear (closed)</div>
+            <p className="mt-1 text-[12px] text-muted">End colour equals the start, so the loop does not jump.</p>
+          </div>
+          <div className="loop-linear mt-4 h-12 w-full border border-line" />
+          <div className="loop-ring-box mt-4 h-16 w-full" />
+        </div>
+      </div>
+      <div className="mt-4">
+        <PeriodicLoop />
       </div>
     </main>
   );

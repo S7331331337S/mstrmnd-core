@@ -13,8 +13,8 @@ const BODY = {
 
 /**
  * Hardware-style rotary knob: a polished chrome or obsidian cap sitting in a
- * recessed well, one indicator line, a mint glow ring while focused or being
- * turned. Drag up/down (hold Shift to go fine), scroll the wheel while it is focused, or use the
+ * recessed well, one indicator line, and a mint-to-chrome conic ring (last stop equals the first)
+ * that spins on a CSS `--angle` while focused or being turned. Drag up/down (hold Shift to go fine), scroll the wheel while it is focused, or use the
  * arrow keys; it clicks onto detents at both ends and at the declared default.
  * Double-click restores the default. Motion is dropped for
  * `prefers-reduced-motion`.
@@ -92,11 +92,17 @@ export function Knob({
     }
   };
 
-  const glow = active ? "0 0 0 2px oklch(0.86 0.12 170 / 0.9), 0 0 18px 2px oklch(0.86 0.12 170 / 0.45)" : undefined;
   const ticks = 11;
 
   return (
-    <div className="relative select-none" style={{ width: size + 24, height: size + 24 }} data-knob data-tone={tone}>
+    <div
+      className="relative select-none"
+      style={{ width: size + 24, height: size + 24 }}
+      data-knob
+      data-tone={tone}
+      data-active={active || undefined}
+    >
+      <span className="knob-ring" aria-hidden />
       {/* tick marks */}
       {Array.from({ length: ticks }, (_, i) => {
         const a = -135 + (270 * i) / (ticks - 1);
@@ -142,12 +148,12 @@ export function Knob({
         onKeyDown={key}
         onDoubleClick={() => onChange(knobDetent(spec, spec.value))}
         onFocus={() => undefined}
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full outline-none active:cursor-grabbing focus-visible:[box-shadow:0_0_0_2px_oklch(0.86_0.12_170/0.9),0_0_18px_2px_oklch(0.86_0.12_170/0.45)] motion-safe:transition-shadow motion-safe:duration-150"
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full outline-none active:cursor-grabbing motion-safe:transition-shadow motion-safe:duration-150"
         style={{
           width: size,
           height: size,
           background: BODY[tone],
-          boxShadow: glow ?? "0 4px 9px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.7), inset 0 -3px 5px rgba(0,0,0,0.35)",
+          boxShadow: "0 4px 9px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.7), inset 0 -3px 5px rgba(0,0,0,0.35)",
         }}
       >
         {/* cap bevel */}
