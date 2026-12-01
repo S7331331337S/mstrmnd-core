@@ -1,12 +1,11 @@
 /**
- * Thin-film interference field, GLSL ES 3.00.
+ * Liquid-chrome field, GLSL ES 3.00.
  *
- * A warped fbm height field is the film's thickness. Optical path length
- * (thickness over the cosine of the viewing angle) picks a position on a closed
- * spectrum lookup table, which is built from OKLCH stops on the CPU
- * (lib/lab/oklch.ts). The cursor adds a smooth bump to the height field, which
- * tilts the normal and shifts the bands around it. The base stays near-black;
- * film colour is a coverage mask on top of it.
+ * A warped fbm height field is the metal's surface. Lighting is a monochrome
+ * mercury response: a procedural studio environment reflected in the normal,
+ * a tight specular, and a high fresnel so silhouettes read as polished chrome
+ * on near-black. uFringe (default 0) brings a thin-film spectrum back at the
+ * grazing edges only; at 1 the colourful presets return.
  *
  * Keep this string free of backticks and ${}: "Copy as component" embeds it
  * verbatim in a template literal.
@@ -30,6 +29,7 @@ uniform float uThickness;
 uniform float uGrain;
 uniform float uRefraction;
 uniform float uIntensity;
+uniform float uFringe;
 uniform vec3 uLut[16];
 
 out vec4 outColor;
@@ -79,7 +79,6 @@ void main() {
   vec2 p = uv * 1.35 + vec2(0.7, 0.4);
   float t = uTime;
 
-  // Domain warp: slow, two fields drifting in opposite directions.
   vec2 q = vec2(
     fbm(p * 0.9 + vec2(0.0, t * 0.15)),
     fbm(p * 0.9 + vec2(5.2, 1.3) - vec2(t * 0.12, 0.0))
@@ -87,7 +86,6 @@ void main() {
   vec2 w = p * 1.1 + 1.7 * (q - 0.5);
   vec2 drift = vec2(t * 0.05, -t * 0.08);
 
-  // Cursor bump in screen space, smooth so it reads as a lens, not a dent.
   vec2 d0 = uv - uMouse;
   float bump0 = uRefraction * uPointer * 0.55 * exp(-dot(d0, d0) / 0.06);
 
@@ -101,26 +99,48 @@ void main() {
   float k = 0.9 + 0.5 * uRefraction;
   vec3 n = normalize(vec3(-(hx - h) / e * 0.16 * k, -(hy - h) / e * 0.16 * k, 1.0));
 
-  // Optical path length: thickness over cos(theta). Bands live where it changes.
   float detail = fbm(w * 2.6 + drift * 1.7 + 11.0);
   float thick = uThickness * (0.4 + 3.0 * h + 1.4 * detail);
   float path = thick / max(n.z, 0.35);
-  vec3 film = spectrum(path * 1.35 + (1.0 - n.z) * 5.0);
 
-  // Coverage: tilted regions and thin ridges carry film; the rest stays dark.
-  float tilt = 1.0 - n.z;
-  float cover = smoothstep(0.02, 0.12, tilt) * 0.8 + smoothstep(0.55, 0.78, h) * 0.5;
-  cover = clamp(cover, 0.0, 1.0) * pow(uIntensity, 1.5);
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  vec3 R = reflect(-V, n);
 
-  vec3 base = vec3(0.0015);
-  vec3 col = base + film * cover * 0.78;
+  // Procedural studio: a bright window, a soft fill, a dim floor bounce.
+  float env = 0.06;
+  env += 1.25 * smoothstep(0.22, 0.0, length(R.xy - vec2(-0.32, 0.48)));
+  env += 0.45 * smoothstep(0.55, 0.0, length(R.xy - vec2(0.52, 0.18)));
+  env += 0.22 * pow(max(R.y, 0.0), 2.0);
+  env += 0.10 * smoothstep(0.35, 0.0, length(R.xy - vec2(-0.05, -0.55)));
 
-  // Platinum sheen on the tilted facets.
+  float fres = mix(0.72, 1.0, pow(1.0 - max(n.z, 0.0), 5.0));
+  float ao = mix(0.42, 1.0, smoothstep(0.18, 0.82, h));
+
   vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
-  float sheen = pow(max(dot(n, L), 0.0), 40.0);
-  col += vec3(0.72, 0.72, 0.74) * sheen * 0.16 * (0.4 + uIntensity);
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(n, H), 0.0), 64.0);
+  float lobe = pow(max(dot(n, H), 0.0), 14.0);
 
-  // Vignette keeps edges and corners dark so overlay copy has room.
+  // Monochrome mercury on near-black. Saturation is held at zero until fringe.
+  vec3 mercury = vec3(0.74, 0.745, 0.76);
+  vec3 chrome = mercury * env * fres * ao;
+  chrome += vec3(0.96, 0.965, 0.98) * spec * 0.95;
+  chrome += mercury * lobe * 0.18;
+  chrome *= 0.35 + 0.75 * uIntensity;
+
+  vec3 base = vec3(0.012, 0.012, 0.014);
+  vec3 col = mix(base, chrome, clamp(0.2 + uIntensity * 0.9, 0.0, 1.0));
+
+  // Optional spectral fringe: rainbow only on grazing edges, scaled by uFringe.
+  vec3 film = spectrum(path * 1.35 + (1.0 - n.z) * 5.0);
+  float tilt = 1.0 - n.z;
+  float edge = smoothstep(0.02, 0.22, tilt);
+  float cover = clamp(edge * 0.8 + smoothstep(0.55, 0.78, h) * 0.5, 0.0, 1.0);
+  float fringeAmt = uFringe * (0.12 + 0.88 * mix(cover, edge, 0.55));
+  col = mix(col, film * (0.35 + 0.75 * env), fringeAmt);
+  col.r += spec * uFringe * 0.06;
+  col.b -= spec * uFringe * 0.04;
+
   float vig = smoothstep(1.25, 0.25, length(uv * vec2(0.9, 1.1)));
   col *= mix(0.5, 1.0, vig);
 

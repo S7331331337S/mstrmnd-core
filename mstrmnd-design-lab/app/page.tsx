@@ -3,7 +3,7 @@ import { ChromeField } from "@/chrome-field";
 
 const PAGES = [
   { href: "/shader", title: "Shader", body: "Shared show_shader runtime: WebGPU when the device has it, handwritten WebGL2 otherwise, CSS oil-slick when motion is reduced." },
-  { href: "/lab/light-field", title: "Light field", body: "Thin-film shader with live controls, shareable links, and a paste-ready React component." },
+  { href: "/lab/light-field", title: "Light field", body: "Liquid-chrome field with hardware knobs, shareable links, and a paste-ready React component." },
   { href: "/gradients", title: "Gradients", body: "OKLCH tokens, equal-L spectrum, P3 chroma, and oil-slick surfaces." },
   { href: "/states", title: "States", body: "Hover, focus, active, disabled, selected, and loading — 160ms, sheen, press." },
   { href: "/genui", title: "genUI", body: "Tool cards, approval, attachment chips, and a shader card in the same language." },

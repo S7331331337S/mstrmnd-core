@@ -1,15 +1,42 @@
 "use client";
 
 import { useId, type CSSProperties } from "react";
-import { PARAM_KEYS, PARAM_META, PRESETS, matchPreset, type LightFieldParams, type ParamKey } from "@/lib/lab/light-field-params";
+import { Knob } from "@/app/_components/controls/knob";
+import type { ControlSpec } from "@/lib/controls";
+import {
+  DEFAULT_PARAMS,
+  PARAM_KEYS,
+  PARAM_META,
+  PRESETS,
+  matchPreset,
+  type LightFieldParams,
+  type ParamKey,
+  type UiMode,
+} from "@/lib/lab/light-field-params";
 
 type Props = {
   params: LightFieldParams;
   onChange: (next: LightFieldParams) => void;
+  ui: UiMode;
+  onUiChange: (next: UiMode) => void;
 };
 
-/** Labeled, keyboard-operable sliders and preset buttons. Focus rings come from `.lf-*` rules in light-field.css. */
-export function LightFieldControls({ params, onChange }: Props) {
+function numberSpec(k: ParamKey): Extract<ControlSpec, { type: "number" }> {
+  const m = PARAM_META[k];
+  return {
+    type: "number",
+    key: k,
+    label: m.label,
+    hint: m.hint,
+    min: m.min,
+    max: m.max,
+    step: m.step,
+    value: DEFAULT_PARAMS[k],
+  };
+}
+
+/** Presets, a Sliders / Knobs toggle, and either hardware knobs or range sliders. */
+export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) {
   const uid = useId();
   const active = matchPreset(params);
   return (
@@ -33,39 +60,86 @@ export function LightFieldControls({ params, onChange }: Props) {
           ))}
         </div>
       </div>
-      <div className="flex flex-col gap-4">
-        {PARAM_KEYS.map((k: ParamKey) => {
-          const m = PARAM_META[k];
-          const id = `${uid}-${k}`;
-          return (
-            <div key={k} className="lf-row">
-              <div className="flex items-baseline justify-between gap-3">
-                <label htmlFor={id} className="text-[13px] text-foreground">
+
+      <div role="radiogroup" aria-label="Control style" data-testid="control-ui" className="lf-ui-toggle">
+        {(["knobs", "sliders"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            role="radio"
+            aria-checked={ui === mode}
+            className="lf-ui-option pressable"
+            onClick={() => onUiChange(mode)}
+          >
+            {mode === "knobs" ? "Knobs" : "Sliders"}
+          </button>
+        ))}
+      </div>
+
+      {ui === "knobs" ? (
+        <div className="lf-knob-grid">
+          {PARAM_KEYS.map((k: ParamKey, i) => {
+            const m = PARAM_META[k];
+            const id = `${uid}-${k}`;
+            const spec = numberSpec(k);
+            return (
+              <div key={k} className="lf-knob-cell">
+                <Knob
+                  id={id}
+                  spec={spec}
+                  value={params[k]}
+                  onChange={(v) => onChange({ ...params, [k]: v })}
+                  tone={i % 2 === 0 ? "chrome" : "obsidian"}
+                  size={52}
+                />
+                <label htmlFor={id} className="text-center text-[12px] leading-tight text-foreground">
                   {m.label}
                 </label>
-                <output htmlFor={id} className="mono tabular text-[12px] text-muted-strong">
+                <output htmlFor={id} className="mono tabular text-[11px] text-muted-strong">
                   {params[k].toFixed(2)}
                 </output>
+                <div id={`${id}-hint`} className="text-center text-[10px] leading-snug text-muted">
+                  {m.hint}
+                </div>
               </div>
-              <input
-                id={id}
-                type="range"
-                className="lf-range mt-2 w-full"
-                min={m.min}
-                max={m.max}
-                step={m.step}
-                value={params[k]}
-                aria-describedby={`${id}-hint`}
-                style={{ "--lf-fill": `${((params[k] - m.min) / (m.max - m.min)) * 100}%` } as CSSProperties}
-                onChange={(e) => onChange({ ...params, [k]: Number(e.target.value) })}
-              />
-              <div id={`${id}-hint`} className="mt-1 text-[11px] text-muted">
-                {m.hint}
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {PARAM_KEYS.map((k: ParamKey) => {
+            const m = PARAM_META[k];
+            const id = `${uid}-${k}`;
+            return (
+              <div key={k} className="lf-row">
+                <div className="flex items-baseline justify-between gap-3">
+                  <label htmlFor={id} className="text-[13px] text-foreground">
+                    {m.label}
+                  </label>
+                  <output htmlFor={id} className="mono tabular text-[12px] text-muted-strong">
+                    {params[k].toFixed(2)}
+                  </output>
+                </div>
+                <input
+                  id={id}
+                  type="range"
+                  className="lf-range mt-2 w-full"
+                  min={m.min}
+                  max={m.max}
+                  step={m.step}
+                  value={params[k]}
+                  aria-describedby={`${id}-hint`}
+                  style={{ "--lf-fill": `${((params[k] - m.min) / (m.max - m.min)) * 100}%` } as CSSProperties}
+                  onChange={(e) => onChange({ ...params, [k]: Number(e.target.value) })}
+                />
+                <div id={`${id}-hint`} className="mt-1 text-[11px] text-muted">
+                  {m.hint}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

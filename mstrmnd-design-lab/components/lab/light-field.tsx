@@ -21,11 +21,11 @@ type Props = {
 };
 
 /**
- * Raw WebGL2 thin-film field. Performance guards:
+ * Raw WebGL2 liquid-chrome field. Performance guards:
  * - DPR capped at 1.5, with an adaptive render scale if frames run long.
  * - The render loop is cancelled while the tab is hidden and resumes on return.
  * - `prefers-reduced-motion` renders one still frame (no loop, no cursor).
- * - Without WebGL2 the CSS gradient underneath is all there is.
+ * - Without WebGL2 the CSS chrome gradient underneath is all there is.
  * `data-mode` and `data-frames` are exposed on the canvas for testing.
  */
 export function LightField({ params, className = "", onMode, onStats }: Props) {
@@ -94,7 +94,7 @@ export function LightField({ params, className = "", onMode, onStats }: Props) {
       gl.useProgram(program);
       gl.bindVertexArray(gl.createVertexArray());
       loc = {};
-      for (const n of ["uRes", "uTime", "uMouse", "uPointer", "uThickness", "uGrain", "uRefraction", "uIntensity"]) {
+      for (const n of ["uRes", "uTime", "uMouse", "uPointer", "uThickness", "uGrain", "uRefraction", "uIntensity", "uFringe"]) {
         loc[n] = gl.getUniformLocation(program, n);
       }
       gl.uniform3fv(gl.getUniformLocation(program, "uLut"), LUT);
@@ -125,6 +125,7 @@ export function LightField({ params, className = "", onMode, onStats }: Props) {
       gl.uniform1f(loc.uGrain, p.grain);
       gl.uniform1f(loc.uRefraction, p.refraction);
       gl.uniform1f(loc.uIntensity, p.intensity);
+      gl.uniform1f(loc.uFringe, p.fringe);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
@@ -263,8 +264,8 @@ export function LightField({ params, className = "", onMode, onStats }: Props) {
   const positioned = /\b(?:absolute|fixed|sticky)\b/.test(className);
   return (
     <div ref={wrapRef} className={`${positioned ? "" : "relative "}overflow-hidden bg-background ${className}`} aria-hidden>
-      {/* First paint and the no-WebGL2 fallback: the design layer's static gradient field. */}
-      <div className="oil-slick absolute inset-0" style={{ animation: "none" }} />
+      {/* First paint and the no-WebGL2 fallback: a static monochrome chrome field. */}
+      <div className="lf-fallback absolute inset-0" />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" data-mode="loading" data-frames="0" />
     </div>
   );

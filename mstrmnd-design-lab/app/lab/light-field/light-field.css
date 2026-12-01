@@ -80,8 +80,69 @@
 .lf-copy-scrim {
   background: radial-gradient(
     ellipse 70% 90% at 12% 18%,
-    oklch(0.115 0 0 / 0.92) 0%,
-    oklch(0.115 0 0 / 0.78) 45%,
-    transparent 78%
+    oklch(0.10 0 0 / 0.94) 0%,
+    oklch(0.10 0 0 / 0.84) 48%,
+    transparent 80%
   );
+}
+
+
+/* Monochrome mercury fallback (no-WebGL2 and first paint). */
+.lf-fallback {
+  background:
+    radial-gradient(ellipse 38% 28% at 26% 24%, #d4d4d6aa, transparent 58%),
+    radial-gradient(ellipse 30% 24% at 72% 58%, #8a8a8e77, transparent 58%),
+    radial-gradient(ellipse 48% 36% at 48% 86%, #161618, transparent 70%),
+    #050505;
+}
+
+/* Sliders / Knobs segmented toggle. */
+.lf-ui-toggle {
+  display: flex;
+  gap: 1px;
+  border: 1px solid var(--line, currentColor);
+  background: var(--line, currentColor);
+}
+.lf-ui-option {
+  flex: 1;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  background: var(--surface);
+  color: var(--muted);
+  border: 0;
+}
+.lf-ui-option[aria-checked="true"] {
+  background: var(--surface-3);
+  color: var(--foreground);
+}
+.lf-ui-option:hover { color: var(--foreground); }
+.lf-ui-option:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.lf-knob-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  justify-items: center;
+}
+.lf-knob-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+}
+.lf-knob-cell label { cursor: pointer; }
+
+.lf-knob-cell:has([role="slider"]:focus-visible) {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
