@@ -1,6 +1,7 @@
 import { AllianceCommand } from "@/app/_components/alliance-command";
 import { ClassicHome } from "@/app/_components/classic/home";
 import { activeProviderLabel, gatewayFallbacks } from "@/agent/lib/model";
+import { storageBackend } from "@/lib/attachment-store";
 import { getSession } from "@/lib/auth";
 import { redesignFlag } from "@/lib/flags";
 
@@ -18,5 +19,12 @@ export default async function Page() {
     fallbacks: provider === "gateway" ? gatewayFallbacks() : [],
   };
 
-  return <AllianceCommand provider={provider} firstName={firstName} model={model} />;
+  return (
+    <AllianceCommand
+      provider={provider}
+      firstName={firstName}
+      model={model}
+      attachments={storageBackend() !== "none"}
+    />
+  );
 }

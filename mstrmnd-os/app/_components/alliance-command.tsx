@@ -32,10 +32,13 @@ export function AllianceCommand({
   provider,
   firstName,
   model,
+  attachments,
 }: {
   provider: string;
   firstName: string;
   model: ModelConfig;
+  /** False when this deployment has no attachment storage: attaching is hidden. */
+  attachments: boolean;
 }) {
   const chats = useChatSessions();
   if (!chats.hydrated) {
@@ -53,20 +56,30 @@ export function AllianceCommand({
         onNewChat={() => {}}
         respond={() => {}}
         gateway={{ ...model, runs: 0 }}
+        uploader={attachments ? undefined : null}
       />
     );
   }
-  return <AllianceChat key={chats.chatKey} provider={provider} firstName={firstName} model={model} />;
+  return <AllianceChat
+      key={chats.chatKey}
+      provider={provider}
+      firstName={firstName}
+      model={model}
+      attachments={attachments}
+    />;
 }
 
 function AllianceChat({
   provider,
   firstName,
   model,
+  attachments,
 }: {
   provider: string;
   firstName: string;
   model: ModelConfig;
+  /** False when this deployment has no attachment storage: attaching is hidden. */
+  attachments: boolean;
 }) {
   const chats = useChatSessions();
   const { userId, touch, forget, newChat } = chats;
@@ -138,6 +151,7 @@ function AllianceChat({
       provider={provider}
       firstName={firstName}
       gateway={gateway}
+      uploader={attachments ? undefined : null}
       onSend={(value, files) => {
         if (agent.status !== "idle") return;
         trackOs("chat_send", {
