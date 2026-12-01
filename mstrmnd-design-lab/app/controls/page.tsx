@@ -97,6 +97,26 @@ export default function ControlsPage() {
         <ControlPanel title="Parameters" controls={SHADER_CONTROLS} values={shader.values} onChange={shader.set} onReset={shader.reset} />
       </section>
 
+      <section className="mt-10 grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <ControlPanel
+          title="Hardware variant"
+          variant="hardware"
+          controls={SHADER_CONTROLS}
+          values={shader.values}
+          onChange={shader.set}
+          onReset={shader.reset}
+        />
+        <div>
+          <h2 className="text-[15px] font-medium">Hardware knobs</h2>
+          <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-muted">
+            <span className="mono text-muted-strong">variant=&quot;hardware&quot;</span> swaps sliders for polished-chrome and obsidian rotary knobs in recessed wells,
+            with a mint glow ring while focused or turning. Drag up or down (Shift for fine), scroll the wheel while focused, or use the arrow keys, Page Up/Down,
+            Home and End. Turns click onto detents at both ends and at the default; double-click restores it. It drives the same shader as the sliders above, and motion
+            is dropped for prefers-reduced-motion. Toggles, choices and colors keep their normal controls.
+          </p>
+        </div>
+      </section>
+
       <section className="mt-10 grid gap-5 md:grid-cols-2">
         <div>
           <h2 className="text-[15px] font-medium">Model settings</h2>

@@ -141,3 +141,40 @@ export function describeValues(controls: readonly ControlSpec[], values: Control
 export function isDefault(controls: readonly ControlSpec[], values: ControlValues): boolean {
   return controls.every((c) => values[c.key] === undefined || values[c.key] === c.value);
 }
+
+/* ------------------------------------------------------------------ knobs */
+
+type NumberControl = Extract<ControlSpec, { type: "number" }>;
+
+/** A rotary knob sweeps 270 degrees, from 7:30 to 4:30 on the dial. */
+export const KNOB_SWEEP = 270;
+
+/** Dial angle in degrees, -135 (min) to +135 (max), 0 pointing up. */
+export function knobAngle(c: NumberControl, v: number): number {
+  const range = c.max - c.min;
+  const t = range > 0 ? Math.min(1, Math.max(0, (v - c.min) / range)) : 0;
+  return -KNOB_SWEEP / 2 + t * KNOB_SWEEP;
+}
+
+/**
+ * Detents: a turn lands exactly on the declared default and on both ends
+ * when it passes within 2.5% of them (the click you feel on hardware), then
+ * snaps to the step grid like everything else.
+ */
+export function knobDetent(c: NumberControl, raw: number): number {
+  const range = c.max - c.min;
+  const pull = range * 0.025;
+  for (const stop of [c.value, c.min, c.max]) if (Math.abs(raw - stop) <= pull) return snap(c, stop);
+  return snap(c, raw);
+}
+
+/** Move by whole steps (keyboard, wheel). `steps` may be negative or fractional-free. */
+export function knobNudge(c: NumberControl, v: number, steps: number): number {
+  return snap(c, v + steps * stepOf(c));
+}
+
+/** Pointer travel (px, up is positive) to a new value; `fine` is 4x slower. */
+export function knobDrag(c: NumberControl, startValue: number, dy: number, fine = false, fullTravel = 220): number {
+  const per = (c.max - c.min) / (fine ? fullTravel * 4 : fullTravel);
+  return knobDetent(c, startValue + dy * per);
+}

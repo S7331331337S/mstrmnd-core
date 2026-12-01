@@ -71,3 +71,20 @@ test("show_controls is a registered genUI card and re-validates its stored outpu
   assert.equal(parseGenUi("show_controls", { ui: "show_controls", rendered: true, spec }).ok, true);
   assert.equal(parseGenUi("show_controls", { spec: { controls: [] } }).ok, false);
 });
+
+test("knob math: sweep angle, detents at the ends and the default, drag, nudge", async () => {
+  const { knobAngle, knobDetent, knobDrag, knobNudge } = await import("../lib/controls");
+  const c = { type: "number" as const, key: "warp", label: "Warp", min: 0, max: 2, step: 0.05, value: 0.5 };
+  assert.equal(knobAngle(c, 0), -135);
+  assert.equal(knobAngle(c, 1), 0);
+  assert.equal(knobAngle(c, 2), 135);
+  assert.equal(knobAngle(c, 99), 135, "out of range is clamped");
+  assert.equal(knobDetent(c, 0.52), 0.5, "clicks onto the default");
+  assert.equal(knobDetent(c, 1.97), 2, "clicks onto the end");
+  assert.equal(knobDetent(c, 0.9), 0.9, "otherwise snaps to the step grid");
+  assert.equal(knobNudge(c, 0.5, 2), 0.6);
+  assert.equal(knobNudge(c, 2, 1), 2, "never leaves the range");
+  assert.equal(knobDrag(c, 1, 110), 2, "half the travel moves half the range");
+  assert.ok(knobDrag(c, 1, 22, true) < knobDrag(c, 1, 22, false), "shift is finer");
+  assert.equal(knobDrag(c, 1, -9999), 0, "dragging past the end pins to min");
+});
