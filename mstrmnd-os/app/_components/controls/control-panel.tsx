@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
+import { Knob } from "./knob";
 import { PrismColorPicker } from "@/app/design-layer";
 import {
   coerceValues,
@@ -33,6 +34,7 @@ export function ControlPanel({
   onReset,
   footer,
   compact = false,
+  variant = "slider",
   className = "",
 }: {
   title?: string;
@@ -43,10 +45,13 @@ export function ControlPanel({
   onReset?: () => void;
   footer?: ReactNode;
   compact?: boolean;
+  /** `hardware` turns number controls into tactile rotary knobs; everything else is unchanged. */
+  variant?: "slider" | "hardware";
   className?: string;
 }) {
   const current = coerceValues(controls, values);
   const dirty = !isDefault(controls, current);
+  const hardware = variant === "hardware";
   const set = (key: string, value: ControlValue) => onChange(coerceValues(controls, { ...current, [key]: value }), key);
 
   return (
@@ -68,10 +73,14 @@ export function ControlPanel({
           </button>
         </header>
       )}
-      <ul className={`flex flex-col ${compact ? "gap-3 p-3" : "gap-4 p-4"}`}>
+      <ul className={`${hardware ? "grid grid-cols-2" : "flex flex-col"} ${compact ? "gap-3 p-3" : "gap-4 p-4"}`}>
         {controls.map((c) => (
-          <li key={c.key} data-control={c.key}>
-            <Row spec={c} value={current[c.key]} onChange={(v) => set(c.key, v)} />
+          <li key={c.key} data-control={c.key} className={hardware && c.type !== "number" ? "col-span-full" : undefined}>
+            {hardware && c.type === "number" ? (
+              <KnobCell spec={c} value={current[c.key] as number} onChange={(v) => set(c.key, v)} tone={knobTone(controls, c.key)} />
+            ) : (
+              <Row spec={c} value={current[c.key]} onChange={(v) => set(c.key, v)} />
+            )}
           </li>
         ))}
       </ul>
@@ -184,6 +193,34 @@ function ColorRow({ id, spec, value, onChange }: { id: string; spec: Extract<Con
         {open ? "Close" : "Pick"}
       </button>
       {open && <PrismColorPicker value={value} onValueChange={(v) => onChange(v)} label={spec.label} />}
+    </div>
+  );
+}
+
+/** Alternate chrome and obsidian caps across the number controls, like a mixed hardware panel. */
+function knobTone(controls: readonly ControlSpec[], key: string): "chrome" | "obsidian" {
+  const numbers = controls.filter((c) => c.type === "number");
+  return numbers.findIndex((c) => c.key === key) % 2 === 0 ? "chrome" : "obsidian";
+}
+
+function KnobCell({
+  spec,
+  value,
+  onChange,
+  tone,
+}: {
+  spec: Extract<ControlSpec, { type: "number" }>;
+  value: number;
+  onChange: (v: number) => void;
+  tone: "chrome" | "obsidian";
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <Knob id={id} spec={spec} value={value} onChange={onChange} tone={tone} />
+      <span className="text-[12px] text-muted-strong">{spec.label}</span>
+      <output className="mono tabular text-[11.5px] text-foreground">{formatNumber(spec, value)}</output>
+      {spec.hint && <p className="text-center text-[11px] leading-snug text-faint">{spec.hint}</p>}
     </div>
   );
 }
