@@ -14,7 +14,7 @@ Platinum / obsidian are token names only, never user-facing copy. Editorial PRES
 | `mstrmnd-os/app/design-layer/effects.css` | Chrome fill, oil-slick, prism cards/rails, hover/focus/active/disabled/pending |
 | `mstrmnd-os/app/design-layer/tokens.ts` | The same tokens for TS (shaders, OG, docs) |
 | `mstrmnd-os/app/design-layer/*.tsx` | UI SDK wrappers (`ChromeButton`, `ThemeToggle`, `PrismColorPicker`) |
-| `mstrmnd-os/app/_components/os/chrome-field/` | Hero shader: vgpu WebGPU, raw WebGL2, CSS oil-slick fallback |
+| `mstrmnd-os/app/_components/os/chrome-field/` | Hero shader: shared `lib/shader` runtime via `ShaderCanvas` |
 | `mstrmnd-os/app/globals.css` | Typography, type roles, shell motion; imports the design layer |
 
 The public demo (`mstrmnd-design-lab`) mirrors this module so it can ship as its own Vercel project with no secrets or env vars.
@@ -67,13 +67,13 @@ All interactive transitions are 160ms with `--ease-os`. Reduced-motion disables 
 
 ## Hero shader
 
-`ChromeField` (client-only, lazy):
+`ChromeField` reuses the `show_shader` runtime from PR #99 (`lib/shader/spec.ts`, `lib/shader/doc.ts`, `ShaderCanvas`). The hero is a fragment-only WGSL + GLSL ES 3.00 pair on the shared uniform contract (`u.time`, `u.resolution`, `u.mouse`). Thin-film bands walk the equal-L spectrum (red, amber, mint, cyan, violet) over chrome and black:
 
-1. vgpu WebGPU (`vgpu@0.6.0`, already in the stack, MIT).
-2. Raw WebGL2 port if WebGPU is missing.
+1. WebGPU (WGSL) when the device has it.
+2. The handwritten WebGL2 path (GLSL) otherwise — this is what we verify on the box, which has no WebGPU.
 3. CSS `.oil-slick` if WebGL is missing or `prefers-reduced-motion` is on.
 
-Capped at 24fps and 1.5× DPR. Paused when off-screen or the tab is hidden. `film` and `speed` props tune iridescence (defaults 1.35 / 1). No three.js.
+The sandboxed iframe already caps FPS (30), DPR (2) and canvas side, and pauses when off-screen or the tab is hidden. `film` and `speed` are baked as constants (defaults 1.85 / 1) so live controls don't extend the uniform block. No three.js, and the hero no longer has its own vgpu host.
 
 ## UI SDK (`@ui-sdk/react` / `@ui-sdk/core`, Apache-2.0, beta)
 
