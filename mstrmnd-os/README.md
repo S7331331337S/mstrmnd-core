@@ -39,6 +39,10 @@ eve runtime (agent/)
    Third-Mind (shared memory: file-backed in dev, Neon/Blob in prod)
 ```
 
+## Chat attachments
+
+Uploads go to a **private Vercel Blob store** (`BLOB_STORE_ID`, OIDC auth, no token). Without it the attach button is hidden and `/api/attachments` returns 503. Production uses `mstrmnd-core-attachments-prod`; Preview uses a separate store.
+
 ## Quick start
 
 Requires **Node.js >= 24** and pnpm.
