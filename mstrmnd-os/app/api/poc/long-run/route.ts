@@ -28,8 +28,12 @@ export async function GET(req: NextRequest) {
   if (!allowed()) return NextResponse.json({ error: "not found" }, { status: 404 });
   const runId = req.nextUrl.searchParams.get("runId");
   if (!runId || !/^[\w-]{6,80}$/.test(runId)) return NextResponse.json({ error: "runId required" }, { status: 400 });
-  const run = getRun(runId);
-  const status = await run.status;
-  const result = status === "completed" ? await run.returnValue : null;
-  return NextResponse.json({ runId, status, result });
+  try {
+    const run = getRun(runId);
+    const status = await run.status;
+    const result = status === "completed" ? await run.returnValue : null;
+    return NextResponse.json({ runId, status, result });
+  } catch {
+    return NextResponse.json({ error: "run not found" }, { status: 404 });
+  }
 }
