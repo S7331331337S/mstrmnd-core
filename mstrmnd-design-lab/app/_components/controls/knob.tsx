@@ -38,7 +38,9 @@ export function Knob({
   const drag = useRef<{ y: number; start: number } | null>(null);
   const [active, setActive] = useState(false);
   const latest = useRef({ spec, value, onChange });
-  latest.current = { spec, value, onChange };
+  useEffect(() => {
+    latest.current = { spec, value, onChange };
+  });
   const angle = knobAngle(spec, value);
   const step = stepOf(spec);
 
