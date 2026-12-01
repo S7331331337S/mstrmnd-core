@@ -198,27 +198,14 @@ select:focus-visible {
 .oil-slick {
   background-color: var(--background);
   background-image:
-    radial-gradient(
-      ellipse 65% 50% at 22% 32%,
-      color-mix(in oklch, var(--chrome) 28%, transparent),
-      transparent 62%
-    ),
-    radial-gradient(
-      ellipse 48% 38% at 80% 70%,
-      color-mix(in oklch, var(--chrome-mid) 22%, transparent),
-      transparent 58%
-    ),
-    conic-gradient(
-      in oklch increasing hue at 58% 44%,
-      color-mix(in oklch, var(--spectrum-1) 55%, transparent),
-      color-mix(in oklch, var(--spectrum-2) 52%, transparent),
-      color-mix(in oklch, var(--spectrum-3) 58%, transparent),
-      color-mix(in oklch, var(--spectrum-4) 54%, transparent),
-      color-mix(in oklch, var(--spectrum-5) 56%, transparent),
-      color-mix(in oklch, var(--spectrum-1) 55%, transparent)
-    );
-  background-size: 140% 140%, 160% 160%, 200% 200%;
-  background-blend-mode: screen, screen, screen;
+    radial-gradient(ellipse 42% 36% at 24% 34%, color-mix(in oklch, var(--spectrum-1) 58%, transparent), transparent 70%),
+    radial-gradient(ellipse 38% 32% at 68% 26%, color-mix(in oklch, var(--spectrum-2) 55%, transparent), transparent 68%),
+    radial-gradient(ellipse 44% 38% at 52% 64%, color-mix(in oklch, var(--spectrum-3) 60%, transparent), transparent 70%),
+    radial-gradient(ellipse 36% 30% at 82% 60%, color-mix(in oklch, var(--spectrum-4) 58%, transparent), transparent 68%),
+    radial-gradient(ellipse 40% 34% at 16% 74%, color-mix(in oklch, var(--spectrum-5) 57%, transparent), transparent 70%),
+    radial-gradient(ellipse 55% 48% at 48% 46%, color-mix(in oklch, var(--chrome) 24%, transparent), transparent 72%);
+  background-size: 150% 150%, 160% 160%, 155% 155%, 165% 165%, 150% 150%, 140% 140%;
+  background-blend-mode: screen;
 }
 
 @keyframes oil-drift {
