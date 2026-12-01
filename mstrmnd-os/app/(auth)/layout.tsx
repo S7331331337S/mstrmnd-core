@@ -24,7 +24,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
         </Link>
         <div className="relative z-[2] flex max-w-[560px] flex-col gap-8">
           <div
-            className="pointer-events-none absolute -inset-x-6 -inset-y-4 bg-[radial-gradient(110%_80%_at_50%_50%,color-mix(in_oklch,var(--background)_78%,transparent)_0%,color-mix(in_oklch,var(--background)_52%,transparent)_40%,transparent_72%)]"
+            className="pointer-events-none absolute -inset-x-6 -inset-y-4 bg-[radial-gradient(110%_80%_at_50%_50%,color-mix(in_oklch,var(--background)_92%,transparent)_0%,color-mix(in_oklch,var(--background)_74%,transparent)_40%,transparent_82%)]"
             aria-hidden
           />
           <div className="relative flex flex-col gap-8">
