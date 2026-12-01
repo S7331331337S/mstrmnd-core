@@ -26,5 +26,22 @@ function getDeps(): Deps {
   return deps;
 }
 
-export const GET = (req: Request) => handleGet(req, getDeps());
+export const GET = async (req: Request) => {
+  if (new URL(req.url).searchParams.get("diag") === "1" && briefExtractorEnabled()) {
+    // TEMP DIAGNOSTIC (to be removed): Runtime Cache round trip.
+    const out: Record<string, unknown> = {};
+    try {
+      const { getCache } = await import("@vercel/functions");
+      const c = getCache({ namespace: "labs-diag" });
+      const k = "t" + Date.now();
+      await c.set(k, 1, { ttl: 60 });
+      out.set = "ok";
+      out.get = await c.get(k);
+    } catch (e) {
+      out.err = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : "unknown";
+    }
+    return Response.json(out);
+  }
+  return handleGet(req, getDeps());
+};
 export const POST = (req: Request) => handlePost(req, getDeps());
