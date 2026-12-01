@@ -12,6 +12,7 @@ export const metadata: Metadata = {
 const LINKS = [
   ["/", "Overview"],
   ["/shader", "Shader"],
+  ["/lab/light-field", "Light field"],
   ["/gradients", "Gradients"],
   ["/states", "States"],
   ["/genui", "genUI"],

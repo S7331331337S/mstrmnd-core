@@ -1,0 +1,87 @@
+/* Light field lab: range inputs with a visible track, thumb and focus ring.
+   The design layer's generic `input:focus-visible` paints a prism border, which
+   does not suit a range input, so these rules override it on `.lf-range`. */
+
+.lf-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  border: 0;
+  border-radius: 0;
+}
+.lf-range:hover:not(:disabled):not(:focus-visible) { border-color: transparent; }
+.lf-range::-webkit-slider-runnable-track {
+  height: 3px;
+  background: linear-gradient(90deg, var(--chrome) var(--lf-fill, 50%), var(--surface-3) var(--lf-fill, 50%));
+}
+.lf-range::-moz-range-track { height: 3px; background: var(--surface-3); }
+.lf-range::-moz-range-progress { height: 3px; background: var(--chrome); }
+.lf-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  border: 1px solid var(--chrome-hi);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--background);
+  transition: transform var(--duration-os) var(--ease-os), box-shadow var(--duration-os) var(--ease-os);
+}
+.lf-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--chrome-hi);
+  background: var(--surface);
+}
+.lf-range:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.lf-range:active::-webkit-slider-thumb { transform: scale(0.94); }
+
+.lf-range:focus-visible,
+.lf-range:focus {
+  outline: none;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+.lf-range:focus-visible::-webkit-slider-thumb {
+  background: var(--chrome-hi);
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--signal),
+    0 0 14px color-mix(in oklch, var(--signal) 45%, transparent);
+}
+.lf-range:focus-visible::-moz-range-thumb {
+  background: var(--chrome-hi);
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--signal);
+}
+
+/* The whole row also lights its hairline while its slider has keyboard focus. */
+.lf-row {
+  padding: 2px 0;
+  border-bottom: 1px solid transparent;
+}
+.lf-row:has(.lf-range:focus-visible) { border-bottom-color: var(--signal); }
+
+.lf-chip:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+.lf-panel {
+  background: color-mix(in oklch, var(--background) 82%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* Soft dark pool behind overlay copy so it holds AA over any film frame. */
+.lf-copy-scrim {
+  background: radial-gradient(
+    ellipse 70% 90% at 12% 18%,
+    oklch(0.115 0 0 / 0.92) 0%,
+    oklch(0.115 0 0 / 0.78) 45%,
+    transparent 78%
+  );
+}
