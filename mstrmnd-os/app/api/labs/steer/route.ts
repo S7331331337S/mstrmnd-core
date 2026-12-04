@@ -16,9 +16,9 @@ export const runtime = "nodejs";
 export const maxDuration = 180;
 export const dynamic = "force-dynamic";
 
-/** Claude honors forced tool choice reliably on this demo; GPT-5 mini is the Gateway fallback. Gemini is not used — it missed the required tool too often. OIDC only, no API key. */
-const MODEL_ID = "anthropic/claude-sonnet-4.5";
-const FALLBACKS = ["openai/gpt-5-mini"];
+/** gpt-oss-120b is already served on this project's Gateway via OIDC and produces tool calls. Claude Sonnet 4.5 was requested first but never served here; the GPT-5 mini fallback returned no output and missed the required tool. Gemini stays out — it missed too often. OIDC only, no API key. */
+const MODEL_ID = "openai/gpt-oss-120b";
+const FALLBACKS: string[] = [];
 
 let deps: Deps | undefined;
 function getDeps(): Deps {
@@ -27,7 +27,7 @@ function getDeps(): Deps {
     cap: createDailyCap(DEFAULT_CAP),
     model: () => gateway(MODEL_ID),
     modelId: () => MODEL_ID,
-    providerOptions: { gateway: { models: FALLBACKS } },
+    ...(FALLBACKS.length > 0 ? { providerOptions: { gateway: { models: FALLBACKS } } } : {}),
     // A handle per call: one built at module scope may not see other instances' writes.
     relay: keyValueRelay(() => getCache({ namespace: "labs-steer" })),
     allowTestHooks: () => process.env.VERCEL_ENV !== "production",
