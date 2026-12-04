@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev --port 3210",
     "build": "next build",
-    "start": "next start --port 3210"
+    "start": "next start --port 3210",
+    "test": "node --experimental-strip-types --test lib/controls.test.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.195",

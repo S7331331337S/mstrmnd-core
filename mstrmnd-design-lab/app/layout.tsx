@@ -17,6 +17,7 @@ const LINKS = [
   ["/genui", "genUI"],
   ["/uisdk", "UI SDK"],
   ["/controls", "Controls"],
+  ["/lab/chrome-bits", "Chrome Bits"],
   ["/lab/mixing-desk", "Mixing desk"],
 ] as const;
 

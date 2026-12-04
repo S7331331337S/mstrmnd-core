@@ -88,3 +88,48 @@ test("knob math: sweep angle, detents at the ends and the default, drag, nudge",
   assert.ok(knobDrag(c, 1, 22, true) < knobDrag(c, 1, 22, false), "shift is finer");
   assert.equal(knobDrag(c, 1, -9999), 0, "dragging past the end pins to min");
 });
+
+test("knob rotary math: pointer angle, seam unwrap, clockwise increases, clamp with no wrap", async () => {
+  const {
+    KNOB_SWEEP,
+    knobAngleDelta,
+    knobClampRotaryDelta,
+    knobPointerAngle,
+    knobRotaryDrag,
+  } = await import("../lib/controls");
+  const c = { type: "number" as const, key: "warp", label: "Warp", min: 0, max: 2, step: 0.05, value: 0.5 };
+
+  assert.equal(knobPointerAngle(0, 0, 0, -1), 0, "straight up is 0");
+  assert.equal(knobPointerAngle(0, 0, 1, 0), 90, "right is +90 (clockwise)");
+  assert.equal(knobPointerAngle(0, 0, 0, 1), 180, "down is 180");
+  assert.equal(knobPointerAngle(0, 0, -1, 0), -90, "left is -90");
+  assert.equal(knobPointerAngle(10, 20, 10, 10), 0, "up from a non-origin centre");
+
+  assert.equal(knobAngleDelta(170, -170), 20, "clockwise across the ±180 seam");
+  assert.equal(knobAngleDelta(-170, 170), -20, "counter-clockwise across the seam");
+  assert.equal(knobAngleDelta(10, 40), 30);
+  assert.equal(knobAngleDelta(40, 10), -30);
+  assert.equal(knobAngleDelta(0, 180), 180);
+  assert.equal(knobAngleDelta(180, 0), -180);
+  // a full circle of tiny steps that cross the seam sums to ~360, not 0
+  let sum = 0;
+  let a = 150;
+  for (const b of [170, -170, -150, -90, 0, 90, 150]) {
+    sum += knobAngleDelta(a, b);
+    a = b;
+  }
+  assert.ok(Math.abs(sum - 360) < 1e-9, `unwrapped full circle is 360, got ${sum}`);
+
+  assert.equal(knobRotaryDrag(c, 1, 90), 1.65, "clockwise +90° of a 270° / 2 range raises the value");
+  assert.equal(knobRotaryDrag(c, 1, -90), 0.35, "counter-clockwise lowers the value");
+  assert.equal(knobRotaryDrag(c, 0, KNOB_SWEEP), 2, "a full sweep covers the range");
+  assert.equal(knobRotaryDrag(c, 0, 400), 2, "past the end pins to max, no wrap to min");
+  assert.equal(knobRotaryDrag(c, 2, -400), 0, "past the start pins to min, no wrap to max");
+  assert.ok(knobRotaryDrag(c, 1, 90, true) < knobRotaryDrag(c, 1, 90, false), "shift is finer");
+
+  assert.equal(knobClampRotaryDelta(c, 2, 90), 0, "at max, further clockwise is dropped");
+  assert.equal(knobClampRotaryDelta(c, 0, -90), 0, "at min, further counter-clockwise is dropped");
+  assert.equal(knobClampRotaryDelta(c, 0, 400), KNOB_SWEEP, "overshoot is clipped to one sweep");
+  assert.equal(knobClampRotaryDelta(c, 0, -10), 0);
+  assert.equal(knobRotaryDrag(c, 0, knobClampRotaryDelta(c, 0, 90)), 0.65);
+});
