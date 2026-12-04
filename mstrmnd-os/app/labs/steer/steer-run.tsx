@@ -100,7 +100,6 @@ function onEvent(s: State, e: SteerEvent): State {
     case "assumptions": {
       const items = e.items.map((x) => x.trim()).filter(Boolean);
       const blocks = s.blocks.filter((b) => b.kind !== "assumptions");
-      if (items.length === 0) return { ...s, blocks };
       return { ...s, blocks: [...blocks, { kind: "assumptions", step: e.step, items }] };
     }
     case "text": {
@@ -542,9 +541,13 @@ export function SteerRun() {
                     <section key={`ass-${b.step}`} className="steer-assumptions">
                       <h3 className="steer-assumptions-title">Assumptions</h3>
                       <ul>
-                        {b.items.map((item, i) => (
-                          <li key={i}>{item}</li>
-                        ))}
+                        {b.items.length === 0 ? (
+                          <li>None.</li>
+                        ) : (
+                          b.items.map((item, i) => (
+                            <li key={i}>{item}</li>
+                          ))
+                        )}
                       </ul>
                     </section>
                   );

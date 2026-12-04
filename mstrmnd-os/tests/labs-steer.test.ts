@@ -756,3 +756,28 @@ test("a retry cannot accept the same section index twice or duplicate a pin", as
   assert.ok(done && done.t === "done" && done.sections === LIMITS.sections);
   assert.equal(done.t === "done" && done.retries, 1);
 });
+
+test("a retry does not mark an in-flight queue as missed, and the pin still lands", async () => {
+  const model = mockModel({ missAt: 1 });
+  const runId = "retryqpin01";
+  let sent = false;
+  const events = await readEvents(
+    startRun({ runId, brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 20 }),
+    (e) => {
+      if (!sent && e.t === "section" && e.index === 0 && e.done) {
+        sent = true;
+        localRuns.get(runId)!.deliver({ id: "msg-retry-q", seq: 1, kind: "queue", text: QUEUE });
+      }
+    },
+  );
+  const missed = events.filter((e) => e.t === "missed");
+  assert.equal(missed.length, 0, "a retried generation must not mark the queue missed");
+  const landed = events.filter((e) => e.t === "landed" && e.id === "msg-retry-q");
+  assert.equal(landed.length, 1, "the queued follow-up still lands once");
+  assert.equal(landed[0].t === "landed" && landed[0].kind, "queue");
+  const done = events.find((e) => e.t === "done");
+  assert.ok(done && done.t === "done");
+  assert.equal(done.sections, LIMITS.sections);
+  assert.equal(done.retries, 1);
+  assert.equal(events.filter((e) => e.t === "error").length, 0);
+});

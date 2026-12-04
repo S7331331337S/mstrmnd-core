@@ -173,7 +173,6 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
   let revising = false;
   let pendingQueueWork = false;
   let assumptionsDone = false;
-  let generationFailed = false;
   let nextPhase: StepPhase = "section";
   let currentPhase: StepPhase | undefined;
   const vias = new Map<string, DeliveryVia>();
@@ -213,6 +212,30 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
     }
   };
 
+  const onSteerOutcome = (
+    id: string,
+    kind: MessageKind,
+    outcome: { type: string; stepNumber?: number; reason?: string },
+  ) => {
+    if (outcome.type === "delivered") {
+      markLanded(id, outcome.stepNumber ?? 0);
+      return;
+    }
+    // A generation we are retrying is not a miss; resteerPending will try again.
+    if (!ended && (outcome.reason === "error" || outcome.reason === "aborted")) return;
+    if (landed.has(id) || missedIds.has(id)) return;
+    missedIds.add(id);
+    emit({ t: "missed", id, kind, reason: outcome.reason ?? "expired", via: vias.get(id) ?? "direct" });
+  };
+
+  const flushMissed = (reason: string) => {
+    for (const [id, kind] of kinds) {
+      if (landed.has(id) || missedIds.has(id)) continue;
+      missedIds.add(id);
+      emit({ t: "missed", id, kind, reason, via: vias.get(id) ?? "direct" });
+    }
+  };
+
   const accept = (msg: { id: string; seq: number; kind: MessageKind; via?: DeliveryVia }, limitCheck: boolean): DeliverResult | "go" => {
     if (ended) return "ended";
     if (kinds.has(msg.id) || msg.seq < nextSeq) return "duplicate";
@@ -239,14 +262,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
       // Both land at the next step boundary so a queued follow-up runs
       // right after the current section, not after the whole outline.
       const send = steering.steer(msg.text, { id: msg.id });
-      void send.then((outcome) => {
-        if (outcome.type === "delivered") markLanded(msg.id, outcome.stepNumber);
-        else if (generationFailed && !ended && !missedIds.has(msg.id)) return;
-        else {
-          missedIds.add(msg.id);
-          emit({ t: "missed", id: msg.id, kind: msg.kind, reason: outcome.reason, via: vias.get(msg.id) ?? "direct" });
-        }
-      });
+      void send.then((outcome) => onSteerOutcome(msg.id, msg.kind, outcome));
       return "ok";
     },
     miss(msg, reason = "expired"): DeliverResult {
@@ -319,19 +335,11 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           const text = texts.get(id);
           if (!text) continue;
           if (kind === "queue") pendingQueueWork = true;
-          void steering.steer(text, { id }).then((outcome) => {
-            if (outcome.type === "delivered") markLanded(id, outcome.stepNumber);
-            else if (generationFailed && !ended) return;
-            else {
-              missedIds.add(id);
-              emit({ t: "missed", id, kind, reason: outcome.reason, via: vias.get(id) ?? "direct" });
-            }
-          });
+          void steering.steer(text, { id }).then((outcome) => onSteerOutcome(id, kind, outcome));
         }
       };
 
       while (!complete && !closed && !signal.aborted) {
-      generationFailed = false;
       const genPace = retriesThisStep > 0 ? Math.min(paceMs, 200) : paceMs;
       const hint = nudge();
       const result = streamText({
@@ -512,7 +520,6 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             retriesThisStep = 0;
           }
           if (retriesThisStep < LIMITS.toolRetries) {
-            generationFailed = true;
             retriesThisStep += 1;
             retries += 1;
             reuseStep = true;
@@ -523,6 +530,8 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             continue;
           }
           o.logError?.(e instanceof Error ? e.name : "UnknownError");
+          ended = true;
+          flushMissed("error");
           emit({
             t: "error",
             message: `The agent skipped the required tool at step ${at + 1} after ${LIMITS.toolRetries} retries, and the run stopped.`,
@@ -530,6 +539,8 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           complete = true;
         } else if (!clientGone) {
           o.logError?.(e instanceof Error ? e.name : "UnknownError");
+          ended = true;
+          flushMissed(signal.aborted ? "aborted" : "error");
           emit({
             t: "error",
             message: signal.aborted
