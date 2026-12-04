@@ -470,7 +470,7 @@ export function MixingDesk() {
         </div>
         <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
           <label htmlFor="desk-prompt" className="sr-only">
-            Tell the desk what to do
+            Tell the desk what to change
           </label>
           <input
             id="desk-prompt"
@@ -478,7 +478,7 @@ export function MixingDesk() {
             onChange={(e) => setDraft(e.target.value)}
             disabled={capped}
             maxLength={400}
-            placeholder={capped ? "Session limit reached. The knobs still work." : "Make it calmer, then sweep the specular up"}
+            placeholder={capped ? "Session limit reached. The knobs still work." : "Tell the desk what to change"}
             className="min-w-0 flex-1 border border-line-strong bg-surface px-3 py-2 text-[13.5px] text-foreground placeholder:text-muted"
           />
           {busy ? (

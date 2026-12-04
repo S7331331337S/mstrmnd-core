@@ -137,6 +137,14 @@
   background: var(--chrome-hi);
   color: var(--background);
 }
+/* Empty Send must not read as a live chrome button; enabled stays bright platinum. */
+.desk-btn[data-primary]:disabled {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
 
 /* Example prompts fill the empty agent column; they wrap like quoted requests. */
 .desk [data-example-prompts] .desk-btn {
