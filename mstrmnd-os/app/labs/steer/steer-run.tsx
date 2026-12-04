@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { SteerTimeline, type TimelineMessage, type TimelineStep } from "@/app/_components/labs/steer-timeline";
-import { LIMITS, missedReason, type ApiError, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "@/lib/labs/steer/protocol";
+import { LIMITS, missedReason, runBadgeText, type ApiError, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "@/lib/labs/steer/protocol";
 
 type Block =
   | { kind: "section"; index: number; step: number; title: string; points: string[]; done: boolean; stale?: boolean; revising?: boolean; revised?: boolean }
@@ -24,6 +24,8 @@ type State = {
   retryAfter: number | null;
   remainingToday: number | null;
   retries: number;
+  model: string | null;
+  served: string | null;
 };
 
 type Action =
@@ -49,6 +51,8 @@ const initial: State = {
   retryAfter: null,
   remainingToday: null,
   retries: 0,
+  model: null,
+  served: null,
 };
 
 const patchMsg = (ms: TimelineMessage[], id: string, p: Partial<TimelineMessage>) =>
@@ -57,7 +61,7 @@ const patchMsg = (ms: TimelineMessage[], id: string, p: Partial<TimelineMessage>
 function onEvent(s: State, e: SteerEvent): State {
   switch (e.t) {
     case "run":
-      return { ...s, status: "running", remainingToday: e.remainingToday };
+      return { ...s, status: "running", remainingToday: e.remainingToday, model: e.model };
     case "step":
       return { ...s, step: Math.max(s.step, e.step), phases: e.phase ? { ...s.phases, [e.step]: e.phase } : s.phases };
     case "section": {
@@ -125,8 +129,10 @@ function onEvent(s: State, e: SteerEvent): State {
         messages: patchMsg(s.messages, e.id, { status: "missed", note: missedReason(e.reason), via: e.via }),
         blocks: s.blocks.some((b) => b.kind === "missed" && b.id === e.id) ? s.blocks : [...s.blocks, { kind: "missed", id: e.id }],
       };
+    case "served":
+      return { ...s, served: e.model };
     case "done":
-      return { ...s, status: "done", retries: e.retries ?? s.retries };
+      return { ...s, status: "done", retries: e.retries ?? s.retries, served: e.model ?? s.served };
     case "error":
       return { ...s, status: "error", error: e.message };
   }
@@ -144,7 +150,7 @@ function reducer(s: State, a: Action): State {
       return { ...s, status: "capped", error: a.message, retryAfter: a.retryAfter, remainingToday: 0 };
     case "ended":
       if (s.status === "done" || s.status === "error" || s.status === "capped" || s.status === "idle") return s;
-      if (Object.values(s.phases).includes("wrapup")) return { ...s, status: "done" };
+      // A dropped stream is never a successful finish, even if wrap-up had started.
       return s.status === "running" || s.status === "starting"
         ? { ...s, status: "error", error: "The connection dropped before the run finished. Try again." }
         : s;
@@ -476,8 +482,14 @@ export function SteerRun() {
               <h2 id="steer-output-title" className="steer-h2">
                 Proposal outline
               </h2>
-              <span className="steer-badge" data-status={s.status} data-retries={s.retries}>
-                {s.status === "starting" ? "Starting" : running ? "Running" : s.status === "done" ? "Finished" : "Stopped"}
+              <span
+                className="steer-badge"
+                data-status={runBadgeText(s.status, s.error) === "Ran out of time" ? "timeout" : s.status}
+                data-retries={s.retries}
+                data-model={s.served ?? ""}
+                data-requested={s.model ?? ""}
+              >
+                {runBadgeText(s.status, s.error)}
               </span>
             </div>
 

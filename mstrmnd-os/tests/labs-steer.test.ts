@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
-import { LIMITS, acceptWrite, guardWriteIndex } from "../lib/labs/steer/protocol";
+import { LIMITS, TIME_BUDGET_MESSAGE, acceptWrite, guardWriteIndex, runBadgeText, sameServedModel } from "../lib/labs/steer/protocol";
 import { decideSteer } from "../lib/labs/steer/flag-decision";
 import { isSteerPublicPath } from "../lib/labs/steer/paths";
 import { isPublicPath } from "../lib/proxy-paths";
@@ -299,7 +299,7 @@ test("cap: route returns 429 + Retry-After and never touches the model once the 
 });
 
 test("route: cross-origin POSTs are refused", async () => {
-  const deps: Deps = { enabled: () => true, cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }), model: () => mockModel(), modelId: () => "m" };
+  const deps: Deps = { enabled: () => true, cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }), model: () => mockModel(), modelId: () => "mock" };
   const res = await handlePost(
     new Request("https://x.test/api/labs/steer", {
       method: "POST",
@@ -402,7 +402,7 @@ test("messages: per-run steer limit, finished runs answer 409", async () => {
     enabled: () => true,
     cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
     model: () => mockModel(),
-    modelId: () => "m",
+    modelId: () => "mock",
     paceMs: 60,
   };
   const msg = (runId: string, seq: number) =>
@@ -443,7 +443,7 @@ test("no-log: brief, steers and model errors never reach logs; only an error cla
       enabled: () => true,
       cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
       model: () => mockModel({ failAtCall: 2 }),
-      modelId: () => "m",
+      modelId: () => "mock",
       paceMs: 30,
       logError: (kind) => {
         logged.push(kind);
@@ -490,7 +490,11 @@ test("no-log: Labs steer source has no console calls except the fixed error-clas
   for (const f of files) {
     const src = readFileSync(f, "utf8");
     const calls = src.match(/console\.\w+\([^)]*\)/g) ?? [];
-    for (const c of calls) assert.equal(c, "console.warn(`[labs/steer] failed: ${kind}`)", `${f}: ${c}`);
+    const allowed = new Set([
+      "console.warn(`[labs/steer] failed: ${kind}`)",
+      "console.warn(`[labs/steer] served: ${model}`)",
+    ]);
+    for (const c of calls) assert.ok(allowed.has(c), `${f}: ${c}`);
   }
 });
 
@@ -539,7 +543,7 @@ test("after a steer lands, earlier sections can be revised in the same run", asy
 
 test("revise follow-up after the run ends counts against the cap and never runs when the cap is hit", async () => {
   const cap = createDailyCap({ globalLimit: 1, clientLimit: 1 });
-  const deps: Deps = { enabled: () => true, cap, model: () => mockModel(), modelId: () => "m", paceMs: 0 };
+  const deps: Deps = { enabled: () => true, cap, model: () => mockModel(), modelId: () => "mock", paceMs: 0 };
   const start = await handlePost(
     new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "followup01", brief: BRIEF }) }),
     deps,
@@ -570,7 +574,7 @@ test("preview hook: force-relay delivers via the relay and the steer still lands
     enabled: () => true,
     cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
     model: () => mockModel(),
-    modelId: () => "m",
+    modelId: () => "mock",
     paceMs: 80,
     relay,
     relayPollMs: 20,
@@ -603,7 +607,7 @@ test("preview hook: force-missed marks the steer missed without delivering it", 
     enabled: () => true,
     cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
     model: () => mockModel(),
-    modelId: () => "m",
+    modelId: () => "mock",
     paceMs: 60,
     allowTestHooks: () => true,
   };
@@ -641,7 +645,7 @@ test("preview hooks are ignored in production even if allowTestHooks is true", a
       enabled: () => true,
       cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
       model: () => mockModel(),
-      modelId: () => "m",
+      modelId: () => "mock",
       paceMs: 40,
       allowTestHooks: () => true,
     };
@@ -780,4 +784,41 @@ test("a retry does not mark an in-flight queue as missed, and the pin still land
   assert.equal(done.sections, LIMITS.sections);
   assert.equal(done.retries, 1);
   assert.equal(events.filter((e) => e.t === "error").length, 0);
+});
+
+test("sameServedModel: dated snapshots match, a different model does not", () => {
+  assert.equal(sameServedModel("anthropic/claude-sonnet-4.5", "anthropic/claude-sonnet-4.5"), true);
+  assert.equal(sameServedModel("anthropic/claude-sonnet-4.5", "anthropic/claude-sonnet-4.5-20250929"), true);
+  assert.equal(sameServedModel("anthropic/claude-sonnet-4.5", "claude-sonnet-4.5"), true);
+  assert.equal(sameServedModel("anthropic/claude-sonnet-4.5", "openai/gpt-5-mini"), false);
+  assert.equal(sameServedModel("anthropic/claude-sonnet-4.5", "openai/gpt-oss-120b"), false);
+});
+
+test("a mismatched served model stops the run and never finishes", async () => {
+  const base = mockModel();
+  const model = new MockLanguageModelV4({
+    modelId: "openai/gpt-5-mini",
+    doStream: (options) => base.doStream(options),
+  });
+  const events = await readEvents(startRun({ runId: "mismatch01", brief: BRIEF, model, modelId: "anthropic/claude-sonnet-4.5", remainingToday: 1, paceMs: 0 }));
+  const error = events.find((e) => e.t === "error");
+  assert.ok(error && error.t === "error");
+  assert.match(error.message, /openai\/gpt-5-mini/);
+  assert.match(error.message, /anthropic\/claude-sonnet-4.5/);
+  assert.equal(events.some((e) => e.t === "done"), false);
+});
+
+test("a run that hits the time budget never finishes and the badge says it ran out of time", async () => {
+  const model = mockModel();
+  const events = await readEvents(
+    startRun({ runId: "timeout001", brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 80, timeoutMs: 40 }),
+  );
+  const error = events.find((e) => e.t === "error");
+  assert.ok(error && error.t === "error");
+  assert.equal(error.message, TIME_BUDGET_MESSAGE);
+  assert.equal(events.some((e) => e.t === "done"), false);
+  const badge = runBadgeText("error", error.message);
+  assert.equal(badge, "Ran out of time");
+  assert.notEqual(badge, "Finished");
+  assert.equal(runBadgeText("done"), "Finished");
 });

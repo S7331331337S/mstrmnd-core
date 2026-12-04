@@ -13,8 +13,8 @@ import { startReviseFollowUp, startRun } from "./run";
  * POST { action: "revise", runId, brief?, steer?, sections? } -> 202 or NDJSON
  * GET                                          -> { remainingToday, dailyLimit, model }
  *
- * PRIVACY: never logs the brief, a steer, or model output. The only thing
- * ever logged is an error class name.
+ * PRIVACY: never logs the brief, a steer, or model output. Logs are only
+ * an error class name and the served model id.
  */
 
 export type Deps = {
@@ -27,6 +27,7 @@ export type Deps = {
   relayPollMs?: number;
   providerOptions?: Record<string, Record<string, unknown>>;
   logError?: (kind: string) => void;
+  logServed?: (model: string) => void;
   /**
    * Preview-only test hooks (`x-labs-steer-force-relay` / `x-labs-steer-force-missed`).
    * Always false when VERCEL_ENV is production, even if this returns true.
@@ -139,6 +140,7 @@ async function start(req: Request, deps: Deps, runId: string, brief: string): Pr
     abortSignal: req.signal,
     providerOptions: deps.providerOptions,
     logError: deps.logError,
+    logServed: deps.logServed,
   });
   return new Response(stream, {
     headers: {
@@ -274,6 +276,7 @@ async function revise(req: Request, deps: Deps, runId: string, body: Record<stri
     abortSignal: req.signal,
     providerOptions: deps.providerOptions,
     logError: deps.logError,
+    logServed: deps.logServed,
   });
   return new Response(stream, {
     headers: {

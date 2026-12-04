@@ -16,9 +16,14 @@ export const runtime = "nodejs";
 export const maxDuration = 180;
 export const dynamic = "force-dynamic";
 
-/** gpt-oss-120b is already served on this project's Gateway via OIDC and produces tool calls. Claude Sonnet 4.5 was requested first but never served here; the GPT-5 mini fallback returned no output and missed the required tool. Gemini stays out — it missed too often. OIDC only, no API key. */
-const MODEL_ID = "openai/gpt-oss-120b";
-const FALLBACKS: string[] = [];
+/**
+ * Dotted Claude Sonnet slug from GET https://ai-gateway.vercel.sh/v1/models
+ * (anthropic/claude-sonnet-4.5, not a dashed id). A previous run requested
+ * this same slug but also set a Gateway fallback list, so traffic fell
+ * through to gpt-5-mini. No fallback and no models list: a bad or unserved
+ * slug fails loudly. OIDC only, no API key. Gemini stays out.
+ */
+const MODEL_ID = "anthropic/claude-sonnet-4.5";
 
 let deps: Deps | undefined;
 function getDeps(): Deps {
@@ -27,11 +32,11 @@ function getDeps(): Deps {
     cap: createDailyCap(DEFAULT_CAP),
     model: () => gateway(MODEL_ID),
     modelId: () => MODEL_ID,
-    ...(FALLBACKS.length > 0 ? { providerOptions: { gateway: { models: FALLBACKS } } } : {}),
     // A handle per call: one built at module scope may not see other instances' writes.
     relay: keyValueRelay(() => getCache({ namespace: "labs-steer" })),
     allowTestHooks: () => process.env.VERCEL_ENV !== "production",
     logError: (kind) => console.warn(`[labs/steer] failed: ${kind}`),
+    logServed: (model) => console.warn(`[labs/steer] served: ${model}`),
   };
   return deps;
 }

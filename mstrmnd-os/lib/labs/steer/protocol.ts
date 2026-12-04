@@ -57,8 +57,40 @@ export type SteerEvent =
   /** The message reached the model in `step` (streamed before that step's output). */
   | { t: "landed"; id: string; kind: MessageKind; step: number; via?: DeliveryVia }
   | { t: "missed"; id: string; kind: MessageKind; reason: string; via?: DeliveryVia }
-  | { t: "done"; steps: number; sections: number; retries?: number }
+  | { t: "served"; model: string }
+  | { t: "done"; steps: number; sections: number; retries?: number; model?: string }
   | { t: "error"; message: string };
+
+/** Shown when the time budget ends before wrap-up. Never treat this as a finished run. */
+export const TIME_BUDGET_MESSAGE = "The run ran out of time before it could finish. Try again.";
+
+export function isTimeBudgetError(message: string | null | undefined): boolean {
+  return !!message && /ran out of time/i.test(message);
+}
+
+/** Badge label for the run status chip. A time-budget stop must never read "Finished". */
+export function runBadgeText(status: string, error?: string | null): string {
+  if (status === "starting") return "Starting";
+  if (status === "running") return "Running";
+  if (status === "done") return "Finished";
+  if (isTimeBudgetError(error)) return "Ran out of time";
+  if (status === "idle") return "";
+  return "Stopped";
+}
+
+/** The gateway's served id matches the requested model (dated snapshots are the same model). */
+export function sameServedModel(requested: string, served: string): boolean {
+  const norm = (s: string) => s.trim().toLowerCase();
+  const a = norm(requested);
+  const b = norm(served);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (b.startsWith(`${a}-`) || a.startsWith(`${b}-`)) return true;
+  const bare = (s: string) => s.split("/").at(-1) ?? s;
+  const ba = bare(a);
+  const bb = bare(b);
+  return ba === bb || bb.startsWith(`${ba}-`) || ba.startsWith(`${bb}-`);
+}
 
 export type ApiError = { error: string; message: string };
 

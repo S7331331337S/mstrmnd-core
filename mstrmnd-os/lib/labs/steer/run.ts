@@ -8,7 +8,7 @@ import {
   type LanguageModel,
 } from "ai";
 import { z } from "zod";
-import { LIMITS, acceptWrite, guardWriteIndex, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "./protocol";
+import { LIMITS, TIME_BUDGET_MESSAGE, acceptWrite, guardWriteIndex, sameServedModel, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "./protocol";
 import { localRuns, type DeliverResult, type LiveRun, type Relay } from "./relay";
 
 /**
@@ -39,7 +39,8 @@ export type RunOptions = {
   abortSignal?: AbortSignal;
   timeoutMs?: number;
   logError?: (kind: string) => void;
-  /** Extra model options (e.g. Gateway fallbacks). */
+  logServed?: (model: string) => void;
+  /** Extra model options. The labs route does not pass a Gateway fallback list. */
   providerOptions?: Record<string, Record<string, unknown>>;
 };
 
@@ -174,7 +175,6 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
   let pendingQueueWork = false;
   let assumptionsDone = false;
   let nextPhase: StepPhase = "section";
-  let currentPhase: StepPhase | undefined;
   const vias = new Map<string, DeliveryVia>();
   let stepOffset = 0;
   const landAt = (n: number) => stepOffset + n;
@@ -314,6 +314,36 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
       let retryAt = -1;
       let reuseStep = false;
       let complete = false;
+      let wrapupDone = false;
+      let servedModel: string | undefined;
+      let servedLogged = false;
+
+      const noteServed = (id: string | undefined) => {
+        if (!id) return;
+        if (servedModel && !sameServedModel(servedModel, id) && !sameServedModel(o.modelId, id)) {
+          throw new Error(`The gateway served ${id}, not the requested ${o.modelId}, and the run stopped.`);
+        }
+        if (!sameServedModel(o.modelId, id)) {
+          const err = new Error(`The gateway served ${id}, not the requested ${o.modelId}, and the run stopped.`);
+          err.name = "ServedModelMismatch";
+          throw err;
+        }
+        servedModel = id;
+        if (!servedLogged) {
+          servedLogged = true;
+          o.logServed?.(id);
+          emit({ t: "served", model: id });
+        }
+      };
+
+      const finishOk = () => wrapupDone && acceptedTitles.length >= LIMITS.sections;
+      const timeBudgetHit = () => signal.aborted && !abort.signal.aborted;
+      const emitDone = () => emit({ t: "done", steps: step + 1, sections: acceptedTitles.length, retries, model: servedModel });
+      const emitTimeBudget = () => {
+        ended = true;
+        flushMissed("aborted");
+        emit({ t: "error", message: TIME_BUDGET_MESSAGE });
+      };
 
       const isViolation = (err: unknown) =>
         ToolChoiceViolationError.isInstance(err) || (err instanceof Error && err.name === "AI_ToolChoiceViolationError");
@@ -421,9 +451,14 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           case "start-step":
             if (reuseStep) reuseStep = false;
             else step += 1;
-            currentPhase = nextPhase;
             emit({ t: "step", step, phase: nextPhase });
             break;
+          case "finish-step": {
+            const meta = part.providerMetadata?.gateway as Record<string, unknown> | undefined;
+            const fromGw = meta && (typeof meta.model === "string" ? meta.model : typeof meta.modelId === "string" ? meta.modelId : undefined);
+            noteServed(part.response.modelId || fromGw);
+            break;
+          }
           case "steering-message":
             markLanded(part.id, part.stepNumber);
             break;
@@ -461,6 +496,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           case "tool-call":
             if (part.toolName === "do_followup" || part.toolName === "write_wrapup") {
               if (part.toolName === "do_followup") pendingQueueWork = false;
+              if (part.toolName === "write_wrapup") wrapupDone = true;
               const text = typeof (part.input as { text?: unknown })?.text === "string" ? (part.input as { text: string }).text : "";
               const already = followupEmitted.get(part.toolCallId) ?? 0;
               if (text.slice(already)) emit({ t: "text", step, delta: text.slice(already) });
@@ -505,13 +541,27 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             throw part.error;
         }
       }
-      emit({ t: "done", steps: step + 1, sections: acceptedTitles.length, retries });
+      if (finishOk()) emitDone();
+        else if (timeBudgetHit()) emitTimeBudget();
+        else {
+          ended = true;
+          flushMissed(signal.aborted ? "aborted" : "error");
+          emit({
+            t: "error",
+            message: timeBudgetHit() || signal.aborted
+              ? TIME_BUDGET_MESSAGE
+              : "The agent stopped unexpectedly. Try again in a moment.",
+          });
+        }
         complete = true;
       } catch (e) {
         const clientGone = abort.signal.aborted || (o.abortSignal?.aborted ?? false);
-        const wrapped = currentPhase === "wrapup" || (assumptionsDone && acceptedTitles.length >= LIMITS.sections);
-        if (!clientGone && wrapped) {
-          emit({ t: "done", steps: step + 1, sections: acceptedTitles.length, retries });
+        const mismatch = e instanceof Error && e.name === "ServedModelMismatch";
+        if (timeBudgetHit() && !finishOk()) {
+          emitTimeBudget();
+          complete = true;
+        } else if (!clientGone && finishOk()) {
+          emitDone();
           complete = true;
         } else if (!clientGone && isViolation(e)) {
           const at = Math.max(0, step);
@@ -537,16 +587,23 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             message: `The agent skipped the required tool at step ${at + 1} after ${LIMITS.toolRetries} retries, and the run stopped.`,
           });
           complete = true;
+        } else if (!clientGone && mismatch) {
+          o.logError?.(e instanceof Error ? e.name : "ServedModelMismatch");
+          ended = true;
+          flushMissed("error");
+          emit({ t: "error", message: e instanceof Error ? e.message : "The gateway served a different model, and the run stopped." });
+          complete = true;
         } else if (!clientGone) {
           o.logError?.(e instanceof Error ? e.name : "UnknownError");
           ended = true;
           flushMissed(signal.aborted ? "aborted" : "error");
           emit({
             t: "error",
-            message: signal.aborted
-              ? "The run took too long and was stopped. Try again."
-              : "The agent stopped unexpectedly. Try again in a moment.",
+            message: signal.aborted || timeBudgetHit() ? TIME_BUDGET_MESSAGE : "The agent stopped unexpectedly. Try again in a moment.",
           });
+          complete = true;
+        } else if (timeBudgetHit() && !finishOk()) {
+          emitTimeBudget();
           complete = true;
         } else {
           complete = true;
@@ -593,6 +650,7 @@ export type ReviseFollowUp = {
   abortSignal?: AbortSignal;
   timeoutMs?: number;
   logError?: (kind: string) => void;
+  logServed?: (model: string) => void;
   providerOptions?: Record<string, Record<string, unknown>>;
 };
 
