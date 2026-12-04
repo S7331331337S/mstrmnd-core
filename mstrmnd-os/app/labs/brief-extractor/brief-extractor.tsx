@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ProposalCard, ProposalSkeleton } from "@/app/_components/labs/proposal-card";
 import {
   ACCEPTED_MIME,
@@ -9,6 +9,7 @@ import {
   toMarkdown,
   type ExtractResponse,
 } from "@/lib/labs/brief-schema";
+import { FALLBACK_CAP_RESET_COPY, formatCapResetCopy, withoutResetClause } from "@/lib/labs/cap-reset-copy";
 
 type State =
   | { kind: "idle" }
@@ -34,6 +35,11 @@ export function BriefExtractor() {
   const abortRef = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const resetCopy = useSyncExternalStore(
+    () => () => {},
+    () => formatCapResetCopy(),
+    () => FALLBACK_CAP_RESET_COPY,
+  );
 
   useEffect(() => {
     fetch("/api/labs/extract")
@@ -59,7 +65,7 @@ export function BriefExtractor() {
       const res = await fetch("/api/labs/extract", { method: "POST", body, headers, signal: ac.signal });
       const data = await res.json().catch(() => ({}));
       if (res.status === 429) {
-        setState({ kind: "limit", message: data.message ?? "Today's demo runs are used up. They reset at midnight UTC." });
+        setState({ kind: "limit", message: withoutResetClause(data.message ?? "Today's demo runs are used up.") });
         setRemaining((r) => (r ? { ...r, n: 0 } : r));
         return;
       }
@@ -248,7 +254,7 @@ export function BriefExtractor() {
             <div role="status" className="bx-alert" data-testid="limit-state">
               <p className="text-base text-foreground">Demo limit reached</p>
               <p className="mt-1 text-sm text-muted-strong">
-                {state.kind === "limit" ? state.message : "Today's demo runs are used up. They reset at midnight UTC."}
+                {state.kind === "limit" ? state.message : "Today's demo runs are used up."} {resetCopy}.
               </p>
             </div>
           )}

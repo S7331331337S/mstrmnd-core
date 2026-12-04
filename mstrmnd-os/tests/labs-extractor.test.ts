@@ -9,6 +9,7 @@ import { createDailyCap, type CountStore } from "../lib/labs/daily-cap";
 import { handleGet, handlePost, type Deps } from "../lib/labs/handle-extract";
 import { normalizeAnswers } from "../lib/labs/extract";
 import { parseBudget, parseDeadlines, formatDeadline, toMarkdown, toSentenceCase, ProposalSchema } from "../lib/labs/brief-schema";
+import { FALLBACK_CAP_RESET_COPY, formatCapResetCopy, withoutResetClause } from "../lib/labs/cap-reset-copy";
 
 // ---------- flag + proxy exemption ----------
 test("flag: on in preview/dev, off in production with no override", () => {
@@ -294,3 +295,15 @@ test("sentence case: title-case phrases, keep acronyms and mixed-case names", ()
   assert.equal(toSentenceCase("Next.js"), "Next.js");
   assert.equal(toSentenceCase("Shopify"), "Shopify");
 });
+
+test("cap reset copy: midnight UTC is shown in the viewer's local time", () => {
+  const winter = new Date("2026-12-04T18:00:00Z");
+  assert.equal(formatCapResetCopy(winter, "America/Los_Angeles"), "They reset at 4:00 PM your time");
+  const summer = new Date("2026-07-04T18:00:00Z");
+  assert.equal(formatCapResetCopy(summer, "America/Los_Angeles"), "They reset at 5:00 PM your time");
+  assert.equal(formatCapResetCopy(winter, "UTC"), "They reset at 12:00 AM your time");
+  assert.equal(formatCapResetCopy(winter, "Not/AZone"), FALLBACK_CAP_RESET_COPY);
+  assert.equal(withoutResetClause("You've used today's demo runs. They reset at midnight UTC."), "You've used today's demo runs.");
+  assert.equal(withoutResetClause("The demo has hit today's limit. It resets at midnight UTC."), "The demo has hit today's limit.");
+});
+

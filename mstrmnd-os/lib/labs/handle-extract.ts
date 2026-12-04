@@ -125,8 +125,8 @@ export async function handlePost(req: Request, deps: Deps): Promise<Response> {
       429,
       "demo_limit",
       cap.scope === "global"
-        ? "The demo has hit today's limit. It resets at midnight UTC."
-        : "You've used today's demo runs. They reset at midnight UTC.",
+        ? "The demo has hit today's limit."
+        : "You've used today's demo runs.",
       { "Retry-After": String(cap.retryAfterSeconds) },
     );
   }
