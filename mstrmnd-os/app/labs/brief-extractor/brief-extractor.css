@@ -1,0 +1,256 @@
+/*
+ * Labs: Brief Extractor. Liquid chrome on near-black: a monochrome mercury
+ * edge and platinum type. Colour is not used for fill. A spectrum fringe
+ * exists behind --bx-fringe and ships at 0; raise it (0 to ~0.35) to preview.
+ * Tokens come from the design layer (OKLCH, dark first).
+ */
+
+.bx-root {
+  --bx-fringe: 0;
+  --bx-edge: var(--silver-linear);
+  background:
+    radial-gradient(ellipse 70% 38% at 50% -8%, oklch(0.34 0 0 / 0.55), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 90% 8%, oklch(0.26 0 0 / 0.5), transparent 70%),
+    var(--background);
+}
+
+.bx-title {
+  background: linear-gradient(180deg, oklch(0.99 0 0) 0%, oklch(0.9 0 0) 45%, oklch(0.66 0 0) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.08em;
+}
+
+/* ----- Surfaces ----- */
+.bx-card,
+.bx-drop,
+.bx-paste,
+.bx-empty,
+.bx-alert {
+  position: relative;
+  background: linear-gradient(180deg, oklch(0.2 0 0) 0%, oklch(0.145 0 0) 100%);
+  border: 1px solid var(--line-strong);
+  transition:
+    border-color var(--duration-os) var(--ease-os),
+    box-shadow var(--duration-os) var(--ease-os),
+    background var(--duration-os) var(--ease-os);
+}
+.bx-drop,
+.bx-paste,
+.bx-empty,
+.bx-alert {
+  padding: 1.5rem;
+}
+.bx-empty {
+  border-style: dashed;
+  background: transparent;
+}
+.bx-card {
+  overflow: hidden;
+  box-shadow: 0 30px 80px -40px oklch(0 0 0 / 0.9), inset 0 1px 0 oklch(1 0 0 / 0.06);
+}
+
+/* Mercury edge: a 1px metallic gradient ring. */
+.bx-edge,
+.bx-fringe {
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.bx-edge {
+  background: var(--bx-edge);
+  opacity: 0.55;
+  transition: opacity var(--duration-os) var(--ease-os);
+}
+.bx-card:hover .bx-edge,
+.bx-card:focus-within .bx-edge {
+  opacity: 1;
+}
+/* Optional fringe: spectrum along the edge. Zero by default. */
+.bx-fringe {
+  background: var(--spectrum-linear);
+  opacity: var(--bx-fringe);
+  mix-blend-mode: screen;
+}
+
+.bx-drop[data-drag] {
+  border-color: var(--chrome-hi);
+  background: linear-gradient(180deg, oklch(0.26 0 0) 0%, oklch(0.18 0 0) 100%);
+}
+.bx-drop:hover:not([data-drag]),
+.bx-paste:hover {
+  border-color: var(--chrome-mid);
+}
+.bx-alert {
+  border-color: var(--chrome-mid);
+}
+
+/* ----- Controls ----- */
+.bx-btn,
+.bx-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  color: var(--foreground);
+  background: linear-gradient(180deg, oklch(0.27 0 0), oklch(0.19 0 0));
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-os) var(--ease-os),
+    background var(--duration-os) var(--ease-os),
+    transform var(--duration-os) var(--ease-os),
+    opacity var(--duration-os) var(--ease-os);
+}
+.bx-chip {
+  min-height: 2.25rem;
+  padding: 0 0.85rem;
+  background: transparent;
+}
+.bx-btn:hover:not(:disabled),
+.bx-chip:hover:not(:disabled) {
+  border-color: var(--chrome-mid);
+  background: linear-gradient(180deg, oklch(0.31 0 0), oklch(0.22 0 0));
+}
+.bx-btn:active:not(:disabled),
+.bx-chip:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.bx-btn:disabled,
+.bx-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.bx-btn-primary {
+  color: oklch(0.115 0 0);
+  font-weight: 500;
+  border-color: oklch(1 0 0 / 0.92);
+  background: linear-gradient(180deg, oklch(1 0 0) 0%, oklch(0.94 0 0) 46%, oklch(0.99 0 0) 52%, oklch(0.9 0 0) 100%);
+}
+.bx-btn-primary:hover:not(:disabled) {
+  border-color: oklch(1 0 0);
+  background: linear-gradient(180deg, oklch(1 0 0) 0%, oklch(0.96 0 0) 46%, oklch(1 0 0) 52%, oklch(0.93 0 0) 100%);
+}
+.bx-btn-primary:disabled {
+  opacity: 1;
+  color: oklch(0.55 0 0);
+  border-color: oklch(0.32 0 0);
+  background: linear-gradient(180deg, oklch(0.28 0 0), oklch(0.2 0 0));
+  cursor: not-allowed;
+}
+
+.bx-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 9rem;
+  padding: 0.75rem 0.875rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--line-strong);
+}
+.bx-textarea::placeholder {
+  color: var(--muted);
+}
+
+.bx-badge {
+  padding: 0.3rem 0.65rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-strong);
+  border: 1px solid var(--line-strong);
+}
+
+.bx-check {
+  padding: 0 0.45rem;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted-strong);
+  border: 1px solid var(--chrome-mid);
+}
+
+/* Visible monochrome focus: platinum ring, no mint signal or spectrum fringe. */
+.bx-root :focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--chrome-hi);
+}
+.bx-btn:focus-visible,
+.bx-chip:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--chrome-hi);
+}
+.bx-textarea:focus-visible {
+  outline: none;
+  border-color: var(--chrome-hi);
+  background-image: none;
+  background-color: var(--background);
+  box-shadow:
+    0 0 0 3px var(--background),
+    0 0 0 4px var(--chrome-hi);
+}
+
+.bx-bullet {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 0.55em;
+  background: linear-gradient(135deg, oklch(0.98 0 0), oklch(0.55 0 0));
+}
+
+/* ----- Motion ----- */
+.bx-shimmer {
+  background: linear-gradient(90deg, oklch(0.22 0 0) 0%, oklch(0.34 0 0) 50%, oklch(0.22 0 0) 100%);
+  background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bx-shimmer {
+    animation: bx-shimmer 1.6s linear infinite;
+  }
+  .bx-reveal {
+    opacity: 0;
+    transform: translateY(6px);
+    animation: bx-reveal 420ms var(--ease-os) forwards;
+    animation-delay: calc(var(--bx-i, 0) * 90ms);
+  }
+}
+@keyframes bx-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes bx-reveal {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx-btn,
+  .bx-chip,
+  .bx-card,
+  .bx-edge,
+  .bx-textarea {
+    transition: none;
+  }
+  .bx-btn:active,
+  .bx-chip:active {
+    transform: none;
+  }
+}
