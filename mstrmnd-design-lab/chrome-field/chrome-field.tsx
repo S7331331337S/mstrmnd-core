@@ -1,8 +1,14 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ShaderCanvas, type ShaderStatus } from "@/app/_components/shader/shader-canvas";
-import { chromeFieldGlsl, chromeFieldWgsl, type ChromeFieldOptions } from "./chrome-field-source";
+import {
+  chromeFieldGlsl,
+  chromeFieldWgsl,
+  CHROME_FIELD_PARAMS,
+  resolveChromeField,
+  type ChromeFieldOptions,
+} from "./chrome-field-source";
 
 function subscribeReducedMotion(cb: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -25,6 +31,10 @@ function usePrefersReducedMotion() {
  * scene sits underneath for first paint, when WebGL is missing, and as the
  * static `prefers-reduced-motion` fallback. The iframe already caps FPS/DPR and
  * pauses off-screen or in a hidden tab.
+ *
+ * Knob props are live uniforms on one compiled program. Changing a value posts
+ * into the running iframe (`params` / `values`); the source, context, program
+ * and buffers stay alive, so the field does not blank or remount mid-sweep.
  */
 export function ChromeField({
   className = "",
@@ -40,14 +50,17 @@ export function ChromeField({
   const reducedMotion = usePrefersReducedMotion();
   const [status, setStatus] = useState<ShaderStatus>({ state: "loading" });
   const failed = status.state === "error";
-  const wgsl = useMemo(
-    () => chromeFieldWgsl({ blobs, viscosity, speed, specular, dispersion, anchor, mark }),
-    [blobs, viscosity, speed, specular, dispersion, anchor, mark],
+  const resolved = resolveChromeField({ blobs, viscosity, speed, specular, dispersion, anchor, mark });
+  // Bake the first-paint values into the srcdoc so the hero (e.g. anchor={0.35})
+  // does not flash the defaults for a frame. The params list itself stays stable
+  // for the life of the component; later updates go through `values` only.
+  const initial = useRef(resolved);
+  const params = useMemo(
+    () => CHROME_FIELD_PARAMS.map((p) => ({ ...p, value: initial.current[p.key] })),
+    [],
   );
-  const glsl = useMemo(
-    () => chromeFieldGlsl({ blobs, viscosity, speed, specular, dispersion, anchor, mark }),
-    [blobs, viscosity, speed, specular, dispersion, anchor, mark],
-  );
+  const wgsl = useMemo(() => chromeFieldWgsl(), []);
+  const glsl = useMemo(() => chromeFieldGlsl(), []);
   const ready = status.state === "ready" && !failed && !reducedMotion;
   // Don't emit `relative` when the caller asked for `absolute`/`fixed`: Tailwind
   // source order (not class order) would keep `relative` and collapse the box.
@@ -62,6 +75,8 @@ export function ChromeField({
           wgsl={wgsl}
           glsl={glsl}
           uniforms={{ time: true, resolution: true, mouse: pointer }}
+          params={params}
+          values={resolved}
           paused={false}
           fill
           onStatus={setStatus}

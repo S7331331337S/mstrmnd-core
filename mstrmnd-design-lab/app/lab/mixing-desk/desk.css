@@ -13,12 +13,16 @@
     0 0 0 2px var(--background),
     0 0 0 4px var(--chrome-hi);
 }
-/* The knob sets its shadow inline, so the focus ring needs !important to show. */
+/* Offset ring around the whole knob (outside the tick marks), same weight as the
+   fader row's focus box. The cap keeps its drop shadow; the thin double ring is gone. */
+.desk [data-knob]:has([role="slider"]:focus-visible) {
+  outline: 2px solid var(--chrome-hi);
+  outline-offset: 6px;
+  border-radius: 999px;
+}
 .desk [data-knob] [role="slider"]:focus-visible {
-  box-shadow:
-    0 0 0 2px var(--background),
-    0 0 0 4px var(--chrome-hi),
-    0 4px 9px rgba(0, 0, 0, 0.65) !important;
+  box-shadow: 0 4px 9px rgba(0, 0, 0, 0.65) !important;
+  outline: none;
 }
 /* Fader thumbs keep focus on an inner element; ring the whole row. */
 .desk li[data-control]:not(:has([data-knob])):has(:focus-visible) {
@@ -53,7 +57,8 @@
 .desk li[data-agent-owned]:not(:has([data-knob]))::after,
 .desk [data-exact][data-agent-owned]::after {
   opacity: 1;
-  border: 1px dashed var(--chrome-hi);
+  border: 1px solid var(--chrome-hi);
+  box-shadow: 0 0 10px oklch(0.961 0 0 / 0.35);
 }
 .desk [data-agent-owned] [data-knob]::after {
   border-radius: 999px;
@@ -131,4 +136,11 @@
 .desk-btn[data-primary]:hover:not(:disabled) {
   background: var(--chrome-hi);
   color: var(--background);
+}
+
+/* Example prompts fill the empty agent column; they wrap like quoted requests. */
+.desk [data-example-prompts] .desk-btn {
+  white-space: normal;
+  line-height: 1.35;
+  padding: 0.55rem 0.75rem;
 }

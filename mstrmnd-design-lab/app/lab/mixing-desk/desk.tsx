@@ -8,7 +8,7 @@ import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup
 import { ControlPanel } from "@/app/_components/controls";
 import { ChromeField } from "@/chrome-field";
 import { formatNumber, type ControlValues } from "@/lib/controls";
-import { DESK_KEYS, DESK_SPECS, FADERS, KNOBS, SCENES, clampDesk, isDeskKey, type DeskKey, type DeskValues } from "@/lib/lab/desk-controls";
+import { DESK_KEYS, DESK_SPECS, FADERS, KNOBS, SCENES, clampDesk, isDeskKey, type DeskKey } from "@/lib/lab/desk-controls";
 import { MAX_AUTO_STEPS, MAX_USER_MESSAGES, parseDeskTool, type DeskToolOutput } from "@/lib/lab/desk-tools";
 import { deskReducer, initialDesk, touchedKeys } from "@/lib/lab/desk-store";
 
@@ -30,6 +30,12 @@ function subscribeReducedMotion(cb: () => void) {
 }
 const useReducedMotion = () =>
   useSyncExternalStore(subscribeReducedMotion, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
+
+const EXAMPLE_PROMPTS = [
+  "Make it darker and slower, then sweep the specular up",
+  "Make it calmer, then sweep the specular up",
+  "Ease it to the right and raise the specular",
+] as const;
 
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -322,16 +328,21 @@ export function MixingDesk() {
   const [demoRunning, setDemoRunning] = useState(false);
   const [draft, setDraft] = useState("");
   const userCount = chat.messages.filter((m) => m.role === "user").length;
+  const scriptedUserCount = demo.filter((i) => i.kind === "text" && i.role === "user").length;
+  const shownCount = userCount + scriptedUserCount;
   const capped = userCount >= MAX_USER_MESSAGES;
   const busy = chat.status === "submitted" || chat.status === "streaming" || demoRunning;
 
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    const text = draft.trim();
-    if (!text || busy || capped) return;
+  const sendText = (text: string) => {
+    const t = text.trim();
+    if (!t || busy || capped) return;
     turn.current = new AbortController();
     setDraft("");
-    void chat.sendMessage({ text });
+    void chat.sendMessage({ text: t });
+  };
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    sendText(draft);
   };
   const stopAll = () => {
     turn.current?.abort();
@@ -392,18 +403,6 @@ export function MixingDesk() {
     });
   });
 
-  // The shader rebuilds on every option change, so feed it at most ~1.5 times a second.
-  const [shaderV, setShaderV] = useState<DeskValues>(desk.values);
-  const lastShader = useRef(0);
-  useEffect(() => {
-    const since = performance.now() - lastShader.current;
-    const t = setTimeout(() => {
-      lastShader.current = performance.now();
-      setShaderV(desk.values);
-    }, since > 650 ? 120 : 650 - since);
-    return () => clearTimeout(t);
-  }, [desk.values]);
-
   const transcriptEnd = useRef<HTMLDivElement>(null);
   useEffect(() => {
     transcriptEnd.current?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
@@ -414,18 +413,37 @@ export function MixingDesk() {
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* ---------------------------------------------------------- chat */}
-      <section aria-label="Agent chat" className="reading-surface flex min-h-[560px] flex-col border border-line" data-agent-hidden>
+      <section
+        aria-label="Agent chat"
+        className={`reading-surface flex flex-col border border-line ${items.length === 0 ? "self-start" : "min-h-[560px]"}`}
+        data-agent-hidden
+        data-agent-empty={items.length === 0 ? "" : undefined}
+      >
         <header className="flex h-10 items-center justify-between border-b border-line px-3">
           <span className="mono text-[11px] uppercase tracking-[0.16em] text-muted-strong">Agent</span>
-          <span className="mono text-[11px] text-muted" aria-live="polite">
-            {userCount}/{MAX_USER_MESSAGES} messages
+          <span className="mono text-[11px] text-muted" aria-live="polite" data-message-count={shownCount}>
+            {shownCount}/{MAX_USER_MESSAGES} messages
           </span>
         </header>
-        <div className="flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-label="Transcript" aria-live="polite" data-transcript>
+        <div className={`${items.length === 0 ? "" : "flex-1"} space-y-3 overflow-y-auto p-3`} role="log" aria-label="Transcript" aria-live="polite" data-transcript>
           {items.length === 0 && (
-            <div className="space-y-2 text-[13px] leading-relaxed text-muted">
-              <p>Try “make it darker and slower, then sweep the specular up”, or replay the scripted run.</p>
-              <p>Grab a knob while it’s moving and the agent backs off.</p>
+            <div className="space-y-3">
+              <p className="text-[13px] leading-relaxed text-muted">Grab a knob while it’s moving and the agent backs off.</p>
+              <ul className="flex flex-col gap-2" data-example-prompts>
+                {EXAMPLE_PROMPTS.map((prompt) => (
+                  <li key={prompt}>
+                    <button
+                      type="button"
+                      className="desk-btn w-full text-left"
+                      data-example-prompt={prompt}
+                      disabled={busy || capped}
+                      onClick={() => sendText(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {items.map((it) =>
@@ -481,13 +499,13 @@ export function MixingDesk() {
           <ChromeField
             className="h-full w-full"
             pointer={false}
-            blobs={shaderV.blobs}
-            viscosity={shaderV.viscosity}
-            speed={shaderV.speed}
-            specular={shaderV.specular}
-            dispersion={shaderV.dispersion}
-            anchor={shaderV.anchor}
-            mark={shaderV.mark}
+            blobs={desk.values.blobs}
+            viscosity={desk.values.viscosity}
+            speed={desk.values.speed}
+            specular={desk.values.specular}
+            dispersion={desk.values.dispersion}
+            anchor={desk.values.anchor}
+            mark={desk.values.mark}
           />
         </div>
 
