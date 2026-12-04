@@ -4,8 +4,7 @@ Source: https://x.com/aisdk/status/2128583464454942855 (AI SDK steering (experim
 
 An agent drafts a 5-section proposal outline, one section per step. While it runs,
 the visitor can **steer** it (lands at the next step boundary and changes every
-section not yet written) or **queue** a follow-up (runs after the outline is
-finished, in the same run). A timeline marks the step each message landed in.
+section not yet written) or **queue** a follow-up (runs after the current section, in the same run). A timeline marks the step each message landed in.
 
 ## Step 0: the API in the pinned `ai`
 
@@ -16,14 +15,14 @@ clean) — so we keep the pin:
 
 - `experimental_createSteering(): Steering`, passed as `streamText({ experimental_steering })`
 - `Steering.steer(message, { id?, interrupt? }): Promise<SteeringOutcome>` — next step boundary
-- `Steering.queue(message, { id? }): Promise<SteeringOutcome>` — after the current task's final answer
+- A queued follow-up is delivered with `steer()` at the next step boundary, so it runs right after the current section rather than after the whole outline.
 - `SteeringOutcome` = `delivered` (with `stepNumber`) | `not-delivered` (with `reason`)
 - stream part `{ type: "steering-message", id, message, stepNumber }`, emitted before that step's output
 
 Runtime proof: `tests/labs-steer.test.ts` drives the real `streamText` with
 `MockLanguageModelV4` and asserts that a steer sent during step 1 is absent from
 the model's step-1 prompt and present from step 2, and that a queued message
-reaches the model only after the wrap-up answer (step 6), in one run.
+lands in the step after the current section, in one run.
 
 ## Guard rails
 
@@ -50,7 +49,13 @@ live (an internal steer, not counted against the visitor's 3), or as a small
 follow-up call that counts against the daily cap if the run has already finished.
 
 The system prompt forbids inventing metrics, percentages, prices or dates the
-visitor did not give. The model must use a placeholder like `[target TBD]`.
+visitor did not give, and forbids asking clarifying questions mid-run. The model
+must make a reasonable assumption, mark guesses inline as `[TBD]` (or
+`[target TBD]` for a missing figure), keep writing, and list every assumption
+under **Assumptions** at the end. `write_section` is required on every step
+until all planned sections are written, so the model cannot slip into prose
+instead. There is one wrap-up sentence after Assumptions, as the final step.
+
 
 A missed steer (expired or never picked up) is shown in the feed and on the
 timeline. Preview-only test hooks (`x-labs-steer-force-relay` and

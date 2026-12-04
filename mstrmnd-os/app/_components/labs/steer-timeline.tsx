@@ -1,4 +1,4 @@
-import type { MessageKind } from "@/lib/labs/steer/protocol";
+import type { DeliveryVia, MessageKind } from "@/lib/labs/steer/protocol";
 
 export type TimelineStep = { step: number; label: string; state: "done" | "active" };
 export type TimelineMessage = {
@@ -9,11 +9,13 @@ export type TimelineMessage = {
   sentStep?: number;
   landedStep?: number;
   note?: string;
+  via?: DeliveryVia;
 };
 
 const KIND_LABEL: Record<MessageKind, string> = { steer: "Steer", queue: "Queued" };
 
 function Pin({ m }: { m: TimelineMessage }) {
+  const path = m.via ? `via\u00a0${m.via}` : null;
   const where =
     m.status === "landed"
       ? m.sentStep !== undefined && m.landedStep !== undefined
@@ -22,14 +24,18 @@ function Pin({ m }: { m: TimelineMessage }) {
       : m.status === "missed" || m.status === "refused"
         ? (m.note ?? "Not used")
         : m.kind === "queue"
-          ? "Waits until the outline is finished"
+          ? "Lands after this section"
           : "Lands at the next step";
   return (
-    <li className="steer-tl-pin" data-kind={m.kind} data-status={m.status}>
+    <li className="steer-tl-pin" data-kind={m.kind} data-status={m.status} data-via={m.via}>
       <span className="steer-tl-pin-mark" aria-hidden />
       <div className="steer-tl-pin-body">
         <p className="steer-tl-pin-head">
-          <span className="steer-tl-kind">{KIND_LABEL[m.kind]}{m.status === "missed" || m.status === "refused" ? " · Missed" : ""}</span>
+          <span className="steer-tl-kind">
+            {KIND_LABEL[m.kind]}
+            {m.status === "missed" || m.status === "refused" ? " · Missed" : ""}
+            {path ? ` · ${path}` : ""}
+          </span>
           <span className="steer-tl-where">{where}</span>
         </p>
         <p className="steer-tl-text">“{m.text}”</p>
@@ -53,7 +59,11 @@ export function SteerTimeline({
   running: boolean;
 }) {
   const pending = messages.filter((m) => m.status === "sending" || m.status === "waiting");
-  const settled = messages.filter((m) => m.status === "missed" || m.status === "refused");
+  const pinnedMissed = (step: number) =>
+    messages.filter((m) => (m.status === "missed" || m.status === "refused") && (m.sentStep ?? m.landedStep) === step);
+  const leftover = messages.filter(
+    (m) => (m.status === "missed" || m.status === "refused") && m.sentStep === undefined && m.landedStep === undefined,
+  );
   return (
     <nav className="steer-tl" aria-label="Run timeline">
       <p className="steer-eyebrow">Timeline</p>
@@ -61,27 +71,31 @@ export function SteerTimeline({
         <p className="steer-tl-empty">Steps appear here as the agent works.</p>
       ) : (
         <ol className="steer-tl-list">
-          {steps.map((s) => (
-            <li key={s.step} className="steer-tl-group">
-              {messages
-                .filter((m) => m.status === "landed" && m.landedStep === s.step)
-                .map((m) => (
+          {steps.map((s) => {
+            const pins = [
+              ...messages.filter((m) => m.status === "landed" && m.landedStep === s.step),
+              ...pinnedMissed(s.step),
+            ];
+            return (
+              <li key={s.step} className="steer-tl-group">
+                {pins.map((m) => (
                   <ol key={m.id} className="steer-tl-pins">
                     <Pin m={m} />
                   </ol>
                 ))}
-              <div className="steer-tl-step" data-state={s.state} aria-current={s.state === "active" ? "step" : undefined}>
-                <span className="steer-tl-dot" aria-hidden />
-                <span className="steer-tl-num">{String(s.step + 1).padStart(2, "0")}</span>
-                <span className="steer-tl-label">{s.label}</span>
-              </div>
-            </li>
-          ))}
+                <div className="steer-tl-step" data-state={s.state} aria-current={s.state === "active" ? "step" : undefined}>
+                  <span className="steer-tl-dot" aria-hidden />
+                  <span className="steer-tl-num">{String(s.step + 1).padStart(2, "0")}</span>
+                  <span className="steer-tl-label">{s.label}</span>
+                </div>
+              </li>
+            );
+          })}
         </ol>
       )}
-      {(pending.length > 0 || settled.length > 0) && (
+      {(pending.length > 0 || leftover.length > 0) && (
         <ol className="steer-tl-pins steer-tl-pending" aria-label={running ? "Waiting to land" : "Not used"}>
-          {[...pending, ...settled].map((m) => (
+          {[...pending, ...leftover].map((m) => (
             <Pin key={m.id} m={m} />
           ))}
         </ol>

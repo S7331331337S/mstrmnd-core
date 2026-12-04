@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { LIMITS, acceptWrite } from "../lib/labs/steer/protocol";
 import { decideSteer } from "../lib/labs/steer/flag-decision";
 import { isSteerPublicPath } from "../lib/labs/steer/paths";
 import { isPublicPath } from "../lib/proxy-paths";
@@ -27,9 +28,10 @@ const usage = {
   outputTokens: { total: 10, text: 10, reasoning: undefined },
 };
 
-function mockModel(opts: { failAtCall?: number } = {}) {
+function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean } = {}) {
   let call = 0;
   let revise = 0;
+  let writes = 0;
   const model = new MockLanguageModelV4({
     doStream: async (options: LanguageModelV4CallOptions) => {
       const n = call++;
@@ -53,18 +55,48 @@ function mockModel(opts: { failAtCall?: number } = {}) {
           },
           { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
         ];
-      } else if (toolName === "write_section" || options.toolChoice?.type === "tool") {
+      } else if (toolName === "do_followup") {
+        chunks = [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-input-start", id, toolName: "do_followup" },
+          { type: "tool-input-delta", id, delta: `{"text":"Follow-up ${n + 1}."}` },
+          { type: "tool-input-end", id },
+          {
+            type: "tool-call",
+            toolCallId: id,
+            toolName: "do_followup",
+            input: JSON.stringify({ text: `Follow-up ${n + 1}.` }),
+          },
+          { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
+        ];
+      } else if (toolName === "write_assumptions") {
+        chunks = [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-input-start", id, toolName: "write_assumptions" },
+          { type: "tool-input-delta", id, delta: `{"items":["The shop is launching online first."]}` },
+          { type: "tool-input-end", id },
+          {
+            type: "tool-call",
+            toolCallId: id,
+            toolName: "write_assumptions",
+            input: JSON.stringify({ items: ["The shop is launching online first."] }),
+          },
+          { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
+        ];
+      } else if (toolName === "write_section") {
+        const w = ++writes;
+        const title = opts.duplicateFirst && w <= 2 ? "Same Title" : `Section ${w}`;
         chunks = [
           { type: "stream-start", warnings: [] },
           { type: "tool-input-start", id, toolName: "write_section" },
-          { type: "tool-input-delta", id, delta: `{"title":"Section ${n + 1}",` },
+          { type: "tool-input-delta", id, delta: `{"title":"${title}",` },
           { type: "tool-input-delta", id, delta: `"points":["Point A","Point B"]}` },
           { type: "tool-input-end", id },
           {
             type: "tool-call",
             toolCallId: id,
             toolName: "write_section",
-            input: JSON.stringify({ title: `Section ${n + 1}`, points: ["Point A", "Point B"] }),
+            input: JSON.stringify({ title, points: ["Point A", "Point B"] }),
           },
           { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
         ];
@@ -250,6 +282,7 @@ test("steer(): lands at the next step boundary, mid-run, without restarting", as
   const landed = events.find((e) => e.t === "landed");
   assert.ok(landed && landed.t === "landed", "steer landed");
   assert.equal(landed.kind, "steer");
+  assert.equal(landed.via, "direct");
   assert.equal(landed.step, 2, "landed before the third section (step index 2)");
   // The model saw the steer from that step on, and not before.
   const calls = model.doStreamCalls;
@@ -267,7 +300,7 @@ test("steer(): lands at the next step boundary, mid-run, without restarting", as
   assert.equal(localRuns.has(runId), false, "run unregistered at the end");
 });
 
-test("queue(): waits for the agent to finish its task, then the run continues", async () => {
+test("queue(): lands after the current section, then the outline continues", async () => {
   const model = mockModel();
   const runId = "queuerun01";
   let sent = false;
@@ -283,13 +316,16 @@ test("queue(): waits for the agent to finish its task, then the run continues", 
   const landed = events.find((e) => e.t === "landed");
   assert.ok(landed && landed.t === "landed");
   assert.equal(landed.kind, "queue");
-  // 5 section steps (0-4) + wrap-up answer (5); the queued message reaches step 6.
-  assert.equal(landed.step, 6);
+  assert.equal(landed.via, "direct");
+  assert.equal(landed.step, 1, "lands in the step after the current section");
   const calls = model.doStreamCalls;
-  assert.equal(calls.length, 7);
-  assert.equal(calls.slice(0, 6).some((c) => promptText(c).includes(QUEUE)), false);
-  assert.equal(promptText(calls[6]).includes(QUEUE), true);
-  assert.ok(events.some((e) => e.t === "text" && e.step === 6), "follow-up answer streamed");
+  assert.equal(promptText(calls[0]).includes(QUEUE), false);
+  assert.equal(promptText(calls[1]).includes(QUEUE), true);
+  assert.ok(events.some((e) => e.t === "text" && e.step === 1), "follow-up streamed in that step");
+  assert.ok(events.some((e) => e.t === "step" && e.phase === "followup" && e.step === 1));
+  const done = events.find((e) => e.t === "done");
+  assert.ok(done && done.t === "done");
+  assert.equal(done.sections, LIMITS.sections);
 });
 
 test("relay: a steer that reaches another instance is picked up by the run", async () => {
@@ -309,6 +345,7 @@ test("relay: a steer that reaches another instance is picked up by the run", asy
   );
   const landed = events.find((e) => e.t === "landed");
   assert.ok(landed && landed.t === "landed" && landed.kind === "steer");
+  assert.equal(landed.via, "relay");
   assert.equal(await relay.isAlive(runId), false, "alive marker removed at the end");
   assert.equal(await relay.take(runId, 1), null, "message deleted after pickup");
 });
@@ -410,15 +447,20 @@ test("no-log: Labs steer source has no console calls except the fixed error-clas
   }
 });
 
-test("instructions forbid invented figures, and the model call receives that rule", async () => {
+test("instructions forbid invented figures and clarifying questions, and the model call receives those rules", async () => {
   assert.match(INSTRUCTIONS, /\[target TBD\]/);
+  assert.match(INSTRUCTIONS, /\[TBD\]/);
   assert.match(INSTRUCTIONS, /Never invent metrics, percentages, prices, dates/);
+  assert.match(INSTRUCTIONS, /Never ask the user questions/);
+  assert.match(INSTRUCTIONS, /write_assumptions/);
   const model = mockModel();
   const events = await readEvents(startRun({ runId: "instrun001", brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 0 }));
   assert.ok(events.some((e) => e.t === "done"));
   const blob = JSON.stringify(model.doStreamCalls[0]);
   assert.match(blob, /\[target TBD\]/);
   assert.match(blob, /Never invent metrics/);
+  assert.match(blob, /Never ask the user questions/);
+  assert.ok(events.some((e) => e.t === "assumptions"));
 });
 
 test("after a steer lands, earlier sections can be revised in the same run", async () => {
@@ -581,4 +623,50 @@ test("preview hooks are ignored in production even if allowTestHooks is true", a
     if (prev === undefined) delete process.env.VERCEL_ENV;
     else process.env.VERCEL_ENV = prev;
   }
+});
+
+test("acceptWrite: cap and no duplicate titles", () => {
+  const first = acceptWrite("Goals", []);
+  assert.equal(first.ok, true);
+  const titles = first.ok ? [first.title] : [];
+  const dup = acceptWrite("  goals  ", titles);
+  assert.equal(dup.ok, false);
+  if (!dup.ok) assert.equal(dup.reason, "duplicate");
+  const filled = ["A", "B", "C", "D", "E"];
+  const cap = acceptWrite("F", filled, 5);
+  assert.equal(cap.ok, false);
+  if (!cap.ok) assert.equal(cap.reason, "cap");
+});
+
+test("a run writes at most the planned sections, with unique titles, one assumptions list, and one wrap-up at the end", async () => {
+  const model = mockModel();
+  const events = await readEvents(startRun({ runId: "caprun0001", brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 0 }));
+  const done = events.find((e) => e.t === "done");
+  assert.ok(done && done.t === "done");
+  assert.ok(done.sections <= LIMITS.sections);
+  assert.equal(done.sections, LIMITS.sections);
+  const written = events.filter((e) => e.t === "section" && e.done && !e.revised && !e.discarded);
+  assert.equal(written.length, LIMITS.sections);
+  const titles = written.map((e) => (e.t === "section" ? e.title.toLowerCase() : ""));
+  assert.equal(new Set(titles).size, titles.length, "no duplicate titles");
+  const wrapups = events.filter((e) => e.t === "step" && e.phase === "wrapup");
+  assert.equal(wrapups.length, 1, "exactly one wrap-up");
+  const lastStep = Math.max(...events.filter((e) => e.t === "step").map((e) => e.step));
+  assert.equal(wrapups[0] && wrapups[0].t === "step" && wrapups[0].step, lastStep, "wrap-up is the final step");
+  assert.ok(events.some((e) => e.t === "assumptions"));
+  const phases = events.filter((e) => e.t === "step").map((e) => (e.t === "step" ? e.phase : undefined));
+  const wrapIdx = phases.lastIndexOf("wrapup");
+  assert.ok(wrapIdx >= 0 && phases.slice(0, wrapIdx).every((p) => p !== "wrapup"));
+});
+
+test("duplicate section titles are discarded and the run still fills the planned outline", async () => {
+  const model = mockModel({ duplicateFirst: true });
+  const events = await readEvents(startRun({ runId: "duprun0001", brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 0 }));
+  const written = events.filter((e) => e.t === "section" && e.done && !e.revised && !e.discarded);
+  assert.equal(written.length, LIMITS.sections);
+  const titles = written.map((e) => (e.t === "section" ? e.title.toLowerCase() : ""));
+  assert.equal(new Set(titles).size, titles.length);
+  assert.ok(events.some((e) => e.t === "section" && e.discarded));
+  const done = events.find((e) => e.t === "done");
+  assert.ok(done && done.t === "done" && done.sections === LIMITS.sections);
 });

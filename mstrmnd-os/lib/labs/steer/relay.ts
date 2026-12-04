@@ -1,4 +1,4 @@
-import type { MessageKind } from "./protocol";
+import type { DeliveryVia, MessageKind } from "./protocol";
 
 /**
  * How a steer reaches a run that is streaming in another request.
@@ -18,9 +18,9 @@ export type RelayMessage = { id: string; kind: MessageKind; text: string };
 export type DeliverResult = "ok" | "duplicate" | "limit" | "ended";
 
 export interface LiveRun {
-  deliver(msg: RelayMessage & { seq: number }): DeliverResult;
+  deliver(msg: RelayMessage & { seq: number; via?: DeliveryVia }): DeliverResult;
   /** Mark a message as received but not delivered (preview test hook). */
-  miss(msg: RelayMessage & { seq: number }, reason?: string): DeliverResult;
+  miss(msg: RelayMessage & { seq: number; via?: DeliveryVia }, reason?: string): DeliverResult;
   /**
    * Rewrite sections written before the latest steer, in this same run.
    * Does not count against the user's steer/queue limits.

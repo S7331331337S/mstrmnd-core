@@ -22,6 +22,8 @@ export const LIMITS = {
 } as const;
 
 export type MessageKind = "steer" | "queue";
+export type DeliveryVia = "direct" | "relay";
+export type StepPhase = "section" | "revise" | "followup" | "assumptions" | "wrapup";
 
 export const RUN_ID = /^[a-z0-9]{8,40}$/;
 export const MESSAGE_ID = /^[a-z0-9-]{6,40}$/;
@@ -40,18 +42,19 @@ export type Section = { title: string; points: string[] };
 
 export type SteerEvent =
   | { t: "run"; runId: string; model: string; remainingToday: number }
-  | { t: "step"; step: number }
-  | { t: "section"; step: number; index: number; title: string; points: string[]; done: boolean; revised?: boolean }
+  | { t: "step"; step: number; phase?: StepPhase }
+  | { t: "section"; step: number; index: number; title: string; points: string[]; done: boolean; revised?: boolean; discarded?: boolean }
   | { t: "text"; step: number; delta: string }
+  | { t: "assumptions"; step: number; items: string[] }
   /** Sections 0..upToIndex were written before this steer landed. */
   | { t: "stale"; steerId: string; upToIndex: number }
   /** The run is rewriting earlier sections to match the steer. */
   | { t: "revising"; indices: number[] }
   /** The server accepted a message while `step` was running. */
-  | { t: "received"; id: string; kind: MessageKind; step: number }
+  | { t: "received"; id: string; kind: MessageKind; step: number; via?: DeliveryVia }
   /** The message reached the model in `step` (streamed before that step's output). */
-  | { t: "landed"; id: string; kind: MessageKind; step: number }
-  | { t: "missed"; id: string; kind: MessageKind; reason: string }
+  | { t: "landed"; id: string; kind: MessageKind; step: number; via?: DeliveryVia }
+  | { t: "missed"; id: string; kind: MessageKind; reason: string; via?: DeliveryVia }
   | { t: "done"; steps: number; sections: number }
   | { t: "error"; message: string };
 
@@ -73,4 +76,20 @@ export function missedReason(reason: string): string {
     default:
       return "The run didn't pick this up.";
   }
+}
+
+/** Normalize a section title for the no-duplicates check. */
+export const normTitle = (title: string) => title.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** Accept a new outline section only under the planned cap, with a unique title. */
+export function acceptWrite(
+  title: string,
+  titles: readonly string[],
+  cap = LIMITS.sections,
+): { ok: true; title: string } | { ok: false; reason: "cap" | "duplicate" } {
+  if (titles.length >= cap) return { ok: false, reason: "cap" };
+  const key = normTitle(title);
+  if (!key) return { ok: false, reason: "duplicate" };
+  if (titles.some((t) => normTitle(t) === key)) return { ok: false, reason: "duplicate" };
+  return { ok: true, title: title.trim() };
 }

@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { SteerTimeline, type TimelineMessage, type TimelineStep } from "@/app/_components/labs/steer-timeline";
-import { LIMITS, missedReason, type ApiError, type MessageKind, type SteerEvent } from "@/lib/labs/steer/protocol";
+import { LIMITS, missedReason, type ApiError, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "@/lib/labs/steer/protocol";
 
 type Block =
   | { kind: "section"; index: number; step: number; title: string; points: string[]; done: boolean; stale?: boolean; revising?: boolean; revised?: boolean }
   | { kind: "text"; step: number; text: string }
+  | { kind: "assumptions"; step: number; items: string[] }
   | { kind: "marker"; id: string }
   | { kind: "missed"; id: string };
 
@@ -18,6 +19,7 @@ type State = {
   step: number;
   blocks: Block[];
   messages: TimelineMessage[];
+  phases: Partial<Record<number, StepPhase>>;
   error: string | null;
   retryAfter: number | null;
   remainingToday: number | null;
@@ -32,6 +34,7 @@ type Action =
   | { type: "send"; m: TimelineMessage }
   | { type: "refused"; id: string; note: string }
   | { type: "remaining"; n: number }
+  | { type: "via"; id: string; via: DeliveryVia }
   | { type: "reset" };
 
 const initial: State = {
@@ -40,6 +43,7 @@ const initial: State = {
   step: -1,
   blocks: [],
   messages: [],
+  phases: {},
   error: null,
   retryAfter: null,
   remainingToday: null,
@@ -53,8 +57,11 @@ function onEvent(s: State, e: SteerEvent): State {
     case "run":
       return { ...s, status: "running", remainingToday: e.remainingToday };
     case "step":
-      return { ...s, step: Math.max(s.step, e.step) };
+      return { ...s, step: Math.max(s.step, e.step), phases: e.phase ? { ...s.phases, [e.step]: e.phase } : s.phases };
     case "section": {
+      if (e.discarded) {
+        return { ...s, blocks: s.blocks.filter((b) => !(b.kind === "section" && b.index === e.index && !b.revised)) };
+      }
       const i = s.blocks.findIndex((b) => b.kind === "section" && b.index === e.index);
       const prev = i >= 0 && s.blocks[i]!.kind === "section" ? s.blocks[i] : null;
       const prevSec = prev && prev.kind === "section" ? prev : null;
@@ -88,6 +95,12 @@ function onEvent(s: State, e: SteerEvent): State {
           b.kind === "section" && e.indices.includes(b.index) ? { ...b, revising: true } : b,
         ),
       };
+    case "assumptions": {
+      const items = e.items.map((x) => x.trim()).filter(Boolean);
+      const blocks = s.blocks.filter((b) => b.kind !== "assumptions");
+      if (items.length === 0) return { ...s, blocks };
+      return { ...s, blocks: [...blocks, { kind: "assumptions", step: e.step, items }] };
+    }
     case "text": {
       const last = s.blocks.at(-1);
       if (last?.kind === "text" && last.step === e.step) {
@@ -96,19 +109,19 @@ function onEvent(s: State, e: SteerEvent): State {
       return { ...s, blocks: [...s.blocks, { kind: "text", step: e.step, text: e.delta }] };
     }
     case "received":
-      return { ...s, messages: patchMsg(s.messages, e.id, { status: "waiting", sentStep: e.step }) };
+      return { ...s, messages: patchMsg(s.messages, e.id, { status: "waiting", sentStep: e.step, via: e.via }) };
     case "landed": {
       const already = s.blocks.some((b) => b.kind === "marker" && b.id === e.id);
       return {
         ...s,
-        messages: patchMsg(s.messages, e.id, { status: "landed", landedStep: e.step }),
+        messages: patchMsg(s.messages, e.id, { status: "landed", landedStep: e.step, via: e.via }),
         blocks: already ? s.blocks : [...s.blocks, { kind: "marker", id: e.id }],
       };
     }
     case "missed":
       return {
         ...s,
-        messages: patchMsg(s.messages, e.id, { status: "missed", note: missedReason(e.reason) }),
+        messages: patchMsg(s.messages, e.id, { status: "missed", note: missedReason(e.reason), via: e.via }),
         blocks: s.blocks.some((b) => b.kind === "missed" && b.id === e.id) ? s.blocks : [...s.blocks, { kind: "missed", id: e.id }],
       };
     case "done":
@@ -138,6 +151,8 @@ function reducer(s: State, a: Action): State {
       return { ...s, messages: patchMsg(s.messages, a.id, { status: "refused", note: a.note }) };
     case "remaining":
       return { ...s, remainingToday: a.n };
+    case "via":
+      return { ...s, messages: patchMsg(s.messages, a.id, { via: a.via }) };
     case "reset":
       return { ...initial, remainingToday: s.remainingToday };
   }
@@ -283,7 +298,7 @@ export function SteerRun() {
     const seq = ++seqRef.current;
     dispatch({ type: "send", m: { id, kind, text, status: "sending" } });
     if (!raw) setDraft("");
-    setAnnounce(kind === "steer" ? "Steer sent. It lands at the next step." : "Follow-up queued for after the outline.");
+    setAnnounce(kind === "steer" ? "Steer sent. It lands at the next step." : "Follow-up queued for after this section.");
     try {
       const res = await fetch("/api/labs/steer", {
         method: "POST",
@@ -293,6 +308,9 @@ export function SteerRun() {
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as ApiError | null;
         dispatch({ type: "refused", id, note: body?.message ?? "The run didn't take that message." });
+      } else {
+        const body = (await res.json().catch(() => null)) as { via?: DeliveryVia } | null;
+        if (body?.via) dispatch({ type: "via", id, via: body.via });
       }
     } catch {
       dispatch({ type: "refused", id, note: "Couldn't reach the run." });
@@ -341,14 +359,28 @@ export function SteerRun() {
   };
 
   const steps: TimelineStep[] = [];
+  const phaseLabel: Record<StepPhase, string> = {
+    section: "Section",
+    revise: "Update",
+    followup: "Follow-up",
+    assumptions: "Assumptions",
+    wrapup: "Wrap-up",
+  };
   for (let i = 0; i <= s.step; i++) {
+    const phase = s.phases[i];
     const section = s.blocks.find((b) => b.kind === "section" && b.step === i);
     const label =
-      section?.kind === "section"
+      phase === "section" && section?.kind === "section"
         ? section.title || `Section ${section.index + 1}`
-        : s.messages.some((m) => m.kind === "queue" && m.landedStep === i)
-          ? "Follow-up"
-          : "Wrap-up";
+        : phase
+          ? phaseLabel[phase]
+          : section?.kind === "section"
+            ? section.title || `Section ${section.index + 1}`
+            : s.messages.some((m) => m.kind === "queue" && m.landedStep === i)
+              ? "Follow-up"
+              : s.blocks.some((b) => b.kind === "assumptions" && b.step === i)
+                ? "Assumptions"
+                : "Wrap-up";
     steps.push({ step: i, label, state: i === s.step && running ? "active" : "done" });
   }
 
@@ -419,7 +451,7 @@ export function SteerRun() {
               <span className="steer-how-n">2</span> <strong>Steer</strong> changes everything it hasn&apos;t written yet, from the next step.
             </li>
             <li>
-              <span className="steer-how-n">3</span> <strong>Queue</strong> a follow-up and it runs once the outline is done.
+              <span className="steer-how-n">3</span> <strong>Queue</strong> a follow-up and it runs once the current section is done.
             </li>
           </ol>
         </section>
@@ -490,11 +522,26 @@ export function SteerRun() {
                     </div>
                   );
                 }
-                return (
-                  <p key={`t-${b.step}`} className="steer-text">
-                    {b.text}
-                  </p>
-                );
+                if (b.kind === "assumptions") {
+                  return (
+                    <section key={`ass-${b.step}`} className="steer-assumptions">
+                      <h3 className="steer-assumptions-title">Assumptions</h3>
+                      <ul>
+                        {b.items.map((item, i) => (
+                          <li key={i}>{item}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                }
+                if (b.kind === "text") {
+                  return (
+                    <p key={`t-${b.step}`} className="steer-text">
+                      {b.text}
+                    </p>
+                  );
+                }
+                return null;
               })}
             </div>
 
