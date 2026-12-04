@@ -17,8 +17,8 @@ export const LIMITS = {
   sections: 5,
   /** Hard ceiling on sections, including ones a follow-up asks for. */
   maxSections: 7,
-  /** Hard ceiling on model calls (steps) per run. */
-  maxSteps: 10,
+  /** Hard ceiling on model calls (steps) per run, including revisions. */
+  maxSteps: 12,
 } as const;
 
 export type MessageKind = "steer" | "queue";
@@ -41,8 +41,12 @@ export type Section = { title: string; points: string[] };
 export type SteerEvent =
   | { t: "run"; runId: string; model: string; remainingToday: number }
   | { t: "step"; step: number }
-  | { t: "section"; step: number; index: number; title: string; points: string[]; done: boolean }
+  | { t: "section"; step: number; index: number; title: string; points: string[]; done: boolean; revised?: boolean }
   | { t: "text"; step: number; delta: string }
+  /** Sections 0..upToIndex were written before this steer landed. */
+  | { t: "stale"; steerId: string; upToIndex: number }
+  /** The run is rewriting earlier sections to match the steer. */
+  | { t: "revising"; indices: number[] }
   /** The server accepted a message while `step` was running. */
   | { t: "received"; id: string; kind: MessageKind; step: number }
   /** The message reached the model in `step` (streamed before that step's output). */
@@ -64,6 +68,8 @@ export function missedReason(reason: string): string {
       return "The run was stopped.";
     case "error":
       return "The run hit an error first.";
+    case "expired":
+      return "This message expired before the run could use it.";
     default:
       return "The run didn't pick this up.";
   }

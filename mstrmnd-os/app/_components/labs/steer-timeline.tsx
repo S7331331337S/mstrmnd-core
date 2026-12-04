@@ -17,7 +17,7 @@ function Pin({ m }: { m: TimelineMessage }) {
   const where =
     m.status === "landed"
       ? m.sentStep !== undefined && m.landedStep !== undefined
-        ? `Sent during step ${m.sentStep + 1}, landed before step ${m.landedStep + 1}`
+        ? `Sent during step\u00a0${m.sentStep + 1}, landed before step\u00a0${m.landedStep + 1}`
         : "Landed"
       : m.status === "missed" || m.status === "refused"
         ? (m.note ?? "Not used")
@@ -29,7 +29,7 @@ function Pin({ m }: { m: TimelineMessage }) {
       <span className="steer-tl-pin-mark" aria-hidden />
       <div className="steer-tl-pin-body">
         <p className="steer-tl-pin-head">
-          <span className="steer-tl-kind">{KIND_LABEL[m.kind]}</span>
+          <span className="steer-tl-kind">{KIND_LABEL[m.kind]}{m.status === "missed" || m.status === "refused" ? " · Missed" : ""}</span>
           <span className="steer-tl-where">{where}</span>
         </p>
         <p className="steer-tl-text">“{m.text}”</p>

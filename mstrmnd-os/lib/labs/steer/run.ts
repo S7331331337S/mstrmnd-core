@@ -45,20 +45,30 @@ export const INSTRUCTIONS = `You are MSTRMND's proposal agent. Draft a client pr
 Write exactly one section per write_section call, in order, ${LIMITS.sections} sections in total.
 Each section has a short title (max 6 words) and 2 to 4 concrete bullet points (max 18 words each). No filler.
 The user may send a new instruction while you work. Apply it to every section you have not written yet, and make the change obvious in the next section.
-Never rewrite or repeat a section you already wrote.`;
+Do not rewrite a section you already wrote unless you are asked to, in which case call revise_section for that section only.
+Never invent metrics, percentages, prices, dates or other figures unless the user stated them. If a number is needed and was not given, write a placeholder like [target TBD].`;
 
-const WRAP_UP = `All ${LIMITS.sections} sections are written. If the latest user message asks for more work, do it (call write_section for any new section). Otherwise reply with one sentence that sums up the outline.`;
+const WRAP_UP = `All ${LIMITS.sections} sections are written. If the latest user message asks for more work, do it (call write_section for any new section). Otherwise reply with one sentence that sums up the outline. Still never invent figures; use [target TBD] when a number was not given.`;
+
+const REVISE_HINT = `Rewrite each earlier section that was written before the user's latest instruction, so it matches that instruction. Call revise_section once for each of those sections, in order, using the existing 1-based index. Do not add new sections and do not skip any. Never invent figures; use [target TBD] when a number was not given.`;
+
+const REVISE_STEER = "Please revise each section you wrote before my last instruction so it matches that instruction. Call revise_section once per earlier section, in order. Do not add new sections.";
 
 const sectionInput = z.object({
   title: z.string().max(80),
   points: z.array(z.string().max(240)).min(1).max(5),
 });
 
+const reviseInput = sectionInput.extend({
+  index: z.number().int().min(1).max(LIMITS.maxSections),
+});
+
 const asSection = (v: unknown) => {
-  const o = (typeof v === "object" && v !== null ? v : {}) as { title?: unknown; points?: unknown };
+  const o = (typeof v === "object" && v !== null ? v : {}) as { title?: unknown; points?: unknown; index?: unknown };
   return {
     title: typeof o.title === "string" ? o.title.slice(0, 80) : "",
     points: Array.isArray(o.points) ? o.points.filter((p): p is string => typeof p === "string").slice(0, 5) : [],
+    index: typeof o.index === "number" && Number.isFinite(o.index) ? Math.trunc(o.index) : undefined,
   };
 };
 
@@ -69,6 +79,26 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
   });
 
+const sectionTools = (paceMs: number, signal: AbortSignal, onWrite: () => void) => ({
+  write_section: tool({
+    description: "Write the next section of the proposal outline.",
+    inputSchema: sectionInput,
+    execute: async () => {
+      onWrite();
+      await sleep(paceMs, signal);
+      return { ok: true };
+    },
+  }),
+  revise_section: tool({
+    description: "Rewrite one section that was written before the latest steer, so it matches that instruction. index is the 1-based section number.",
+    inputSchema: reviseInput,
+    execute: async ({ index }) => {
+      await sleep(paceMs, signal);
+      return { ok: true, revised: index };
+    },
+  }),
+});
+
 export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   const steering = createSteering();
@@ -76,6 +106,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
   const signals = [abort.signal, AbortSignal.timeout(o.timeoutMs ?? 55_000)];
   if (o.abortSignal) signals.push(o.abortSignal);
   const signal = AbortSignal.any(signals);
+  const paceMs = o.paceMs ?? 1500;
 
   let closed = false;
   let ended = false;
@@ -85,6 +116,9 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
   const kinds = new Map<string, MessageKind>();
   const landed = new Set<string>();
   const counts = { steer: 0, queue: 0 };
+  let staleUntil = -1;
+  let reviseQueue: number[] = [];
+  let revising = false;
 
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const emit = (e: SteerEvent) => {
@@ -100,23 +134,52 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
     if (!kind || landed.has(id)) return;
     landed.add(id);
     emit({ t: "landed", id, kind, step: at });
+    if (kind === "steer" && sectionCount > 0) {
+      staleUntil = sectionCount - 1;
+      emit({ t: "stale", steerId: id, upToIndex: staleUntil });
+    }
+  };
+
+  const accept = (msg: { id: string; seq: number; kind: MessageKind }, limitCheck: boolean): DeliverResult | "go" => {
+    if (ended) return "ended";
+    if (kinds.has(msg.id) || msg.seq < nextSeq) return "duplicate";
+    if (limitCheck) {
+      const limit = msg.kind === "steer" ? LIMITS.steersPerRun : LIMITS.queuedPerRun;
+      if (counts[msg.kind] >= limit) return "limit";
+      counts[msg.kind] += 1;
+    }
+    nextSeq = Math.max(nextSeq, msg.seq + 1);
+    kinds.set(msg.id, msg.kind);
+    emit({ t: "received", id: msg.id, kind: msg.kind, step: Math.max(0, step) });
+    return "go";
   };
 
   const live: LiveRun = {
     deliver(msg): DeliverResult {
-      if (ended) return "ended";
-      if (kinds.has(msg.id) || msg.seq < nextSeq) return "duplicate";
-      const limit = msg.kind === "steer" ? LIMITS.steersPerRun : LIMITS.queuedPerRun;
-      if (counts[msg.kind] >= limit) return "limit";
-      counts[msg.kind] += 1;
-      nextSeq = Math.max(nextSeq, msg.seq + 1);
-      kinds.set(msg.id, msg.kind);
-      emit({ t: "received", id: msg.id, kind: msg.kind, step: Math.max(0, step) });
+      const r = accept(msg, true);
+      if (r !== "go") return r;
       const send = msg.kind === "steer" ? steering.steer(msg.text, { id: msg.id }) : steering.queue(msg.text, { id: msg.id });
       void send.then((outcome) => {
         if (outcome.type === "delivered") markLanded(msg.id, outcome.stepNumber);
         else emit({ t: "missed", id: msg.id, kind: msg.kind, reason: outcome.reason });
       });
+      return "ok";
+    },
+    miss(msg, reason = "expired"): DeliverResult {
+      const r = accept(msg, true);
+      if (r !== "go") return r;
+      emit({ t: "missed", id: msg.id, kind: msg.kind, reason });
+      return "ok";
+    },
+    requestRevise() {
+      if (ended) return "ended";
+      if (revising || reviseQueue.length > 0) return "busy";
+      if (staleUntil < 0) return "none";
+      reviseQueue = Array.from({ length: staleUntil + 1 }, (_, i) => i);
+      revising = true;
+      emit({ t: "revising", indices: [...reviseQueue] });
+      const id = `rev${Date.now().toString(36)}`.slice(0, 40);
+      void steering.steer(REVISE_STEER, { id });
       return "ok";
     },
   };
@@ -148,25 +211,20 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
         model: o.model,
         instructions: INSTRUCTIONS,
         prompt: o.brief,
-        tools: {
-          write_section: tool({
-            description: "Write the next section of the proposal outline.",
-            inputSchema: sectionInput,
-            execute: async () => {
-              sectionCount += 1;
-              await sleep(o.paceMs ?? 1500, signal);
-              return { ok: true, sectionsWritten: sectionCount };
-            },
-          }),
-        },
+        tools: sectionTools(paceMs, signal, () => {
+          sectionCount += 1;
+        }),
         prepareStep: ({ steps }) => {
           const written = steps.reduce(
             (n, s) => n + s.toolCalls.filter((c) => c.toolName === "write_section").length,
             0,
           );
-          if (written < LIMITS.sections) return { toolChoice: { type: "tool", toolName: "write_section" } };
-          if (written >= LIMITS.maxSections) return { toolChoice: "none", instructions: `${INSTRUCTIONS}\n${WRAP_UP}` };
-          return { toolChoice: "auto", instructions: `${INSTRUCTIONS}\n${WRAP_UP}` };
+          if (reviseQueue.length > 0) {
+            return { toolChoice: { type: "tool" as const, toolName: "revise_section" }, instructions: `${INSTRUCTIONS}\n${REVISE_HINT}` };
+          }
+          if (written < LIMITS.sections) return { toolChoice: { type: "tool" as const, toolName: "write_section" } };
+          if (written >= LIMITS.maxSections) return { toolChoice: "none" as const, instructions: `${INSTRUCTIONS}\n${WRAP_UP}` };
+          return { toolChoice: "auto" as const, instructions: `${INSTRUCTIONS}\n${WRAP_UP}` };
         },
         stopWhen: isStepCount(LIMITS.maxSteps),
         maxOutputTokens: 700,
@@ -179,14 +237,25 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
         providerOptions: o.providerOptions as never,
       });
 
-      const inputs = new Map<string, { index: number; text: string }>();
+      type Open = { index: number; text: string; revised: boolean };
+      const inputs = new Map<string, Open>();
       let sectionIndex = -1;
-      const openSection = (id: string) => {
+      const openWrite = (id: string): Open => {
         let s = inputs.get(id);
         if (!s) {
           sectionIndex += 1;
-          s = { index: sectionIndex, text: "" };
+          s = { index: sectionIndex, text: "", revised: false };
           inputs.set(id, s);
+        }
+        return s;
+      };
+      const openRevise = (id: string, index: number): Open => {
+        let s = inputs.get(id);
+        if (!s) {
+          s = { index, text: "", revised: true };
+          inputs.set(id, s);
+        } else if (index >= 0) {
+          s.index = index;
         }
         return s;
       };
@@ -202,8 +271,11 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             break;
           case "tool-input-start":
             if (part.toolName === "write_section") {
-              const s = openSection(part.id);
+              const s = openWrite(part.id);
               emit({ t: "section", step, index: s.index, title: "", points: [], done: false });
+            } else if (part.toolName === "revise_section") {
+              const s = openRevise(part.id, reviseQueue[0] ?? 0);
+              emit({ t: "section", step, index: s.index, title: "", points: [], done: false, revised: true });
             }
             break;
           case "tool-input-delta": {
@@ -211,13 +283,26 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             if (!s) break;
             s.text += part.delta;
             const { value } = await parsePartialJson(s.text);
-            emit({ t: "section", step, index: s.index, ...asSection(value), done: false });
+            const parsed = asSection(value);
+            if (s.revised && parsed.index && parsed.index >= 1) s.index = parsed.index - 1;
+            emit({ t: "section", step, index: s.index, title: parsed.title, points: parsed.points, done: false, revised: s.revised || undefined });
             break;
           }
           case "tool-call":
             if (part.toolName === "write_section") {
-              const s = openSection(part.toolCallId);
-              emit({ t: "section", step, index: s.index, ...asSection(part.input), done: true });
+              const s = openWrite(part.toolCallId);
+              const parsed = asSection(part.input);
+              emit({ t: "section", step, index: s.index, title: parsed.title, points: parsed.points, done: true });
+            } else if (part.toolName === "revise_section") {
+              const parsed = asSection(part.input);
+              const index = parsed.index && parsed.index >= 1 ? parsed.index - 1 : (inputs.get(part.toolCallId)?.index ?? 0);
+              openRevise(part.toolCallId, index);
+              reviseQueue = reviseQueue.filter((i) => i !== index);
+              if (reviseQueue.length === 0) {
+                revising = false;
+                staleUntil = -1;
+              }
+              emit({ t: "section", step, index, title: parsed.title, points: parsed.points, done: true, revised: true });
             }
             break;
           case "text-delta":
@@ -227,7 +312,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             throw part.error;
         }
       }
-      emit({ t: "done", steps: step + 1, sections: sectionIndex + 1 });
+      emit({ t: "done", steps: step + 1, sections: Math.max(sectionIndex + 1, sectionCount) });
     } catch (e) {
       const clientGone = abort.signal.aborted || (o.abortSignal?.aborted ?? false);
       if (!clientGone) {
@@ -244,6 +329,141 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
       if (poll) clearInterval(poll);
       localRuns.delete(o.runId);
       await o.relay?.end(o.runId).catch(() => undefined);
+      if (!closed) {
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
+      }
+    }
+  };
+
+  return new ReadableStream<Uint8Array>({
+    start(c) {
+      controller = c;
+      void run();
+    },
+    cancel() {
+      closed = true;
+      abort.abort();
+    },
+  });
+}
+
+export type ReviseFollowUp = {
+  runId: string;
+  brief: string;
+  steer: string;
+  sections: Array<{ index: number; title: string; points: string[] }>;
+  model: LanguageModel;
+  modelId: string;
+  remainingToday: number;
+  paceMs?: number;
+  abortSignal?: AbortSignal;
+  timeoutMs?: number;
+  logError?: (kind: string) => void;
+  providerOptions?: Record<string, Record<string, unknown>>;
+};
+
+/**
+ * A short follow-up call, used when the original run has already finished.
+ * Rewrites only the earlier sections against the steered brief. Counts as a
+ * new cap unit at the handler, not here.
+ */
+export function startReviseFollowUp(o: ReviseFollowUp): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const abort = new AbortController();
+  const signals = [abort.signal, AbortSignal.timeout(o.timeoutMs ?? 40_000)];
+  if (o.abortSignal) signals.push(o.abortSignal);
+  const signal = AbortSignal.any(signals);
+  const paceMs = o.paceMs ?? 800;
+  const pending = o.sections.map((s) => s.index).filter((i) => i >= 0);
+  const listed = o.sections
+    .map((s) => `Section ${s.index + 1}: ${s.title}\n${s.points.map((p) => `- ${p}`).join("\n")}`)
+    .join("\n\n");
+
+  let closed = false;
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const emit = (e: SteerEvent) => {
+    if (closed) return;
+    try {
+      controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
+    } catch {
+      closed = true;
+    }
+  };
+
+  const run = async () => {
+    let step = -1;
+    try {
+      emit({ t: "run", runId: o.runId, model: o.modelId, remainingToday: o.remainingToday });
+      emit({ t: "revising", indices: [...pending] });
+      const result = streamText({
+        model: o.model,
+        instructions: `${INSTRUCTIONS}\n${REVISE_HINT}`,
+        prompt: `Brief:\n${o.brief}\n\nLatest instruction:\n${o.steer}\n\nRewrite every section below so it matches the latest instruction. Call revise_section once for each, using the given index.\n\n${listed}`,
+        tools: sectionTools(paceMs, signal, () => undefined),
+        prepareStep: () =>
+          pending.length > 0
+            ? { toolChoice: { type: "tool" as const, toolName: "revise_section" } }
+            : { toolChoice: "none" as const },
+        stopWhen: isStepCount(Math.max(pending.length + 1, 2)),
+        maxOutputTokens: 700,
+        maxRetries: 1,
+        abortSignal: signal,
+        onError: () => undefined,
+        providerOptions: o.providerOptions as never,
+      });
+
+      const inputs = new Map<string, { index: number; text: string }>();
+      for await (const part of result.fullStream) {
+        switch (part.type) {
+          case "start-step":
+            step += 1;
+            emit({ t: "step", step });
+            break;
+          case "tool-input-start":
+            if (part.toolName === "revise_section") {
+              inputs.set(part.id, { index: pending[0] ?? 0, text: "" });
+              emit({ t: "section", step, index: pending[0] ?? 0, title: "", points: [], done: false, revised: true });
+            }
+            break;
+          case "tool-input-delta": {
+            const s = inputs.get(part.id);
+            if (!s) break;
+            s.text += part.delta;
+            const parsed = asSection((await parsePartialJson(s.text)).value);
+            if (parsed.index && parsed.index >= 1) s.index = parsed.index - 1;
+            emit({ t: "section", step, index: s.index, title: parsed.title, points: parsed.points, done: false, revised: true });
+            break;
+          }
+          case "tool-call":
+            if (part.toolName === "revise_section") {
+              const parsed = asSection(part.input);
+              const index = parsed.index && parsed.index >= 1 ? parsed.index - 1 : (inputs.get(part.toolCallId)?.index ?? 0);
+              pending.splice(pending.indexOf(index), 1);
+              emit({ t: "section", step, index, title: parsed.title, points: parsed.points, done: true, revised: true });
+            }
+            break;
+          case "error":
+            throw part.error;
+        }
+      }
+      emit({ t: "done", steps: step + 1, sections: o.sections.length });
+    } catch (e) {
+      const clientGone = abort.signal.aborted || (o.abortSignal?.aborted ?? false);
+      if (!clientGone) {
+        o.logError?.(e instanceof Error ? e.name : "UnknownError");
+        emit({
+          t: "error",
+          message: signal.aborted
+            ? "The update took too long and was stopped. Try again."
+            : "Couldn't update the earlier sections. Try again in a moment.",
+        });
+      }
+    } finally {
       if (!closed) {
         closed = true;
         try {

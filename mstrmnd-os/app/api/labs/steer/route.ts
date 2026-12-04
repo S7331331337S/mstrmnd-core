@@ -30,6 +30,7 @@ function getDeps(): Deps {
     providerOptions: { gateway: { models: FALLBACKS } },
     // A handle per call: one built at module scope may not see other instances' writes.
     relay: keyValueRelay(() => getCache({ namespace: "labs-steer" })),
+    allowTestHooks: () => process.env.VERCEL_ENV !== "production",
     logError: (kind) => console.warn(`[labs/steer] failed: ${kind}`),
   };
   return deps;

@@ -19,6 +19,13 @@ export type DeliverResult = "ok" | "duplicate" | "limit" | "ended";
 
 export interface LiveRun {
   deliver(msg: RelayMessage & { seq: number }): DeliverResult;
+  /** Mark a message as received but not delivered (preview test hook). */
+  miss(msg: RelayMessage & { seq: number }, reason?: string): DeliverResult;
+  /**
+   * Rewrite sections written before the latest steer, in this same run.
+   * Does not count against the user's steer/queue limits.
+   */
+  requestRevise(): "ok" | "none" | "busy" | "ended";
 }
 
 export interface Relay {

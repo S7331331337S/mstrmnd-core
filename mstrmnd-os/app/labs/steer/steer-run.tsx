@@ -5,9 +5,10 @@ import { SteerTimeline, type TimelineMessage, type TimelineStep } from "@/app/_c
 import { LIMITS, missedReason, type ApiError, type MessageKind, type SteerEvent } from "@/lib/labs/steer/protocol";
 
 type Block =
-  | { kind: "section"; index: number; step: number; title: string; points: string[]; done: boolean }
+  | { kind: "section"; index: number; step: number; title: string; points: string[]; done: boolean; stale?: boolean; revising?: boolean; revised?: boolean }
   | { kind: "text"; step: number; text: string }
-  | { kind: "marker"; id: string };
+  | { kind: "marker"; id: string }
+  | { kind: "missed"; id: string };
 
 type Status = "idle" | "starting" | "running" | "done" | "error" | "capped";
 
@@ -52,15 +53,41 @@ function onEvent(s: State, e: SteerEvent): State {
     case "run":
       return { ...s, status: "running", remainingToday: e.remainingToday };
     case "step":
-      return { ...s, step: e.step };
+      return { ...s, step: Math.max(s.step, e.step) };
     case "section": {
       const i = s.blocks.findIndex((b) => b.kind === "section" && b.index === e.index);
-      const block: Block = { kind: "section", index: e.index, step: e.step, title: e.title, points: e.points, done: e.done };
+      const prev = i >= 0 && s.blocks[i]!.kind === "section" ? s.blocks[i] : null;
+      const prevSec = prev && prev.kind === "section" ? prev : null;
+      const block: Block = {
+        kind: "section",
+        index: e.index,
+        step: e.revised ? (prevSec?.step ?? e.step) : e.step,
+        title: e.title || prevSec?.title || "",
+        points: e.points.length ? e.points : prevSec?.points ?? [],
+        done: e.done,
+        stale: e.revised && e.done ? false : e.revised ? false : (prevSec?.stale ?? false),
+        revising: !!(e.revised && !e.done),
+        revised: !!(e.revised && e.done) || (!e.revised && (prevSec?.revised ?? false)),
+      };
       if (i < 0) return { ...s, blocks: [...s.blocks, block] };
       const blocks = s.blocks.slice();
       blocks[i] = block;
       return { ...s, blocks };
     }
+    case "stale":
+      return {
+        ...s,
+        blocks: s.blocks.map((b) =>
+          b.kind === "section" && b.index <= e.upToIndex && !b.revised ? { ...b, stale: true } : b,
+        ),
+      };
+    case "revising":
+      return {
+        ...s,
+        blocks: s.blocks.map((b) =>
+          b.kind === "section" && e.indices.includes(b.index) ? { ...b, revising: true } : b,
+        ),
+      };
     case "text": {
       const last = s.blocks.at(-1);
       if (last?.kind === "text" && last.step === e.step) {
@@ -79,7 +106,11 @@ function onEvent(s: State, e: SteerEvent): State {
       };
     }
     case "missed":
-      return { ...s, messages: patchMsg(s.messages, e.id, { status: "missed", note: missedReason(e.reason) }) };
+      return {
+        ...s,
+        messages: patchMsg(s.messages, e.id, { status: "missed", note: missedReason(e.reason) }),
+        blocks: s.blocks.some((b) => b.kind === "missed" && b.id === e.id) ? s.blocks : [...s.blocks, { kind: "missed", id: e.id }],
+      };
     case "done":
       return { ...s, status: "done" };
     case "error":
@@ -127,6 +158,54 @@ function hoursUntil(seconds: number) {
   const h = Math.floor(seconds / 3600);
   const m = Math.max(1, Math.round((seconds % 3600) / 60));
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+
+async function consumeSteerStream(
+  res: Response,
+  ctrl: AbortController,
+  dispatch: (a: Action) => void,
+  setAnnounce: (msg: string) => void,
+  onFinish: "ended" | "none" = "ended",
+) {
+  if (!res.body) {
+    if (onFinish === "ended" && !ctrl.signal.aborted) dispatch({ type: "ended" });
+    return;
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let nl: number;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line) continue;
+        try {
+          const e = JSON.parse(line) as SteerEvent;
+          dispatch({ type: "event", e });
+          if (e.t === "landed") {
+            setAnnounce(
+              e.kind === "steer" ? `Steer landed before step ${e.step + 1}.` : `Queued follow-up started at step ${e.step + 1}.`,
+            );
+          }
+          if (e.t === "missed") setAnnounce(e.kind === "steer" ? "That steer was missed." : "That queued follow-up was missed.");
+          if (e.t === "stale") setAnnounce("Earlier sections were written before the steer.");
+          if (e.t === "revising") setAnnounce("Updating earlier sections to match the steer.");
+          if (e.t === "done") setAnnounce("The run finished.");
+          if (e.t === "error") setAnnounce(e.message);
+        } catch {
+          /* skip a malformed line */
+        }
+      }
+    }
+  } catch {
+    /* stream cut; handled by `ended` */
+  }
+  if (onFinish === "ended" && !ctrl.signal.aborted) dispatch({ type: "ended" });
 }
 
 export function SteerRun() {
@@ -185,33 +264,7 @@ export function SteerRun() {
       }
       return;
     }
-    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buf = "";
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += value;
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) >= 0) {
-          const line = buf.slice(0, nl).trim();
-          buf = buf.slice(nl + 1);
-          if (!line) continue;
-          try {
-            const e = JSON.parse(line) as SteerEvent;
-            dispatch({ type: "event", e });
-            if (e.t === "landed") setAnnounce(e.kind === "steer" ? `Steer landed before step ${e.step + 1}.` : `Queued follow-up started at step ${e.step + 1}.`);
-            if (e.t === "done") setAnnounce("The run finished.");
-            if (e.t === "error") setAnnounce(e.message);
-          } catch {
-            /* skip a malformed line */
-          }
-        }
-      }
-    } catch {
-      /* stream cut; handled by `ended` */
-    }
-    if (!ctrl.signal.aborted) dispatch({ type: "ended" });
+    await consumeSteerStream(res, ctrl, dispatch, setAnnounce);
   }, [brief]);
 
   const stop = () => {
@@ -245,6 +298,46 @@ export function SteerRun() {
       dispatch({ type: "refused", id, note: "Couldn't reach the run." });
     }
     draftRef.current?.focus();
+  };
+
+  const updateEarlier = async () => {
+    if (!s.runId) return;
+    const stale = s.blocks.filter((b): b is Extract<Block, { kind: "section" }> => b.kind === "section" && !!b.stale);
+    if (stale.length === 0) return;
+    const lastSteer = [...s.messages].reverse().find((m) => m.kind === "steer" && m.status === "landed");
+    setAnnounce("Updating earlier sections to match the steer.");
+    const ctrl = abortRef.current ?? new AbortController();
+    try {
+      const res = await fetch("/api/labs/steer", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...affinity(s.runId) },
+        body: JSON.stringify({
+          action: "revise",
+          runId: s.runId,
+          brief,
+          steer: lastSteer?.text ?? "",
+          sections: stale.map((b) => ({ index: b.index, title: b.title, points: b.points })),
+        }),
+        signal: ctrl.signal,
+      });
+      if (res.status === 202) return;
+      if (!res.ok || !res.body) {
+        const body = (await res.json().catch(() => null)) as ApiError | null;
+        if (res.status === 429) {
+          dispatch({
+            type: "capped",
+            message: body?.message ?? "Today's demo runs are used up.",
+            retryAfter: Number(res.headers.get("retry-after")) || 3600,
+          });
+        } else {
+          dispatch({ type: "fail", message: body?.message ?? "Couldn't update the earlier sections. Try again." });
+        }
+        return;
+      }
+      await consumeSteerStream(res, ctrl, dispatch, setAnnounce, "none");
+    } catch {
+      if (!ctrl.signal.aborted) dispatch({ type: "fail", message: "Couldn't update the earlier sections. Try again." });
+    }
   };
 
   const steps: TimelineStep[] = [];
@@ -363,8 +456,16 @@ export function SteerRun() {
                   );
                 }
                 if (b.kind === "section") {
+                  const tag = b.revising ? "Updating to match the steer" : b.revised ? "Updated to match the steer" : b.stale ? "Written before steer" : null;
                   return (
-                    <article key={`s-${b.index}`} className="steer-section" data-done={b.done}>
+                    <article
+                      key={`s-${b.index}`}
+                      className="steer-section"
+                      data-done={b.done}
+                      data-stale={b.stale ? "true" : undefined}
+                      data-revised={b.revised ? "true" : undefined}
+                      data-revising={b.revising ? "true" : undefined}
+                    >
                       <p className="steer-section-n">{String(b.index + 1).padStart(2, "0")}</p>
                       <div>
                         <h3 className="steer-section-title">{b.title || "\u00a0"}</h3>
@@ -373,8 +474,20 @@ export function SteerRun() {
                             <li key={i}>{p}</li>
                           ))}
                         </ul>
+                        {tag ? <p className="steer-section-tag">{tag}</p> : null}
                       </div>
                     </article>
+                  );
+                }
+                if (b.kind === "missed") {
+                  const m = msgById.get(b.id);
+                  return (
+                    <div key={`miss-${b.id}`} className="steer-missed" role="status">
+                      <p className="steer-missed-label">{m?.kind === "queue" ? "Queued follow-up missed" : "Steer missed"}</p>
+                      <p className="steer-missed-body">
+                        {m ? `“${m.text}” — ${m.note ?? "The run didn't pick this up."}` : "The run didn't pick this up."}
+                      </p>
+                    </div>
                   );
                 }
                 return (
@@ -391,6 +504,32 @@ export function SteerRun() {
                 <p className="steer-state-body">{s.error}</p>
               </div>
             ) : null}
+
+            {(() => {
+              const stale = s.blocks.filter((b): b is Extract<Block, { kind: "section" }> => b.kind === "section" && !!b.stale);
+              const revising = s.blocks.some((b) => b.kind === "section" && b.revising);
+              if (stale.length === 0 && !revising) return null;
+              const n = stale.length || s.blocks.filter((b) => b.kind === "section" && b.revising).length;
+              return (
+                <div className="steer-revise-bar">
+                  <p>
+                    {revising
+                      ? "Updating earlier sections so they match the steer."
+                      : n === 1
+                        ? "1 section was written before the steer."
+                        : `${n} sections were written before the steer.`}
+                  </p>
+                  <button
+                    type="button"
+                    className="steer-btn steer-btn-primary"
+                    onClick={() => void updateEarlier()}
+                    disabled={revising || stale.length === 0}
+                  >
+                    Update earlier sections
+                  </button>
+                </div>
+              );
+            })()}
 
             {running || s.status === "starting" ? (
               <form

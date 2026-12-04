@@ -1,6 +1,6 @@
 # Labs: Steerable Agent Run (`/labs/steer`) — preview only
 
-Source: https://x.com/aisdk/status/2128583464454942855 (AI SDK 7.1: steering, queue).
+Source: https://x.com/aisdk/status/2128583464454942855 (AI SDK steering (experimental)).
 
 An agent drafts a 5-section proposal outline, one section per step. While it runs,
 the visitor can **steer** it (lands at the next step boundary and changes every
@@ -9,9 +9,10 @@ finished, in the same run). A timeline marks the step each message landed in.
 
 ## Step 0: the API in the pinned `ai`
 
-`mstrmnd-os` resolves `ai@7.0.181` (lockfile). Its steering API is byte-for-byte
-identical to `ai@7.1.0` (`region src/generate-text/steering.d.ts`, 134 lines,
-`diff` clean), so no bump was needed:
+`mstrmnd-os` resolves `ai@7.0.181` (lockfile). Steering is still
+`experimental_createSteering` in both 7.0.181 and 7.1.0 — the type definitions
+are identical (`region src/generate-text/steering.d.ts`, 134 lines, `diff`
+clean) — so we keep the pin:
 
 - `experimental_createSteering(): Steering`, passed as `streamText({ experimental_steering })`
 - `Steering.steer(message, { id?, interrupt? }): Promise<SteeringOutcome>` — next step boundary
@@ -29,7 +30,7 @@ reaches the model only after the wrap-up answer (step 6), in one run.
 - Flag `labs-steer` (Flags SDK): on in preview/dev, **always off in production** (page and API 404).
 - `proxy.ts` exempts only `/labs/steer` and `/api/labs/steer` from sign-in, and only when `VERCEL_ENV !== "production"`.
 - In-memory daily cap (30 runs globally, 6 per client per instance), checked before any model call; 429 + `Retry-After`.
-- Per run: 3 steers, 2 queued follow-ups, 10 model steps, 700 output tokens per step, 55 s timeout.
+- Per run: 3 steers, 2 queued follow-ups, 12 model steps, 700 output tokens per step, 55 s timeout.
 - Model: `google/gemini-2.5-flash` via AI Gateway with the project's OIDC token (fallback `openai/gpt-oss-120b`). No API key, no new env.
 - No database reads or writes. No sign-in. The brief, steers and model output are never logged
   (the SDK's default `onError`, which prints full errors, is replaced with a no-op; only an error class name is logged).
@@ -41,3 +42,18 @@ The page sends `x-vercel-affinity-id: labs-steer-<runId>` on both so Vercel can
 route them to the same instance (direct delivery). If a steer still lands
 elsewhere, it is parked in the Vercel Runtime Cache under the run id and
 sequence number (TTL 120 s, deleted on pickup) and the run polls for it.
+
+If a steer lands after some sections are already written, those earlier sections
+are tagged "written before steer". An **Update earlier sections** button rewrites
+just those sections against the steered brief — in the same run when it is still
+live (an internal steer, not counted against the visitor's 3), or as a small
+follow-up call that counts against the daily cap if the run has already finished.
+
+The system prompt forbids inventing metrics, percentages, prices or dates the
+visitor did not give. The model must use a placeholder like `[target TBD]`.
+
+A missed steer (expired or never picked up) is shown in the feed and on the
+timeline. Preview-only test hooks (`x-labs-steer-force-relay` and
+`x-labs-steer-force-missed`, disabled when `VERCEL_ENV` is production) can force
+the cross-instance relay path or the missed state so we can prove delivery.
+

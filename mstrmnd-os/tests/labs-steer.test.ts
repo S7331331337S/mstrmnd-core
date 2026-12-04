@@ -8,7 +8,7 @@ import { isSteerPublicPath } from "../lib/labs/steer/paths";
 import { isPublicPath } from "../lib/proxy-paths";
 import { createDailyCap, secondsToUtcMidnight } from "../lib/labs/steer/daily-cap";
 import { keyValueRelay, localRuns, memoryKeyValue } from "../lib/labs/steer/relay";
-import { startRun } from "../lib/labs/steer/run";
+import { INSTRUCTIONS, startRun } from "../lib/labs/steer/run";
 import { handleGet, handlePost, type Deps } from "../lib/labs/steer/handle";
 import type { SteerEvent } from "../lib/labs/steer/protocol";
 
@@ -29,34 +29,54 @@ const usage = {
 
 function mockModel(opts: { failAtCall?: number } = {}) {
   let call = 0;
+  let revise = 0;
   const model = new MockLanguageModelV4({
     doStream: async (options: LanguageModelV4CallOptions) => {
       const n = call++;
       if (opts.failAtCall === n) throw new Error(`provider exploded while reading: ${BRIEF}`);
-      const forced = options.toolChoice?.type === "tool";
+      const toolName = options.toolChoice?.type === "tool" ? options.toolChoice.toolName : undefined;
       const id = `call-${n}`;
-      const chunks: LanguageModelV4StreamPart[] = forced
-        ? [
-            { type: "stream-start", warnings: [] },
-            { type: "tool-input-start", id, toolName: "write_section" },
-            { type: "tool-input-delta", id, delta: `{"title":"Section ${n + 1}",` },
-            { type: "tool-input-delta", id, delta: `"points":["Point A","Point B"]}` },
-            { type: "tool-input-end", id },
-            {
-              type: "tool-call",
-              toolCallId: id,
-              toolName: "write_section",
-              input: JSON.stringify({ title: `Section ${n + 1}`, points: ["Point A", "Point B"] }),
-            },
-            { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
-          ]
-        : [
-            { type: "stream-start", warnings: [] },
-            { type: "text-start", id: `t${n}` },
-            { type: "text-delta", id: `t${n}`, delta: `Answer ${n + 1}.` },
-            { type: "text-end", id: `t${n}` },
-            { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
-          ];
+      let chunks: LanguageModelV4StreamPart[];
+      if (toolName === "revise_section") {
+        const idx = ++revise;
+        chunks = [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-input-start", id, toolName: "revise_section" },
+          { type: "tool-input-delta", id, delta: `{"index":${idx},"title":"Revised ${idx}",` },
+          { type: "tool-input-delta", id, delta: `"points":["Plant shop point"]}` },
+          { type: "tool-input-end", id },
+          {
+            type: "tool-call",
+            toolCallId: id,
+            toolName: "revise_section",
+            input: JSON.stringify({ index: idx, title: `Revised ${idx}`, points: ["Plant shop point"] }),
+          },
+          { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
+        ];
+      } else if (toolName === "write_section" || options.toolChoice?.type === "tool") {
+        chunks = [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-input-start", id, toolName: "write_section" },
+          { type: "tool-input-delta", id, delta: `{"title":"Section ${n + 1}",` },
+          { type: "tool-input-delta", id, delta: `"points":["Point A","Point B"]}` },
+          { type: "tool-input-end", id },
+          {
+            type: "tool-call",
+            toolCallId: id,
+            toolName: "write_section",
+            input: JSON.stringify({ title: `Section ${n + 1}`, points: ["Point A", "Point B"] }),
+          },
+          { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
+        ];
+      } else {
+        chunks = [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: `t${n}` },
+          { type: "text-delta", id: `t${n}`, delta: `Answer ${n + 1}.` },
+          { type: "text-end", id: `t${n}` },
+          { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+        ];
+      }
       return { stream: simulateReadableStream({ chunks, chunkDelayInMs: 5 }) };
     },
   });
@@ -387,5 +407,178 @@ test("no-log: Labs steer source has no console calls except the fixed error-clas
     const src = readFileSync(f, "utf8");
     const calls = src.match(/console\.\w+\([^)]*\)/g) ?? [];
     for (const c of calls) assert.equal(c, "console.warn(`[labs/steer] failed: ${kind}`)", `${f}: ${c}`);
+  }
+});
+
+test("instructions forbid invented figures, and the model call receives that rule", async () => {
+  assert.match(INSTRUCTIONS, /\[target TBD\]/);
+  assert.match(INSTRUCTIONS, /Never invent metrics, percentages, prices, dates/);
+  const model = mockModel();
+  const events = await readEvents(startRun({ runId: "instrun001", brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 0 }));
+  assert.ok(events.some((e) => e.t === "done"));
+  const blob = JSON.stringify(model.doStreamCalls[0]);
+  assert.match(blob, /\[target TBD\]/);
+  assert.match(blob, /Never invent metrics/);
+});
+
+test("after a steer lands, earlier sections can be revised in the same run", async () => {
+  const model = mockModel();
+  const runId = "reviserun01";
+  let steered = false;
+  let revised = false;
+  const events = await readEvents(
+    startRun({ runId, brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 30 }),
+    (e) => {
+      if (!steered && e.t === "section" && e.index === 1 && e.done) {
+        steered = true;
+        assert.equal(localRuns.get(runId)!.deliver({ id: "msg-rev-steer", seq: 1, kind: "steer", text: STEER }), "ok");
+      }
+      if (!revised && e.t === "stale") {
+        revised = true;
+        assert.equal(e.upToIndex, 1);
+        assert.equal(localRuns.get(runId)!.requestRevise(), "ok");
+      }
+    },
+  );
+  assert.ok(events.some((e) => e.t === "stale" && e.upToIndex === 1));
+  assert.ok(events.some((e) => e.t === "revising" && e.indices[0] === 0 && e.indices[1] === 1));
+  const revisedSections = events.filter((e) => e.t === "section" && e.revised && e.done);
+  assert.equal(revisedSections.length, 2);
+  assert.deepEqual(revisedSections.map((e) => e.t === "section" && e.index), [0, 1]);
+  assert.ok(events.some((e) => e.t === "done"));
+});
+
+test("revise follow-up after the run ends counts against the cap and never runs when the cap is hit", async () => {
+  const cap = createDailyCap({ globalLimit: 1, clientLimit: 1 });
+  const deps: Deps = { enabled: () => true, cap, model: () => mockModel(), modelId: () => "m", paceMs: 0 };
+  const start = await handlePost(
+    new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "followup01", brief: BRIEF }) }),
+    deps,
+  );
+  assert.equal(start.status, 200);
+  await readEvents(start.body!);
+  const again = await handlePost(
+    new Request("https://x.test/api/labs/steer", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "revise",
+        runId: "followup01",
+        brief: BRIEF,
+        steer: STEER,
+        sections: [{ index: 0, title: "Old", points: ["A"] }],
+      }),
+    }),
+    deps,
+  );
+  assert.equal(again.status, 429);
+  assert.ok(Number(again.headers.get("retry-after")) >= 60);
+});
+
+test("preview hook: force-relay delivers via the relay and the steer still lands", async () => {
+  const { keyValueRelay: kvRelay, memoryKeyValue } = await import("../lib/labs/steer/relay");
+  const relay = kvRelay(((store) => () => store)(memoryKeyValue()));
+  const deps: Deps = {
+    enabled: () => true,
+    cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
+    model: () => mockModel(),
+    modelId: () => "m",
+    paceMs: 80,
+    relay,
+    relayPollMs: 20,
+    allowTestHooks: () => true,
+  };
+  const start = await handlePost(
+    new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "forcerelay1", brief: BRIEF }) }),
+    deps,
+  );
+  let via: string | undefined;
+  const events = await readEvents(start.body!, async (e) => {
+    if (via || e.t !== "section" || !e.done) return;
+    const res = await handlePost(
+      new Request("https://x.test/api/labs/steer", {
+        method: "POST",
+        headers: { "x-labs-steer-force-relay": "1" },
+        body: JSON.stringify({ action: "message", runId: "forcerelay1", id: "msg-force-relay", seq: 1, kind: "steer", text: STEER }),
+      }),
+      deps,
+    );
+    assert.equal(res.status, 202);
+    via = ((await res.json()) as { via: string }).via;
+  });
+  assert.equal(via, "relay");
+  assert.ok(events.some((e) => e.t === "landed" && e.id === "msg-force-relay"));
+});
+
+test("preview hook: force-missed marks the steer missed without delivering it", async () => {
+  const deps: Deps = {
+    enabled: () => true,
+    cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
+    model: () => mockModel(),
+    modelId: () => "m",
+    paceMs: 60,
+    allowTestHooks: () => true,
+  };
+  const start = await handlePost(
+    new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "forcemiss01", brief: BRIEF }) }),
+    deps,
+  );
+  let missedStatus: number | undefined;
+  const events = await readEvents(start.body!, async (e) => {
+    if (missedStatus !== undefined || e.t !== "section" || !e.done) return;
+    const res = await handlePost(
+      new Request("https://x.test/api/labs/steer", {
+        method: "POST",
+        headers: { "x-labs-steer-force-missed": "1" },
+        body: JSON.stringify({ action: "message", runId: "forcemiss01", id: "msg-force-miss", seq: 1, kind: "steer", text: STEER }),
+      }),
+      deps,
+    );
+    missedStatus = res.status;
+    const body = (await res.json()) as { missed?: boolean };
+    assert.equal(body.missed, true);
+  });
+  assert.equal(missedStatus, 202);
+  const missed = events.find((e) => e.t === "missed" && e.id === "msg-force-miss");
+  assert.ok(missed && missed.t === "missed");
+  assert.equal(missed.reason, "expired");
+  assert.equal(events.some((e) => e.t === "landed" && e.id === "msg-force-miss"), false);
+});
+
+test("preview hooks are ignored in production even if allowTestHooks is true", async () => {
+  const prev = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = "production";
+  try {
+    const deps: Deps = {
+      enabled: () => true,
+      cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
+      model: () => mockModel(),
+      modelId: () => "m",
+      paceMs: 40,
+      allowTestHooks: () => true,
+    };
+    const start = await handlePost(
+      new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "prodhook01", brief: BRIEF }) }),
+      deps,
+    );
+    let via: string | undefined;
+    const events = await readEvents(start.body!, async (e) => {
+      if (via || e.t !== "section" || !e.done) return;
+      const res = await handlePost(
+        new Request("https://x.test/api/labs/steer", {
+          method: "POST",
+          headers: { "x-labs-steer-force-relay": "1", "x-labs-steer-force-missed": "1" },
+          body: JSON.stringify({ action: "message", runId: "prodhook01", id: "msg-prod-hook", seq: 1, kind: "steer", text: STEER }),
+        }),
+        deps,
+      );
+      const body = (await res.json()) as { via?: string; missed?: boolean };
+      via = body.via;
+      assert.equal(body.missed, undefined);
+    });
+    assert.equal(via, "direct");
+    assert.ok(events.some((e) => e.t === "landed" && e.id === "msg-prod-hook"));
+  } finally {
+    if (prev === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = prev;
   }
 });

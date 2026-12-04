@@ -485,12 +485,22 @@
 }
 .steer-tl-pin[data-status="missed"],
 .steer-tl-pin[data-status="refused"] {
-  opacity: 0.8;
+  opacity: 1;
 }
 .steer-tl-pin[data-status="missed"] .steer-tl-pin-mark,
 .steer-tl-pin[data-status="refused"] .steer-tl-pin-mark {
   background: transparent;
-  border-color: var(--muted);
+  border-color: var(--muted-strong);
+  transform: none;
+  border-radius: 0;
+}
+.steer-tl-pin[data-status="missed"] .steer-tl-kind,
+.steer-tl-pin[data-status="refused"] .steer-tl-kind {
+  color: var(--muted-strong);
+}
+.steer-tl-pin[data-status="missed"] .steer-tl-pin-body,
+.steer-tl-pin[data-status="refused"] .steer-tl-pin-body {
+  border-style: dashed;
 }
 .steer-tl-pin-body {
   border: 1px solid var(--line-strong);
@@ -509,6 +519,9 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--foreground);
+}
+.steer-tl-where {
+  white-space: nowrap;
 }
 .steer-tl-text {
   margin-top: 0.2rem;
@@ -540,4 +553,58 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+.steer-section[data-stale="true"] {
+  opacity: 0.7;
+}
+.steer-section-tag {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-strong);
+  border: 1px solid var(--line-strong);
+  padding: 0.15rem 0.4rem;
+}
+.steer-section[data-revised="true"] {
+  opacity: 1;
+  border-color: var(--chrome-mid);
+}
+.steer-section[data-revising="true"] .steer-section-tag {
+  color: var(--foreground);
+}
+.steer-revise-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+.steer-revise-bar p {
+  font-size: 13.5px;
+  color: var(--muted-strong);
+  max-width: 36rem;
+}
+.steer-missed {
+  padding: 0.7rem 0.9rem;
+  border: 1px dashed var(--chrome-mid);
+  background: var(--background);
+}
+.steer-missed-label {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--foreground);
+}
+.steer-missed-body {
+  margin-top: 0.25rem;
+  font-size: 13.5px;
+  color: var(--muted-strong);
 }
