@@ -28,7 +28,7 @@ lands in the step after the current section, in one run.
 
 - Flag `labs-steer` (Flags SDK): on in preview/dev, **always off in production** (page and API 404).
 - `proxy.ts` exempts only `/labs/steer` and `/api/labs/steer` from sign-in, and only when `VERCEL_ENV !== "production"`.
-- In-memory daily cap (30 runs globally, 6 per client per instance), checked before any model call; 429 + `Retry-After`.
+- In-memory daily cap (40 runs globally, 20 per client per instance), checked before any model call; 429 + `Retry-After`.
 - Per run: 3 steers, 2 queued follow-ups, 12 model steps, 700 output tokens per step, 170 s timeout (route maxDuration 180 s, enough for five sections plus a follow-up, Assumptions, and wrap-up).
 - Model: `google/gemini-2.5-flash` via AI Gateway with the project's OIDC token (fallback `openai/gpt-oss-120b`). No API key, no new env.
 - No database reads or writes. No sign-in. The brief, steers and model output are never logged

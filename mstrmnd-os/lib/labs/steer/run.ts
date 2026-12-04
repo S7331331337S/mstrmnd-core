@@ -288,7 +288,6 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
         tools: sectionTools(paceMs, signal, (title) => ensureAccepted(title)),
         prepareStep: () => {
           if (pendingQueueWork) {
-            pendingQueueWork = false;
             nextPhase = "followup";
             return { toolChoice: { type: "tool" as const, toolName: "do_followup" }, instructions: `${INSTRUCTIONS}\n${QUEUE_HINT}` };
           }
@@ -314,7 +313,11 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             // Stop only after write_wrapup has completed. Keeping a tool active
             // avoids providers rejecting the step because the history still
             // contains tool results and toolChoice none would strip tools.
-            return !!last?.toolCalls.some((c) => c.toolName === "write_wrapup");
+            return (
+              assumptionsDone &&
+              acceptedTitles.length >= LIMITS.sections &&
+              !!last?.toolCalls.some((c) => c.toolName === "write_wrapup")
+            );
           },
         ],
         maxOutputTokens: 700,
@@ -395,6 +398,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           }
           case "tool-call":
             if (part.toolName === "do_followup" || part.toolName === "write_wrapup") {
+              if (part.toolName === "do_followup") pendingQueueWork = false;
               const text = typeof (part.input as { text?: unknown })?.text === "string" ? (part.input as { text: string }).text : "";
               const already = followupEmitted.get(part.toolCallId) ?? 0;
               if (text.slice(already)) emit({ t: "text", step, delta: text.slice(already) });
@@ -414,8 +418,10 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
               const items = Array.isArray(raw.items)
                 ? raw.items.filter((x): x is string => typeof x === "string").slice(0, 8)
                 : [];
-              assumptionsDone = true;
-              emit({ t: "assumptions", step, items });
+              if (acceptedTitles.length >= LIMITS.sections) {
+                assumptionsDone = true;
+                emit({ t: "assumptions", step, items });
+              }
             } else if (part.toolName === "revise_section") {
               const parsed = asSection(part.input);
               const index = parsed.index && parsed.index >= 1 ? parsed.index - 1 : (inputs.get(part.toolCallId)?.index ?? 0);

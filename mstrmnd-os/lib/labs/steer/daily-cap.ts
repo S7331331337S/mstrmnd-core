@@ -19,7 +19,7 @@ export type CapResult =
 
 export type CapOptions = { globalLimit: number; clientLimit: number; now?: () => Date };
 
-export const DEFAULT_CAP = { globalLimit: 30, clientLimit: 6 } as const;
+export const DEFAULT_CAP = { globalLimit: 40, clientLimit: 20 } as const;
 
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
