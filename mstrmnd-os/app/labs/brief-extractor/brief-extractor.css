@@ -7,15 +7,7 @@
 
 .bx-root {
   --bx-fringe: 0;
-  --bx-edge: linear-gradient(
-    115deg,
-    oklch(0.98 0 0 / 0.08) 0%,
-    oklch(0.98 0 0 / 0.62) 16%,
-    oklch(0.62 0 0 / 0.18) 38%,
-    oklch(0.98 0 0 / 0.4) 60%,
-    oklch(0.5 0 0 / 0.1) 82%,
-    oklch(0.9 0 0 / 0.3) 100%
-  );
+  --bx-edge: var(--silver-linear);
   background:
     radial-gradient(ellipse 70% 38% at 50% -8%, oklch(0.34 0 0 / 0.55), transparent 70%),
     radial-gradient(ellipse 40% 30% at 90% 8%, oklch(0.26 0 0 / 0.5), transparent 70%),
@@ -174,11 +166,37 @@
 }
 
 .bx-check {
-  padding: 0 0.4rem;
-  font-size: 10px;
+  padding: 0 0.45rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
-  color: var(--warn);
-  border: 1px solid currentColor;
+  color: var(--muted-strong);
+  border: 1px solid var(--chrome-mid);
+}
+
+/* Visible monochrome focus: platinum ring, no mint signal or spectrum fringe. */
+.bx-root :focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--chrome-hi);
+}
+.bx-btn:focus-visible,
+.bx-chip:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--chrome-hi);
+}
+.bx-textarea:focus-visible {
+  outline: none;
+  border-color: var(--chrome-hi);
+  background-image: none;
+  background-color: var(--background);
+  box-shadow:
+    0 0 0 3px var(--background),
+    0 0 0 4px var(--chrome-hi);
 }
 
 .bx-bullet {
@@ -220,7 +238,8 @@
   .bx-btn,
   .bx-chip,
   .bx-card,
-  .bx-edge {
+  .bx-edge,
+  .bx-textarea {
     transition: none;
   }
   .bx-btn:active,
