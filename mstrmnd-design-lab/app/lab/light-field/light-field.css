@@ -182,3 +182,39 @@
 [data-lab="light-field"] [data-knob][data-active] .knob-ring {
   filter: drop-shadow(0 0 10px oklch(0.96 0 0 / 0.55));
 }
+
+/* The controls dock fills the column under the hide/show chip and must
+   fit a 1280×800 lab window (748px under the 52px nav) without clipping
+   the footer or scrolling the Presets label off-screen. */
+.lf-dock {
+  max-height: calc(100dvh - 52px - 1.5rem);
+}
+.lf-panel-body { padding: 1.25rem; }
+.lf-panel-footer { padding: 0.75rem 1.25rem; }
+.lf-panel-status { min-height: 1.25rem; }
+.lf-controls { gap: 1.25rem; }
+.lf-slider-stack { gap: 1rem; }
+.lf-presets {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -0.15rem -0.15rem 0;
+  padding: 0.15rem 0.15rem 0.5rem;
+  background: color-mix(in oklch, var(--background) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+@media (max-height: 850px) {
+  .lf-panel-body { padding: 0.75rem 0.9rem; }
+  .lf-panel-footer { padding: 0.5rem 0.9rem; }
+  .lf-panel-footer .chrome-fill,
+  .lf-panel-footer .lf-chip { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+  .lf-panel-status { min-height: 0; margin-top: 0.35rem; }
+  .lf-controls { gap: 0.65rem; }
+  .lf-slider-stack { gap: 0.55rem; }
+  .lf-knob-grid { gap: 0.25rem 0.4rem; }
+  .lf-hint { font-size: 10px; line-height: 1.25; }
+  .lf-ui-option { height: 28px; }
+  .lf-presets { padding-bottom: 0.35rem; }
+}

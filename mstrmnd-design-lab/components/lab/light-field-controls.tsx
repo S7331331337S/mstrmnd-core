@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { Knob } from "@/app/_components/controls/knob";
 import type { ControlSpec } from "@/lib/controls";
 import {
@@ -39,13 +39,27 @@ function formatValue(k: ParamKey, v: number): string {
   return PARAM_META[k].step >= 1 ? String(Math.round(v)) : v.toFixed(2);
 }
 
+/** Shorter knobs and tighter stacking when the 800px-tall lab viewport is in play. */
+function useCompactPanel() {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-height: 850px)");
+    const upd = () => setCompact(mq.matches);
+    upd();
+    mq.addEventListener("change", upd);
+    return () => mq.removeEventListener("change", upd);
+  }, []);
+  return compact;
+}
+
 /** Presets, a Sliders / Knobs toggle, and either hardware knobs or range sliders. */
 export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) {
   const uid = useId();
   const active = matchPreset(params);
+  const compact = useCompactPanel();
   return (
-    <div className="flex flex-col gap-5">
-      <div role="group" aria-labelledby={`${uid}-presets`}>
+    <div className="lf-controls flex flex-col">
+      <div role="group" aria-labelledby={`${uid}-presets`} className="lf-presets">
         <div id={`${uid}-presets`} className="mono text-[11px] uppercase tracking-[0.18em] text-muted-strong">
           Presets
         </div>
@@ -94,7 +108,7 @@ export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) 
                   value={params[k]}
                   onChange={(v) => onChange({ ...params, [k]: v })}
                   tone={i % 2 === 0 ? "chrome" : "obsidian"}
-                  size={52}
+                  size={compact ? 40 : 52}
                 />
                 <label htmlFor={id} className="text-center text-[12px] leading-tight text-foreground">
                   {m.label}
@@ -110,7 +124,7 @@ export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) 
           })}
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="lf-slider-stack flex flex-col">
           {PARAM_KEYS.map((k: ParamKey) => {
             const m = PARAM_META[k];
             const id = `${uid}-${k}`;

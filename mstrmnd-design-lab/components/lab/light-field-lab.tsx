@@ -130,10 +130,10 @@ export function LightFieldLab({
         )}
       </div>
 
-      <div className="absolute inset-x-3 bottom-3 z-10 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-4 sm:w-[380px]">
+      <div className="lf-dock absolute inset-x-3 bottom-3 z-10 flex min-h-0 flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-4 sm:w-[380px]">
         <button
           type="button"
-          className="chip pressable lf-chip lf-panel"
+          className="chip pressable lf-chip lf-panel shrink-0"
           aria-expanded={open}
           aria-controls={`${uid}-panel`}
           onClick={() => setOpen((v) => !v)}
@@ -144,13 +144,12 @@ export function LightFieldLab({
           id={`${uid}-panel`}
           aria-label="Light field controls"
           hidden={!open}
-          className="lf-panel prism-card flex w-full min-h-0 flex-col border border-line-strong sm:max-h-full"
-          style={{ maxHeight: "min(78dvh, 100%)" }}
+          className="lf-panel prism-card flex w-full min-h-0 flex-1 flex-col overflow-hidden border border-line-strong"
         >
-          <div className="min-h-0 flex-1 overflow-y-auto p-5">
+          <div className="lf-panel-body min-h-0 flex-1 overflow-y-auto">
             <LightFieldControls params={params} onChange={setParams} ui={ui} onUiChange={changeUi} />
           </div>
-          <div className="shrink-0 border-t border-line-strong px-5 py-3">
+          <div className="lf-panel-footer shrink-0 border-t border-line-strong">
             <div className="flex flex-col gap-2">
               <button type="button" className="chrome-fill pressable px-4 py-2.5 text-[13px] font-medium" onClick={copyComponent}>
                 Copy as component
@@ -159,7 +158,7 @@ export function LightFieldLab({
                 Copy link to this look
               </button>
             </div>
-            <p role="status" aria-live="polite" className="mt-3 min-h-[1.25rem] text-[12px] text-muted-strong">
+            <p role="status" aria-live="polite" className="lf-panel-status mt-2 text-[12px] text-muted-strong">
               {message}
             </p>
             {manualCode !== null && (
