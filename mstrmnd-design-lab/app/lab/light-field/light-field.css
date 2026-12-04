@@ -1,0 +1,220 @@
+/* Light field lab (liquid chrome via the shared ChromeField shader): range inputs with a visible track, thumb and focus ring.
+   The design layer's generic `input:focus-visible` paints a prism border, which
+   does not suit a range input, so these rules override it on `.lf-range`. */
+
+.lf-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  border: 0;
+  border-radius: 0;
+}
+.lf-range:hover:not(:disabled):not(:focus-visible) { border-color: transparent; }
+.lf-range::-webkit-slider-runnable-track {
+  height: 3px;
+  background: linear-gradient(90deg, var(--chrome) var(--lf-fill, 50%), var(--surface-3) var(--lf-fill, 50%));
+}
+.lf-range::-moz-range-track { height: 3px; background: var(--surface-3); }
+.lf-range::-moz-range-progress { height: 3px; background: var(--chrome); }
+.lf-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  border: 1px solid var(--chrome-hi);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--background);
+  transition: transform var(--duration-os) var(--ease-os), box-shadow var(--duration-os) var(--ease-os);
+}
+.lf-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--chrome-hi);
+  background: var(--surface);
+}
+.lf-range:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.lf-range:active::-webkit-slider-thumb { transform: scale(0.94); }
+
+.lf-range:focus-visible,
+.lf-range:focus {
+  outline: none;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+.lf-range:focus-visible::-webkit-slider-thumb {
+  background: var(--chrome-hi);
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--signal),
+    0 0 14px color-mix(in oklch, var(--signal) 45%, transparent);
+}
+.lf-range:focus-visible::-moz-range-thumb {
+  background: var(--chrome-hi);
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--signal);
+}
+
+/* The whole row also lights its hairline while its slider has keyboard focus. */
+.lf-row {
+  padding: 2px 0;
+  border-bottom: 1px solid transparent;
+}
+.lf-row:has(.lf-range:focus-visible) { border-bottom-color: var(--signal); }
+
+.lf-chip:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+.lf-panel {
+  background: color-mix(in oklch, var(--background) 92%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* Soft dark pool behind overlay copy so it holds AA over any film frame. */
+.lf-copy-scrim {
+  background: radial-gradient(
+    ellipse 70% 90% at 12% 18%,
+    oklch(0.10 0 0 / 0.94) 0%,
+    oklch(0.10 0 0 / 0.84) 48%,
+    transparent 80%
+  );
+}
+
+
+/* Monochrome mercury fallback (no-WebGL2 and first paint). */
+.lf-fallback {
+  background:
+    radial-gradient(ellipse 38% 28% at 26% 24%, #d4d4d6aa, transparent 58%),
+    radial-gradient(ellipse 30% 24% at 72% 58%, #8a8a8e77, transparent 58%),
+    radial-gradient(ellipse 48% 36% at 48% 86%, #161618, transparent 70%),
+    #050505;
+}
+
+/* Sliders / Knobs segmented toggle. */
+.lf-ui-toggle {
+  display: flex;
+  gap: 1px;
+  border: 1px solid var(--line, currentColor);
+  background: var(--line, currentColor);
+}
+.lf-ui-option {
+  flex: 1;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  background: var(--surface);
+  color: var(--muted);
+  border: 0;
+}
+.lf-ui-option[aria-checked="true"] {
+  background: var(--surface-3);
+  color: var(--foreground);
+}
+.lf-ui-option:hover { color: var(--foreground); }
+.lf-ui-option:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.lf-knob-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  justify-items: center;
+}
+.lf-knob-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+}
+.lf-knob-cell label { cursor: pointer; }
+
+.lf-knob-cell:has([role="slider"]:focus-visible) {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+
+/* Hint text must hold WCAG AA against the panel (text-muted over the
+   translucent field does not). muted-strong on the opaque panel does. */
+.lf-hint {
+  color: var(--muted-strong);
+}
+
+/* Everything on this page stays monochrome: focus rings use platinum, not the
+   teal signal, and the hardware knob's lit ticks and obsidian indicator (inline
+   teal from the shared knob) are recoloured to platinum without forking it. */
+[data-lab="light-field"] {
+  --signal: var(--chrome-hi);
+}
+[data-lab="light-field"] [data-knob] [style*="oklch(0.86 0.12 170"] {
+  background: oklch(0.92 0 0) !important;
+  box-shadow: none !important;
+}
+[data-lab="light-field"] [data-knob] [role="slider"] [style*="oklch(0.86 0.12 170"] {
+  box-shadow: 0 0 6px oklch(0.92 0 0 / 0.55) !important;
+}
+[data-lab="light-field"] [data-knob] .knob-ring {
+  background: conic-gradient(
+    from var(--angle) in oklch,
+    oklch(0.9 0 0),
+    oklch(0.55 0 0),
+    oklch(0.96 0 0),
+    oklch(0.55 0 0),
+    oklch(0.9 0 0)
+  );
+  filter: drop-shadow(0 0 6px oklch(0.96 0 0 / 0.3));
+}
+[data-lab="light-field"] [data-knob]:focus-within .knob-ring,
+[data-lab="light-field"] [data-knob][data-active] .knob-ring {
+  filter: drop-shadow(0 0 10px oklch(0.96 0 0 / 0.55));
+}
+
+/* The controls dock fills the column under the hide/show chip and must
+   fit a 1280×800 lab window (748px under the 52px nav) without clipping
+   the footer or scrolling the Presets label off-screen. */
+.lf-dock {
+  max-height: calc(100dvh - 52px - 1.5rem);
+}
+.lf-panel-body { padding: 1.25rem; }
+.lf-panel-footer { padding: 0.75rem 1.25rem; }
+.lf-panel-status { min-height: 1.25rem; }
+.lf-controls { gap: 1.25rem; }
+.lf-slider-stack { gap: 1rem; }
+.lf-presets {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -0.15rem -0.15rem 0;
+  padding: 0.15rem 0.15rem 0.5rem;
+  background: color-mix(in oklch, var(--background) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+@media (max-height: 850px) {
+  .lf-panel-body { padding: 0.75rem 0.9rem; }
+  .lf-panel-footer { padding: 0.5rem 0.9rem; }
+  .lf-panel-footer .chrome-fill,
+  .lf-panel-footer .lf-chip { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+  .lf-panel-status { min-height: 0; margin-top: 0.35rem; }
+  .lf-controls { gap: 0.65rem; }
+  .lf-slider-stack { gap: 0.55rem; }
+  .lf-knob-grid { gap: 0.25rem 0.4rem; }
+  .lf-hint { font-size: 10px; line-height: 1.25; }
+  .lf-ui-option { height: 28px; }
+  .lf-presets { padding-bottom: 0.35rem; }
+}

@@ -3,6 +3,7 @@ import { ChromeField } from "@/chrome-field";
 
 const PAGES = [
   { href: "/shader", title: "Shader", body: "Liquid chrome on black on the shared show_shader runtime: WebGPU, then handwritten WebGL2, a still when motion is reduced. Knobs for blobs, viscosity, speed, specular, dispersion." },
+  { href: "/lab/light-field", title: "Light field", body: "The same liquid-chrome field, with hardware knobs, shareable links, and a paste-ready React component." },
   { href: "/gradients", title: "Gradients", body: "OKLCH tokens, the silver edge ramp, and the equal-L dispersion spectrum with P3 chroma." },
   { href: "/states", title: "States", body: "Hover, focus, active, disabled, selected, and loading — 160ms, sheen, press." },
   { href: "/genui", title: "genUI", body: "Tool cards, approval, attachment chips, and a shader card in the same language." },
