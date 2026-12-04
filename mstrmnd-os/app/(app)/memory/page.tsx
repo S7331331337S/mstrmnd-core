@@ -1,5 +1,6 @@
-import { thirdMind } from "@/agent/lib/third-mind";
+import { thirdMind, type Observation } from "@/agent/lib/third-mind";
 import { getSession } from "@/lib/auth";
+import { thirdMindClientError } from "@/lib/missing-database";
 import { AddObservation } from "./add-observation";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +18,15 @@ function timeAgo(iso: string): string {
 
 export default async function MemoryPage() {
   const session = await getSession();
-  const observations = session
-    ? await thirdMind().list(session.workspaceId, 50)
-    : [];
+  let observations: Observation[] = [];
+  let storeError: string | null = null;
+  if (session) {
+    try {
+      observations = await thirdMind().list(session.workspaceId, 50);
+    } catch (err) {
+      storeError = thirdMindClientError(err).error;
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -42,7 +49,9 @@ export default async function MemoryPage() {
           <span className="label">Observations</span>
           <span className="label">{observations.length} recorded</span>
         </div>
-        {observations.length === 0 ? (
+        {storeError ? (
+          <p className="px-4 py-8 text-sm text-muted">{storeError}</p>
+        ) : observations.length === 0 ? (
           <p className="px-4 py-8 text-sm text-muted">
             The Third-Mind is empty. Record the first observation above, or let
             Maestro write one during a turn.
