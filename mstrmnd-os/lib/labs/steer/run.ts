@@ -137,7 +137,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   const steering = createSteering();
   const abort = new AbortController();
-  const signals = [abort.signal, AbortSignal.timeout(o.timeoutMs ?? 55_000)];
+  const signals = [abort.signal, AbortSignal.timeout(o.timeoutMs ?? 170_000)];
   if (o.abortSignal) signals.push(o.abortSignal);
   const signal = AbortSignal.any(signals);
   const paceMs = o.paceMs ?? 1500;
@@ -292,7 +292,17 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           nextPhase = "wrapup";
           return { toolChoice: "none" as const, instructions: `${INSTRUCTIONS}\n${WRAP_UP}` };
         },
-        stopWhen: [isStepCount(LIMITS.maxSteps), () => currentPhase === "wrapup"],
+        stopWhen: [
+          isStepCount(LIMITS.maxSteps),
+          ({ steps }) => {
+            const last = steps.at(-1);
+            if (!last || !assumptionsDone) return false;
+            // Stop only after the wrap-up step has completed (no tools), not
+            // when that step starts — otherwise the closing sentence is skipped
+            // and the stream can end without a `done` event.
+            return last.toolCalls.length === 0;
+          },
+        ],
         maxOutputTokens: 700,
         maxRetries: 1,
         abortSignal: signal,
@@ -414,7 +424,10 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
       emit({ t: "done", steps: step + 1, sections: acceptedTitles.length });
     } catch (e) {
       const clientGone = abort.signal.aborted || (o.abortSignal?.aborted ?? false);
-      if (!clientGone) {
+      const wrapped = currentPhase === "wrapup" || (assumptionsDone && acceptedTitles.length >= LIMITS.sections);
+      if (!clientGone && wrapped) {
+        emit({ t: "done", steps: step + 1, sections: acceptedTitles.length });
+      } else if (!clientGone) {
         o.logError?.(e instanceof Error ? e.name : "UnknownError");
         emit({
           t: "error",

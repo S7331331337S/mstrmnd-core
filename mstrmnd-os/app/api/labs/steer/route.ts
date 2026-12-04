@@ -13,7 +13,7 @@ import { handleGet, handlePost, type Deps } from "@/lib/labs/steer/handle";
  * lib/labs/steer/relay.ts). Never logs request content.
  */
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 180;
 export const dynamic = "force-dynamic";
 
 /** Fast, cheap tool-calling model on AI Gateway, with one Gateway fallback. */

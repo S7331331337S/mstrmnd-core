@@ -142,6 +142,8 @@ function reducer(s: State, a: Action): State {
     case "capped":
       return { ...s, status: "capped", error: a.message, retryAfter: a.retryAfter, remainingToday: 0 };
     case "ended":
+      if (s.status === "done" || s.status === "error" || s.status === "capped" || s.status === "idle") return s;
+      if (Object.values(s.phases).includes("wrapup")) return { ...s, status: "done" };
       return s.status === "running" || s.status === "starting"
         ? { ...s, status: "error", error: "The connection dropped before the run finished. Try again." }
         : s;
@@ -190,10 +192,8 @@ async function consumeSteerStream(
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
   try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += value;
+    const take = (chunk: string) => {
+      buf += chunk;
       let nl: number;
       while ((nl = buf.indexOf("\n")) >= 0) {
         const line = buf.slice(0, nl).trim();
@@ -215,6 +215,15 @@ async function consumeSteerStream(
         } catch {
           /* skip a malformed line */
         }
+      }
+    };
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (value) take(value);
+      if (done) {
+        const rest = buf.trim();
+        if (rest) take(rest + "\n");
+        break;
       }
     }
   } catch {
