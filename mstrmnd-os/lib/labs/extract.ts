@@ -2,6 +2,9 @@ import { experimental_extract as extract, gateway } from "ai";
 import {
   ProposalSchema,
   parseBudget,
+  parseBriefDate,
+  parseDeadlines,
+  toSentenceCase,
   type ExtractResponse,
   type FieldKey,
   type Proposal,
@@ -25,7 +28,8 @@ const FIELDS = {
   client: { type: "text", instructions: "The name of the client company or organisation the brief is from" },
   goals: { type: "list", items: "text", instructions: "What the client wants to achieve: goals, outcomes and requested features, one short item each" },
   budget: { type: "text", instructions: "The budget or budget range exactly as stated, including currency" },
-  deadlines: { type: "list", items: "text", instructions: "Deadlines, launch dates and milestones, each with its date" },
+  deadlines: { type: "list", items: "text", instructions: "Deadlines, launch dates and milestones, each as a short label plus the date, for example 'Launch: March 14' or 'Design sign-off: January 20'" },
+  brief_date: { type: "text", instructions: "The date of the brief itself if stated (email date, as-of date or document date)" },
   stack_hints: { type: "list", items: "text", instructions: "Technologies, platforms, systems or tools mentioned or preferred" },
   stakeholders: { type: "list", items: "text", instructions: "People involved, each with their name and role" },
   risks: { type: "list", items: "text", instructions: "Risks, constraints, concerns and unknowns the brief raises" },
@@ -74,19 +78,21 @@ export function normalizeAnswers(raw: RawAnswers): { proposal: Proposal; confide
     return s || null;
   };
   const budgetRaw = text(raw.budget?.value);
+  const reference = parseBriefDate(text(raw.brief_date?.value)) ?? new Date();
   const proposal = ProposalSchema.parse({
     client: text(raw.client?.value),
-    goals: cleanList(raw.goals?.value),
+    goals: cleanList(raw.goals?.value).map(toSentenceCase),
     budget: parseBudget(budgetRaw),
     budget_raw: budgetRaw,
-    deadlines: cleanList(raw.deadlines?.value),
-    stack_hints: cleanList(raw.stack_hints?.value),
-    stakeholders: cleanList(raw.stakeholders?.value),
-    risks: cleanList(raw.risks?.value),
-    open_questions: cleanList(raw.open_questions?.value),
+    deadlines: parseDeadlines(cleanList(raw.deadlines?.value), reference),
+    stack_hints: cleanList(raw.stack_hints?.value).map(toSentenceCase),
+    stakeholders: cleanList(raw.stakeholders?.value).map(toSentenceCase),
+    risks: cleanList(raw.risks?.value).map(toSentenceCase),
+    open_questions: cleanList(raw.open_questions?.value).map(toSentenceCase),
   });
   const confidence: ExtractResponse["confidence"] = {};
   for (const k of Object.keys(FIELDS) as Array<keyof typeof FIELDS>) {
+    if (k === "brief_date") continue;
     const c = raw[k]?.confidence;
     if (typeof c === "number" && Number.isFinite(c)) confidence[k as FieldKey] = Math.max(0, Math.min(1, c));
   }

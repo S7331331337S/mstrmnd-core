@@ -8,7 +8,7 @@ import { isPublicPath } from "../lib/proxy-paths";
 import { createDailyCap, type CountStore } from "../lib/labs/daily-cap";
 import { handleGet, handlePost, type Deps } from "../lib/labs/handle-extract";
 import { normalizeAnswers } from "../lib/labs/extract";
-import { parseBudget, toMarkdown, ProposalSchema } from "../lib/labs/brief-schema";
+import { parseBudget, parseDeadlines, formatDeadline, toMarkdown, toSentenceCase, ProposalSchema } from "../lib/labs/brief-schema";
 
 // ---------- flag + proxy exemption ----------
 test("flag: on in preview/dev, off in production with no override", () => {
@@ -91,6 +91,7 @@ const RAW = {
   goals: { value: ["Faster mobile pages", "Product finder", "Faster mobile pages"], confidence: 0.9 },
   budget: { value: "between $60k and $85k all-in", confidence: 0.8 },
   deadlines: { value: ["Design sign-off January 20", "Live by March 14"], confidence: 0.9 },
+  brief_date: { value: "December 4, 2026" },
   stack_hints: { value: ["Shopify", "Next.js"], confidence: 0.9 },
   stakeholders: { value: ["Dana Whitfield, Head of Ecommerce"], confidence: 0.9 },
   risks: { value: ["ERP only exports nightly CSV"], confidence: 0.4 },
@@ -246,8 +247,50 @@ test("budget parsing and markdown export", () => {
   assert.equal(parseBudget("to be discussed"), null);
   const { proposal } = normalizeAnswers(RAW as never);
   const md = toMarkdown(proposal);
-  for (const s of ["Northwind Outfitters", "USD 60,000 to 85,000", "Faster mobile pages", "Design sign-off January 20", "Next.js", "Dana Whitfield", "nightly CSV"]) {
+  for (const s of ["Northwind Outfitters", "USD 60,000 to 85,000", "Faster mobile pages", "Design sign-off: Jan 20, 2027", "Launch: Mar 14, 2027", "Next.js", "Dana Whitfield", "nightly CSV"]) {
     assert.ok(md.includes(s), s);
   }
   assert.ok(!md.includes("Open questions")); // empty fields are omitted
+});
+
+test("deadlines: labelled entries, missing year is the next occurrence, explicit year is kept, sorted chronologically", () => {
+  const ref = new Date("2026-12-04T18:00:00Z");
+  const out = parseDeadlines(
+    ["Live by March 14", "Design sign-off January 20", "Kickoff November 1, 2026", "Retro on 2028-01-05"],
+    ref,
+  );
+  assert.deepEqual(
+    out.map(formatDeadline),
+    ["Kickoff: Nov 1, 2026", "Design sign-off: Jan 20, 2027", "Launch: Mar 14, 2027", "Retro: Jan 5, 2028"],
+  );
+  assert.deepEqual(
+    out.map((d) => d.iso),
+    ["2026-11-01", "2027-01-20", "2027-03-14", "2028-01-05"],
+  );
+});
+
+test("deadlines: same calendar day as the reference stays this year; a date already passed rolls forward", () => {
+  const ref = new Date("2026-12-04T18:00:00Z");
+  const same = parseDeadlines(["Review December 4"], ref);
+  assert.deepEqual(same.map(formatDeadline), ["Review: Dec 4, 2026"]);
+  const past = parseDeadlines(["Review December 3"], ref);
+  assert.deepEqual(past.map(formatDeadline), ["Review: Dec 3, 2027"]);
+});
+
+test("deadlines: brief_date is the reference when the model reports one", () => {
+  const { proposal } = normalizeAnswers({
+    ...RAW,
+    brief_date: { value: "June 1, 2026" },
+    deadlines: { value: ["Launch March 14", "Workshop June 1, 2027"] },
+  } as never);
+  assert.deepEqual(proposal.deadlines.map(formatDeadline), ["Launch: Mar 14, 2027", "Workshop: Jun 1, 2027"]);
+});
+
+test("sentence case: title-case phrases, keep acronyms and mixed-case names", () => {
+  assert.equal(toSentenceCase("Faster Mobile Pages"), "Faster mobile pages");
+  assert.equal(toSentenceCase("ERP only exports nightly CSV"), "ERP only exports nightly CSV");
+  assert.equal(toSentenceCase("Dana Whitfield, Head of Ecommerce"), "Dana Whitfield, Head of Ecommerce");
+  assert.equal(toSentenceCase("stock levels being wrong"), "Stock levels being wrong");
+  assert.equal(toSentenceCase("Next.js"), "Next.js");
+  assert.equal(toSentenceCase("Shopify"), "Shopify");
 });

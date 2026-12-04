@@ -3,6 +3,7 @@
 import {
   FIELD_LABEL,
   formatBudget,
+  formatDeadline,
   type ExtractResponse,
   type FieldKey,
   type Proposal,
@@ -71,7 +72,8 @@ export function ProposalCard({ proposal, confidence, onCopyJson, onExportMarkdow
           </Section>
         )}
         {LIST_FIELDS.map((k) => {
-          const items = proposal[k as "goals"];
+          const items =
+            k === "deadlines" ? proposal.deadlines.map(formatDeadline) : proposal[k as "goals"];
           if (items.length === 0) return null;
           return (
             <Section key={k} id={k} label={FIELD_LABEL[k]} low={low(k)} index={i++}>
