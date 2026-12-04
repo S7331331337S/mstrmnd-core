@@ -1,4 +1,4 @@
-/* Light field lab: range inputs with a visible track, thumb and focus ring.
+/* Light field lab (liquid chrome via the shared ChromeField shader): range inputs with a visible track, thumb and focus ring.
    The design layer's generic `input:focus-visible` paints a prism border, which
    does not suit a range input, so these rules override it on `.lf-range`. */
 
