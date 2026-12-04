@@ -9,8 +9,10 @@
     "test": "node --experimental-strip-types --test lib/controls.test.ts"
   },
   "dependencies": {
+    "@ai-sdk/react": "4.0.195",
     "@ui-sdk/core": "0.1.0-beta.23",
     "@ui-sdk/react": "0.1.0-beta.23",
+    "ai": "7.1.0",
     "geist": "^1.9.2",
     "next": "16.4.5",
     "react": "19.3.1",

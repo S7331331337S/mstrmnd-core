@@ -13,9 +13,12 @@
  * channel so a faint chromatic fringe appears only where the mirror image has
  * hard edges; at 0 the frame is strictly monochrome.
  *
- * UV is (0,0) bottom-left, y up. Pointer is u.mouse in 0..1, y up. The knobs
- * are baked in as constants so changing one remounts the iframe without
- * extending the uniform block.
+ * UV is (0,0) bottom-left, y up. Pointer is u.mouse in 0..1, y up. Knob
+ * values are live uniforms (`u.blobs` / `u_blobs`, and the same for
+ * viscosity, speed, specular, dispersion, anchor, mark) so the host can
+ * update them on the running program without recompiling or remounting.
+ * Metaball count is a uniform too; the loop is bounded at 12 (the max)
+ * and breaks once i reaches the live count.
  */
 
 export type ChromeFieldOptions = {
@@ -45,13 +48,20 @@ export const CHROME_FIELD_DEFAULTS = {
   mark: 0,
 } as const satisfies Required<ChromeFieldOptions>;
 
-function num(n: number): string {
-  if (!Number.isFinite(n)) return "0.0";
-  const s = n.toFixed(4);
-  return s.includes(".") ? s : `${s}.0`;
-}
+/** Live uniforms for ShaderCanvas. Keep this list stable; only `values` should change at runtime. */
+export const CHROME_FIELD_PARAMS = [
+  { key: "blobs", min: 2, max: 12, value: CHROME_FIELD_DEFAULTS.blobs },
+  { key: "viscosity", min: 0, max: 1, value: CHROME_FIELD_DEFAULTS.viscosity },
+  { key: "speed", min: 0.05, max: 4, value: CHROME_FIELD_DEFAULTS.speed },
+  { key: "specular", min: 0, max: 2, value: CHROME_FIELD_DEFAULTS.specular },
+  { key: "dispersion", min: 0, max: 1, value: CHROME_FIELD_DEFAULTS.dispersion },
+  { key: "anchor", min: -1, max: 1, value: CHROME_FIELD_DEFAULTS.anchor },
+  { key: "mark", min: 0, max: 1, value: CHROME_FIELD_DEFAULTS.mark },
+] as const;
 
-function resolve(o: ChromeFieldOptions) {
+export type ChromeFieldResolved = Required<ChromeFieldOptions>;
+
+export function resolveChromeField(o: ChromeFieldOptions = {}): ChromeFieldResolved {
   const d = CHROME_FIELD_DEFAULTS;
   const c = (v: number | undefined, lo: number, hi: number, dv: number) => Math.min(hi, Math.max(lo, Number.isFinite(v as number) ? (v as number) : dv));
   return {
@@ -65,16 +75,9 @@ function resolve(o: ChromeFieldOptions) {
   };
 }
 
-export function chromeFieldWgsl(options: ChromeFieldOptions = {}): string {
-  const o = resolve(options);
-  return `const N: i32 = ${o.blobs};
-const VISC: f32 = ${num(o.viscosity)};
-const SPD: f32 = ${num(o.speed)};
-const SPEC: f32 = ${num(o.specular)};
-const DISP: f32 = ${num(o.dispersion)};
-const ANCH: f32 = ${num(o.anchor)};
-const MARK: f32 = ${num(o.mark)};
-const CANVAS: f32 = 0.019607843;
+export function chromeFieldWgsl(_options?: ChromeFieldOptions): string {
+  // Options are ignored: knobs travel as ShaderCanvas `values` (u.blobs, u.viscosity, …).
+  return `const CANVAS: f32 = 0.019607843;
 
 // R1 low-discrepancy sequence for per-bead variation (identical on every GPU), plus a sin hash for the dither.
 fn hash1(n: f32) -> f32 { return fract(n * 0.7548776662 + 0.5698402909); }
@@ -84,7 +87,7 @@ fn bp(f: f32, t: f32) -> vec3f {
   // Beads on two crossing strands: neighbours sit close, so they fuse into tendrils.
   let a = t * 0.27 + f * 0.3 + step(0.5, fract(f * 0.5)) * 2.4;
   return vec3f(
-    sin(a + 0.6 * sin(a * 0.37)) * 2.0 + ANCH * 1.5,
+    sin(a + 0.6 * sin(a * 0.37)) * 2.0 + u.anchor * 1.5,
     cos(a * 0.8 + 1.3 + 0.5 * sin(a * 0.5)) * 1.05 + 0.3 * sin(f * 3.1 + t * 0.2),
     sin(a * 1.3 + f) * 0.5);
 }
@@ -108,7 +111,7 @@ fn mcorner(i: i32) -> vec3f {
   if (i == 2) { c = vec3f(0.0, -0.12, 0.0); }
   if (i == 3) { c = vec3f(0.62, 0.62, 0.0); }
   if (i == 4) { c = vec3f(0.62, -0.62, 0.0); }
-  return c * 1.0 + vec3f(ANCH * 1.5, 0.0, 0.0);
+  return c * 1.0 + vec3f(u.anchor * 1.5, 0.0, 0.0);
 }
 
 fn mpoint(u: f32) -> vec3f {
@@ -128,18 +131,20 @@ fn sdm(p0: vec3f) -> f32 {
 
 fn map(p0: vec3f, t: f32, mk: f32, mp: vec3f) -> f32 {
   let p = p0 + 0.04 * sin(p0.zxy * 5.5 + vec3f(t * 0.9, t * 0.7, 0.0)) + 0.014 * sin(p0.yzx * 13.0 + vec3f(t * 1.7, 0.0, t * 1.3));
-  let k = (0.18 + 0.34 * VISC) * (1.0 - 0.65 * mk);
+  let k = (0.18 + 0.34 * u.viscosity) * (1.0 - 0.65 * mk);
   let rs = 1.0 - 0.8 * mk;
+  let n = i32(round(u.blobs));
   var d = 1000.0;
-  for (var i: i32 = 0; i < N; i++) {
+  for (var i: i32 = 0; i < 12; i++) {
+    if (i >= n) { break; }
     let f = f32(i);
     let r = (0.19 + 0.14 * hash1(f + 3.0)) * rs;
     var c1 = bp(f, t);
     var c2 = bp(f, t - 1.4);
     var c3 = bp(f, t - 2.9);
     var c4 = bp(f, t - 4.6);
-    if (MARK > 0.0) {
-      let tg = mpoint((f + 0.5) / f32(N));
+    if (u.mark > 0.0) {
+      let tg = mpoint((f + 0.5) / max(u.blobs, 2.0));
       c1 = mix(c1, tg, mk);
       c2 = mix(c2, tg + vec3f(0.0, -0.1, 0.0), mk);
       c3 = mix(c3, tg + vec3f(0.0, -0.2, 0.0), mk);
@@ -151,7 +156,7 @@ fn map(p0: vec3f, t: f32, mk: f32, mp: vec3f) -> f32 {
     d = smin(d, length(p - c4) - r * 0.3, k);
   }
   d = smin(d, length(p - mp) - 0.26, k);
-  if (MARK > 0.0) { d = smin(d, sdm(p) + (1.0 - mk) * 0.9, k * 0.8 + 0.02); }
+  if (u.mark > 0.0) { d = smin(d, sdm(p) + (1.0 - mk) * 0.9, k * 0.8 + 0.02); }
   return d;
 }
 
@@ -189,14 +194,14 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let q = (uv - 0.5) * vec2f(asp, 1.0) * 2.0;
   let ro = vec3f(0.0, 0.0, 4.4);
   let rd = normalize(vec3f(q * 0.32, -1.0));
-  let t = u.time * SPD * mix(1.0, 0.38, VISC);
-  let mk = MARK * smoothstep(3.0, 9.0, u.time);
+  let t = u.time * u.speed * mix(1.0, 0.38, u.viscosity);
+  let mk = u.mark * smoothstep(3.0, 9.0, u.time);
   let idle = abs(u.mouse.x - 0.5) + abs(u.mouse.y - 0.5) < 0.002;
   let mw = (u.mouse - 0.5) * vec2f(asp, 1.0) * 2.0 * 4.4 * 0.32;
   let mp = select(vec3f(mw, 0.25), vec3f(9.0, 9.0, 0.0), idle);
 
   var col = vec3f(CANVAS);
-  let bc = vec3f(ANCH * 1.5, 0.0, 0.0);
+  let bc = vec3f(u.anchor * 1.5, 0.0, 0.0);
   let oc = ro - bc;
   let b = dot(oc, rd);
   let h = b * b - (dot(oc, oc) - 11.0);
@@ -218,8 +223,8 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
       let r = reflect(rd, n);
       let fres = 0.72 + 0.28 * pow(1.0 - ndv, 4.0);
       var e = vec3f(env(r));
-      if (DISP > 0.0) {
-        let tg = cross(n, rd) * DISP * 0.11;
+      if (u.dispersion > 0.0) {
+        let tg = cross(n, rd) * u.dispersion * 0.11;
         e = vec3f(env(normalize(r + tg)), env(r), env(normalize(r - tg)));
       }
       let ao = clamp(0.5 + 0.5 * map(p + n * 0.35, t, mk, mp) / 0.35, 0.3, 1.0);
@@ -228,7 +233,7 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
       let l2 = normalize(vec3f(-0.7, 0.25, 0.65));
       let s1 = pow(max(dot(r, l1), 0.0), 220.0);
       let s2 = pow(max(dot(r, l2), 0.0), 140.0);
-      col += vec3f(1.0) * (s1 * 2.4 + s2 * 1.4) * SPEC * ao;
+      col += vec3f(1.0) * (s1 * 2.4 + s2 * 1.4) * u.specular * ao;
       col = col / (1.0 + col * 0.12);
       col = max(col, vec3f(0.0));
       col = pow(col, vec3f(0.92));
@@ -240,16 +245,9 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
 `;
 }
 
-export function chromeFieldGlsl(options: ChromeFieldOptions = {}): string {
-  const o = resolve(options);
-  return `const int N = ${o.blobs};
-const float VISC = ${num(o.viscosity)};
-const float SPD = ${num(o.speed)};
-const float SPEC = ${num(o.specular)};
-const float DISP = ${num(o.dispersion)};
-const float ANCH = ${num(o.anchor)};
-const float MARK = ${num(o.mark)};
-const float CANVAS = 0.019607843;
+export function chromeFieldGlsl(_options?: ChromeFieldOptions): string {
+  // Options are ignored: knobs travel as ShaderCanvas `values` (u_blobs, u_viscosity, …).
+  return `const float CANVAS = 0.019607843;
 
 // R1 low-discrepancy sequence for per-bead variation (identical on every GPU), plus a sin hash for the dither.
 float hash1(float n) { return fract(n * 0.7548776662 + 0.5698402909); }
@@ -258,7 +256,7 @@ float hashN(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 vec3 bp(float f, float t) {
   float a = t * 0.27 + f * 0.3 + step(0.5, fract(f * 0.5)) * 2.4;
   return vec3(
-    sin(a + 0.6 * sin(a * 0.37)) * 2.0 + ANCH * 1.5,
+    sin(a + 0.6 * sin(a * 0.37)) * 2.0 + u_anchor * 1.5,
     cos(a * 0.8 + 1.3 + 0.5 * sin(a * 0.5)) * 1.05 + 0.3 * sin(f * 3.1 + t * 0.2),
     sin(a * 1.3 + f) * 0.5);
 }
@@ -281,7 +279,7 @@ vec3 mcorner(int i) {
   if (i == 2) c = vec3(0.0, -0.12, 0.0);
   if (i == 3) c = vec3(0.62, 0.62, 0.0);
   if (i == 4) c = vec3(0.62, -0.62, 0.0);
-  return c * 1.0 + vec3(ANCH * 1.5, 0.0, 0.0);
+  return c * 1.0 + vec3(u_anchor * 1.5, 0.0, 0.0);
 }
 
 vec3 mpoint(float u) {
@@ -301,18 +299,20 @@ float sdm(vec3 p0) {
 
 float map(vec3 p0, float t, float mk, vec3 mp) {
   vec3 p = p0 + 0.04 * sin(p0.zxy * 5.5 + vec3(t * 0.9, t * 0.7, 0.0)) + 0.014 * sin(p0.yzx * 13.0 + vec3(t * 1.7, 0.0, t * 1.3));
-  float k = (0.18 + 0.34 * VISC) * (1.0 - 0.65 * mk);
+  float k = (0.18 + 0.34 * u_viscosity) * (1.0 - 0.65 * mk);
   float rs = 1.0 - 0.8 * mk;
+  int n = int(round(u_blobs));
   float d = 1000.0;
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < 12; i++) {
+    if (i >= n) break;
     float f = float(i);
     float r = (0.19 + 0.14 * hash1(f + 3.0)) * rs;
     vec3 c1 = bp(f, t);
     vec3 c2 = bp(f, t - 1.4);
     vec3 c3 = bp(f, t - 2.9);
     vec3 c4 = bp(f, t - 4.6);
-    if (MARK > 0.0) {
-      vec3 tg = mpoint((f + 0.5) / float(N));
+    if (u_mark > 0.0) {
+      vec3 tg = mpoint((f + 0.5) / max(u_blobs, 2.0));
       c1 = mix(c1, tg, mk);
       c2 = mix(c2, tg + vec3(0.0, -0.1, 0.0), mk);
       c3 = mix(c3, tg + vec3(0.0, -0.2, 0.0), mk);
@@ -324,7 +324,7 @@ float map(vec3 p0, float t, float mk, vec3 mp) {
     d = smin(d, length(p - c4) - r * 0.3, k);
   }
   d = smin(d, length(p - mp) - 0.26, k);
-  if (MARK > 0.0) d = smin(d, sdm(p) + (1.0 - mk) * 0.9, k * 0.8 + 0.02);
+  if (u_mark > 0.0) d = smin(d, sdm(p) + (1.0 - mk) * 0.9, k * 0.8 + 0.02);
   return d;
 }
 
@@ -361,14 +361,14 @@ void main() {
   vec2 q = (uv - 0.5) * vec2(asp, 1.0) * 2.0;
   vec3 ro = vec3(0.0, 0.0, 4.4);
   vec3 rd = normalize(vec3(q * 0.32, -1.0));
-  float t = u_time * SPD * mix(1.0, 0.38, VISC);
-  float mk = MARK * smoothstep(3.0, 9.0, u_time);
+  float t = u_time * u_speed * mix(1.0, 0.38, u_viscosity);
+  float mk = u_mark * smoothstep(3.0, 9.0, u_time);
   bool idle = abs(u_mouse.x - 0.5) + abs(u_mouse.y - 0.5) < 0.002;
   vec2 mw = (u_mouse - 0.5) * vec2(asp, 1.0) * 2.0 * 4.4 * 0.32;
   vec3 mp = idle ? vec3(9.0, 9.0, 0.0) : vec3(mw, 0.25);
 
   vec3 col = vec3(CANVAS);
-  vec3 bc = vec3(ANCH * 1.5, 0.0, 0.0);
+  vec3 bc = vec3(u_anchor * 1.5, 0.0, 0.0);
   vec3 oc = ro - bc;
   float b = dot(oc, rd);
   float h = b * b - (dot(oc, oc) - 11.0);
@@ -390,8 +390,8 @@ void main() {
       vec3 r = reflect(rd, n);
       float fres = 0.72 + 0.28 * pow(1.0 - ndv, 4.0);
       vec3 e = vec3(env(r));
-      if (DISP > 0.0) {
-        vec3 tg = cross(n, rd) * DISP * 0.11;
+      if (u_dispersion > 0.0) {
+        vec3 tg = cross(n, rd) * u_dispersion * 0.11;
         e = vec3(env(normalize(r + tg)), env(r), env(normalize(r - tg)));
       }
       float ao = clamp(0.5 + 0.5 * map(p + n * 0.35, t, mk, mp) / 0.35, 0.3, 1.0);
@@ -400,7 +400,7 @@ void main() {
       vec3 l2 = normalize(vec3(-0.7, 0.25, 0.65));
       float s1 = pow(max(dot(r, l1), 0.0), 220.0);
       float s2 = pow(max(dot(r, l2), 0.0), 140.0);
-      col += vec3(1.0) * (s1 * 2.4 + s2 * 1.4) * SPEC * ao;
+      col += vec3(1.0) * (s1 * 2.4 + s2 * 1.4) * u_specular * ao;
       col = col / (1.0 + col * 0.12);
       col = max(col, vec3(0.0));
       col = pow(col, vec3(0.92));

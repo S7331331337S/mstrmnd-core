@@ -1,0 +1,154 @@
+/* Agent at the mixing desk. Monochrome by default: the knob and panel imported
+   from main carry spectral accents (ring, ticks, panel edge); here they read as
+   mercury. The Fringe knob is the only way colour comes in, through the shader. */
+
+.desk [data-knob] {
+  filter: grayscale(1);
+}
+.desk .loop-ring::after {
+  filter: grayscale(1);
+}
+.desk :focus-visible {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--chrome-hi);
+}
+/* Offset ring around the whole knob (outside the tick marks), same weight as the
+   fader row's focus box. The cap keeps its drop shadow; the thin double ring is gone. */
+.desk [data-knob]:has([role="slider"]:focus-visible) {
+  outline: 2px solid var(--chrome-hi);
+  outline-offset: 6px;
+  border-radius: 999px;
+}
+.desk [data-knob] [role="slider"]:focus-visible {
+  box-shadow: 0 4px 9px rgba(0, 0, 0, 0.65) !important;
+  outline: none;
+}
+/* Fader thumbs keep focus on an inner element; ring the whole row. */
+.desk li[data-control]:not(:has([data-knob])):has(:focus-visible) {
+  outline: 2px solid var(--chrome-hi);
+  outline-offset: 4px;
+}
+
+/* Agent highlight: a pulse ring per call, then a persistent outline until a person keeps or undoes it. */
+.desk [data-control] {
+  position: relative;
+}
+.desk [data-knob]::before,
+.desk [data-knob]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+}
+.desk li[data-control]:not(:has([data-knob]))::before,
+.desk li[data-control]:not(:has([data-knob]))::after,
+.desk [data-exact]::before,
+.desk [data-exact]::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  opacity: 0;
+}
+.desk [data-agent-owned] [data-knob]::after,
+.desk li[data-agent-owned]:not(:has([data-knob]))::after,
+.desk [data-exact][data-agent-owned]::after {
+  opacity: 1;
+  border: 1px solid var(--chrome-hi);
+  box-shadow: 0 0 10px oklch(0.961 0 0 / 0.35);
+}
+.desk [data-agent-owned] [data-knob]::after {
+  border-radius: 999px;
+}
+.desk [data-pulse="a"] [data-knob]::before,
+.desk li[data-pulse="a"]:not(:has([data-knob]))::before,
+.desk [data-exact][data-pulse="a"]::before {
+  animation: desk-pulse-a 900ms var(--ease-os, ease-out) 1;
+}
+.desk [data-pulse="b"] [data-knob]::before,
+.desk li[data-pulse="b"]:not(:has([data-knob]))::before,
+.desk [data-exact][data-pulse="b"]::before {
+  animation: desk-pulse-b 900ms var(--ease-os, ease-out) 1;
+}
+@keyframes desk-pulse-a {
+  0% { opacity: 0.95; box-shadow: 0 0 0 0 var(--chrome-hi); }
+  100% { opacity: 0; box-shadow: 0 0 0 14px transparent; }
+}
+@keyframes desk-pulse-b {
+  0% { opacity: 0.95; box-shadow: 0 0 0 0 var(--chrome-hi); }
+  100% { opacity: 0; box-shadow: 0 0 0 14px transparent; }
+}
+.desk [data-human-held] [data-knob]::after,
+.desk li[data-human-held]:not(:has([data-knob]))::after {
+  opacity: 1;
+  border: 2px solid var(--foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk [data-knob]::before,
+  .desk li[data-control]::before,
+  .desk [data-exact]::before {
+    animation: none !important;
+  }
+}
+
+.desk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--muted-strong);
+  padding: 0.2rem 0.5rem;
+  font-size: 11.5px;
+}
+.desk-chip[data-status="skipped"] {
+  border-style: dashed;
+  color: var(--foreground);
+}
+.desk-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--muted-strong);
+  padding: 0.4rem 0.75rem;
+  font-size: 12.5px;
+  transition: color var(--duration-os, 160ms) var(--ease-os, ease), border-color var(--duration-os, 160ms) var(--ease-os, ease), background var(--duration-os, 160ms) var(--ease-os, ease);
+}
+.desk-btn:hover:not(:disabled) {
+  color: var(--foreground);
+  border-color: var(--chrome-mid);
+  background: var(--surface-2);
+}
+.desk-btn:active:not(:disabled) {
+  background: var(--surface-3);
+}
+.desk-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.desk-btn[data-primary] {
+  background: var(--chrome);
+  border-color: var(--chrome-hi);
+  color: var(--background);
+}
+.desk-btn[data-primary]:hover:not(:disabled) {
+  background: var(--chrome-hi);
+  color: var(--background);
+}
+/* Empty Send must not read as a live chrome button; enabled stays bright platinum. */
+.desk-btn[data-primary]:disabled {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  color: var(--faint);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* Example prompts fill the empty agent column; they wrap like quoted requests. */
+.desk [data-example-prompts] .desk-btn {
+  white-space: normal;
+  line-height: 1.35;
+  padding: 0.55rem 0.75rem;
+}
