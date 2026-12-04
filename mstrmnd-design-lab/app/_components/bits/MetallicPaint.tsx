@@ -230,13 +230,16 @@ void main() {
   vec3 color2 = vec3(0.1, 0.1, 0.1 + 0.1 * smoothstep(0.7, 1.3, diagTLtoBR));
 
   vec2 gradUV = uv - 0.5 - u_tilt * vec2(0.18, -0.12);
-  float dist = length(gradUV + vec2(0.0, 0.2 * diagBLtoTR));
+  // Compress X in the falloff so a wide wordmark keeps sheen on every letter,
+  // not just the ones near the centre. Vertical lighting still shapes the metal.
+  float dist = length(vec2(gradUV.x * 0.28, gradUV.y) + vec2(0.0, 0.2 * diagBLtoTR));
   gradUV = rotate(gradUV, (0.25 - 0.2 * diagBLtoTR) * PI);
   float direction = gradUV.x;
 
   float bump = pow(1.8 * dist, 1.2);
   bump = 1.0 - bump;
-  bump *= pow(uv.y, 0.3);
+  bump = max(bump, 0.58);
+  bump *= mix(0.85, 1.0, pow(uv.y, 0.3));
 
   float thinStrip1 = 0.12 / cycleWidth * (1.0 - 0.4 * bump);
   float thinStrip2 = 0.07 / cycleWidth * (1.0 + 0.4 * bump);

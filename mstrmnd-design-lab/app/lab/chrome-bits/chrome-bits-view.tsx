@@ -26,8 +26,8 @@ const FEATURES = [
   },
   {
     kicker: "05",
-    title: "Hand them the file",
-    body: "Copy the look into a Next.js component and keep moving.",
+    title: "Hand over their brand",
+    body: "Leave them the brand files and source we wrote for their product, and keep moving.",
   },
   {
     kicker: "06",
@@ -71,7 +71,7 @@ export function ChromeBitsView() {
   const hero = useOffscreenPause();
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 pt-12">
+    <main className="mx-auto max-w-6xl px-5 sm:px-8 pb-24 pt-12">
       <p className="mono text-[12px] uppercase tracking-[0.22em] text-muted-strong">Design lab · Chrome Bits</p>
 
       <section aria-labelledby="chrome-bits-hero" className="mt-8">
