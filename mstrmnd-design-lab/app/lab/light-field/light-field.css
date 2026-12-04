@@ -154,14 +154,31 @@
   color: var(--muted-strong);
 }
 
-/* The header still references .spectrum-rail (a leftover 2px-wide, 1px-tall
-   chromatic tick at the top-left edge just under the nav). Hide it here. */
-body:has([data-lab="light-field"]) .spectrum-rail {
-  display: none !important;
+/* Everything on this page stays monochrome: focus rings use platinum, not the
+   teal signal, and the hardware knob's lit ticks and obsidian indicator (inline
+   teal from the shared knob) are recoloured to platinum without forking it. */
+[data-lab="light-field"] {
+  --signal: var(--chrome-hi);
 }
-
-/* Close any sub-pixel gap between the sticky header and the field. */
-body:has([data-lab="light-field"]) [data-lab="light-field"] {
-  margin-top: -1px;
-  height: calc(100dvh - 52px + 1px);
+[data-lab="light-field"] [data-knob] [style*="oklch(0.86 0.12 170"] {
+  background: oklch(0.92 0 0) !important;
+  box-shadow: none !important;
+}
+[data-lab="light-field"] [data-knob] [role="slider"] [style*="oklch(0.86 0.12 170"] {
+  box-shadow: 0 0 6px oklch(0.92 0 0 / 0.55) !important;
+}
+[data-lab="light-field"] [data-knob] .knob-ring {
+  background: conic-gradient(
+    from var(--angle) in oklch,
+    oklch(0.9 0 0),
+    oklch(0.55 0 0),
+    oklch(0.96 0 0),
+    oklch(0.55 0 0),
+    oklch(0.9 0 0)
+  );
+  filter: drop-shadow(0 0 6px oklch(0.96 0 0 / 0.3));
+}
+[data-lab="light-field"] [data-knob]:focus-within .knob-ring,
+[data-lab="light-field"] [data-knob][data-active] .knob-ring {
+  filter: drop-shadow(0 0 10px oklch(0.96 0 0 / 0.55));
 }
