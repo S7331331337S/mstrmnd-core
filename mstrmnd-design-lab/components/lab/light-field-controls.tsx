@@ -35,6 +35,10 @@ function numberSpec(k: ParamKey): Extract<ControlSpec, { type: "number" }> {
   };
 }
 
+function formatValue(k: ParamKey, v: number): string {
+  return PARAM_META[k].step >= 1 ? String(Math.round(v)) : v.toFixed(2);
+}
+
 /** Presets, a Sliders / Knobs toggle, and either hardware knobs or range sliders. */
 export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) {
   const uid = useId();
@@ -96,9 +100,9 @@ export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) 
                   {m.label}
                 </label>
                 <output htmlFor={id} className="mono tabular text-[11px] text-muted-strong">
-                  {params[k].toFixed(2)}
+                  {formatValue(k, params[k])}
                 </output>
-                <div id={`${id}-hint`} className="text-center text-[10px] leading-snug text-muted">
+                <div id={`${id}-hint`} className="lf-hint text-center text-[11px] leading-snug">
                   {m.hint}
                 </div>
               </div>
@@ -117,7 +121,7 @@ export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) 
                     {m.label}
                   </label>
                   <output htmlFor={id} className="mono tabular text-[12px] text-muted-strong">
-                    {params[k].toFixed(2)}
+                    {formatValue(k, params[k])}
                   </output>
                 </div>
                 <input
@@ -132,7 +136,7 @@ export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) 
                   style={{ "--lf-fill": `${((params[k] - m.min) / (m.max - m.min)) * 100}%` } as CSSProperties}
                   onChange={(e) => onChange({ ...params, [k]: Number(e.target.value) })}
                 />
-                <div id={`${id}-hint`} className="mt-1 text-[11px] text-muted">
+                <div id={`${id}-hint`} className="lf-hint mt-1 text-[11px]">
                   {m.hint}
                 </div>
               </div>

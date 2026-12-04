@@ -9,13 +9,13 @@ import {
   type LightFieldParams,
   type UiMode,
 } from "@/lib/lab/light-field-params";
-import { LightField, type LightFieldMode, type LightFieldStats } from "./light-field";
+import { LightField, type LightFieldMode } from "./light-field";
 import { LightFieldControls } from "./light-field-controls";
 
 const MODE_NOTE: Record<LightFieldMode, string> = {
   animated: "Live",
   static: "Still frame (reduced motion)",
-  fallback: "Static gradient (WebGL2 unavailable)",
+  fallback: "Static chrome (WebGL unavailable)",
 };
 
 function readStoredUi(): UiMode {
@@ -36,18 +36,25 @@ function writeStoredUi(ui: UiMode) {
   }
 }
 
-export function LightFieldLab({ initial, initialUi }: { initial: LightFieldParams; initialUi: UiMode | null }) {
+export function LightFieldLab({
+  initial,
+  initialUi,
+  debug = false,
+}: {
+  initial: LightFieldParams;
+  initialUi: UiMode | null;
+  debug?: boolean;
+}) {
   const uid = useId();
   const [params, setParams] = useState(initial);
   const [ui, setUi] = useState<UiMode>(initialUi ?? DEFAULT_UI);
   const [open, setOpen] = useState(true);
   const [mode, setMode] = useState<LightFieldMode>("animated");
-  const [stats, setStats] = useState<LightFieldStats | null>(null);
+  const [backend, setBackend] = useState<"webgpu" | "webgl2" | null>(null);
   const [message, setMessage] = useState("");
   const [manualCode, setManualCode] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // URL wins when present; otherwise restore the last Sliders / Knobs choice.
   useEffect(() => {
     if (initialUi) {
       writeStoredUi(initialUi);
@@ -56,14 +63,13 @@ export function LightFieldLab({ initial, initialUi }: { initial: LightFieldParam
     setUi(readStoredUi());
   }, [initialUi]);
 
-  // Keep the URL in step with the look and the control style, so any state is a shareable link.
   useEffect(() => {
     const id = setTimeout(() => {
-      const next = `${window.location.pathname}?${paramsToQuery(params, ui)}`;
+      const next = `${window.location.pathname}?${paramsToQuery(params, ui, debug)}`;
       if (next !== window.location.pathname + window.location.search) window.history.replaceState(null, "", next);
     }, 120);
     return () => clearTimeout(id);
-  }, [params, ui]);
+  }, [params, ui, debug]);
 
   const changeUi = useCallback((next: UiMode) => {
     setUi(next);
@@ -97,13 +103,16 @@ export function LightFieldLab({ initial, initialUi }: { initial: LightFieldParam
   };
 
   const copyLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}?${paramsToQuery(params, ui)}`;
+    const url = `${window.location.origin}${window.location.pathname}?${paramsToQuery(params, ui, debug)}`;
     say((await writeClipboard(url)) ? "Link copied." : "Clipboard is blocked here.");
   };
 
+  const showNote = debug || mode !== "animated";
+  const liveNote = mode === "animated" ? `Live · ${backend ?? "…"}` : MODE_NOTE[mode];
+
   return (
-    <main className="relative h-[calc(100dvh-53px)] min-h-[560px] overflow-hidden">
-      <LightField params={params} className="absolute inset-0" onMode={setMode} onStats={setStats} />
+    <main data-lab="light-field" className="relative h-[calc(100dvh-52px)] min-h-[560px] overflow-hidden">
+      <LightField params={params} className="absolute inset-0" onMode={setMode} onBackend={setBackend} />
       <div className="lf-copy-scrim pointer-events-none absolute inset-0" aria-hidden />
 
       <div className="pointer-events-none relative max-w-xl px-6 pt-14 sm:px-10 sm:pt-20">
@@ -112,12 +121,13 @@ export function LightFieldLab({ initial, initialUi }: { initial: LightFieldParam
           Light that bends around your cursor.
         </h1>
         <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-strong">
-          A liquid-chrome field you can tune, share by link, and paste into any Next.js app.
+          The same liquid-chrome field as the design lab shader, ready to tune, share by link, and paste into any Next.js app.
         </p>
-        <p className="mono mt-6 text-[11px] text-muted-strong" data-testid="mode-note">
-          {MODE_NOTE[mode]}
-          {mode === "animated" && stats ? ` · ${stats.fps} fps · ${Math.round(stats.scale * 100)}% res` : ""}
-        </p>
+        {showNote && (
+          <p className="mono mt-6 text-[11px] text-muted-strong" data-testid="mode-note">
+            {liveNote}
+          </p>
+        )}
       </div>
 
       <div className="absolute inset-x-3 bottom-3 z-10 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-4 sm:w-[380px]">

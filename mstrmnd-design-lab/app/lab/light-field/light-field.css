@@ -71,7 +71,7 @@
 .lf-chip:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
 .lf-panel {
-  background: color-mix(in oklch, var(--background) 82%, transparent);
+  background: color-mix(in oklch, var(--background) 92%, transparent);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
@@ -145,4 +145,23 @@
   outline: 2px solid var(--signal);
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+
+/* Hint text must hold WCAG AA against the panel (text-muted over the
+   translucent field does not). muted-strong on the opaque panel does. */
+.lf-hint {
+  color: var(--muted-strong);
+}
+
+/* The header still references .spectrum-rail (a leftover 2px-wide, 1px-tall
+   chromatic tick at the top-left edge just under the nav). Hide it here. */
+body:has([data-lab="light-field"]) .spectrum-rail {
+  display: none !important;
+}
+
+/* Close any sub-pixel gap between the sticky header and the field. */
+body:has([data-lab="light-field"]) [data-lab="light-field"] {
+  margin-top: -1px;
+  height: calc(100dvh - 52px + 1px);
 }
