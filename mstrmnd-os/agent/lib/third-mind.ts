@@ -234,6 +234,13 @@ let singleton: ThirdMindStore | null = null;
 
 /** Shared Third-Mind store instance for tools and the app. */
 export function thirdMind(): ThirdMindStore {
+  // Fail closed on Vercel without Postgres: the file store needs a writable
+  // disk, and /var/task is read-only (same guard as userStore in lib/users.ts).
+  if (!hasDatabase() && process.env.VERCEL) {
+    throw new Error(
+      "DATABASE_URL is not set. Connect Neon/Postgres to this Vercel project before Third-Mind can work.",
+    );
+  }
   if (!singleton) {
     singleton = hasDatabase()
       ? new PostgresThirdMindStore()
