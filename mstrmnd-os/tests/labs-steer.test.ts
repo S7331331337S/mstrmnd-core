@@ -1,0 +1,391 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { decideSteer } from "../lib/labs/steer/flag-decision";
+import { isSteerPublicPath } from "../lib/labs/steer/paths";
+import { isPublicPath } from "../lib/proxy-paths";
+import { createDailyCap, secondsToUtcMidnight } from "../lib/labs/steer/daily-cap";
+import { keyValueRelay, localRuns, memoryKeyValue } from "../lib/labs/steer/relay";
+import { startRun } from "../lib/labs/steer/run";
+import { handleGet, handlePost, type Deps } from "../lib/labs/steer/handle";
+import type { SteerEvent } from "../lib/labs/steer/protocol";
+
+const BRIEF = "Draft a client proposal outline for a boutique coffee roaster moving to subscriptions.";
+const STEER = "Make it for a Shopify plant shop instead.";
+const QUEUE = "Then write a three-line intro email to the client.";
+
+type LanguageModelV4CallOptions = Parameters<MockLanguageModelV4["doStream"]>[0];
+type StreamOf<T> = T extends ReadableStream<infer U> ? U : never;
+type LanguageModelV4StreamPart = StreamOf<Awaited<ReturnType<MockLanguageModelV4["doStream"]>>["stream"]>;
+
+// ---------- mock model: one section per forced tool step, text otherwise ----------
+
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 10, text: 10, reasoning: undefined },
+};
+
+function mockModel(opts: { failAtCall?: number } = {}) {
+  let call = 0;
+  const model = new MockLanguageModelV4({
+    doStream: async (options: LanguageModelV4CallOptions) => {
+      const n = call++;
+      if (opts.failAtCall === n) throw new Error(`provider exploded while reading: ${BRIEF}`);
+      const forced = options.toolChoice?.type === "tool";
+      const id = `call-${n}`;
+      const chunks: LanguageModelV4StreamPart[] = forced
+        ? [
+            { type: "stream-start", warnings: [] },
+            { type: "tool-input-start", id, toolName: "write_section" },
+            { type: "tool-input-delta", id, delta: `{"title":"Section ${n + 1}",` },
+            { type: "tool-input-delta", id, delta: `"points":["Point A","Point B"]}` },
+            { type: "tool-input-end", id },
+            {
+              type: "tool-call",
+              toolCallId: id,
+              toolName: "write_section",
+              input: JSON.stringify({ title: `Section ${n + 1}`, points: ["Point A", "Point B"] }),
+            },
+            { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
+          ]
+        : [
+            { type: "stream-start", warnings: [] },
+            { type: "text-start", id: `t${n}` },
+            { type: "text-delta", id: `t${n}`, delta: `Answer ${n + 1}.` },
+            { type: "text-end", id: `t${n}` },
+            { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+          ];
+      return { stream: simulateReadableStream({ chunks, chunkDelayInMs: 5 }) };
+    },
+  });
+  return model;
+}
+
+const promptText = (o: LanguageModelV4CallOptions) => JSON.stringify(o.prompt);
+
+async function readEvents(stream: ReadableStream<Uint8Array>, onEvent?: (e: SteerEvent) => void | Promise<void>) {
+  const events: SteerEvent[] = [];
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+      if (!line.trim()) continue;
+      const e = JSON.parse(line) as SteerEvent;
+      events.push(e);
+      await onEvent?.(e);
+    }
+  }
+  return events;
+}
+
+// ---------- flag ----------
+
+test("flag: on in preview and dev, always off in production", () => {
+  assert.equal(decideSteer({ vercelEnv: "preview", envOverride: undefined }), true);
+  assert.equal(decideSteer({ vercelEnv: undefined, envOverride: undefined }), true);
+  assert.equal(decideSteer({ vercelEnv: "development", envOverride: undefined }), true);
+  assert.equal(decideSteer({ vercelEnv: "preview", envOverride: "0" }), false);
+  assert.equal(decideSteer({ vercelEnv: "production", envOverride: undefined }), false);
+  assert.equal(decideSteer({ vercelEnv: "production", envOverride: "1" }), false, "no production override");
+});
+
+test("flag off: page API returns 404 for GET and POST, before any model or cap work", async () => {
+  let modelCalls = 0;
+  const cap = createDailyCap({ globalLimit: 5, clientLimit: 5 });
+  const deps: Deps = { enabled: () => false, cap, model: () => (modelCalls++, mockModel()), modelId: () => "mock" };
+  const get = await handleGet(new Request("https://x.test/api/labs/steer"), deps);
+  assert.equal(get.status, 404);
+  const post = await handlePost(
+    new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "abcdefgh12", brief: BRIEF }) }),
+    deps,
+  );
+  assert.equal(post.status, 404);
+  assert.equal(modelCalls, 0);
+  assert.equal(cap.peek("unknown").remainingToday, 5, "cap untouched");
+});
+
+// ---------- proxy ----------
+
+test("proxy: only /labs/steer and its API skip sign-in, and only outside production", () => {
+  for (const env of ["preview", "development", undefined]) {
+    assert.equal(isSteerPublicPath("/labs/steer", env), true);
+    assert.equal(isSteerPublicPath("/api/labs/steer", env), true);
+    assert.equal(isSteerPublicPath("/api/labs/steer/anything", env), true);
+    assert.equal(isSteerPublicPath("/labs", env), false);
+    assert.equal(isSteerPublicPath("/labs/steering", env), false);
+    assert.equal(isSteerPublicPath("/labs/brief-extractor", env), false);
+    assert.equal(isSteerPublicPath("/api/labs/extract", env), false);
+    assert.equal(isSteerPublicPath("/api/labs", env), false);
+    assert.equal(isSteerPublicPath("/", env), false);
+  }
+  assert.equal(isSteerPublicPath("/labs/steer", "production"), false);
+  assert.equal(isSteerPublicPath("/api/labs/steer", "production"), false);
+  // The shared public list is unchanged: /labs is not public on its own.
+  assert.equal(isPublicPath("/labs/steer"), false);
+  assert.equal(isPublicPath("/api/labs/steer"), false);
+});
+
+test("proxy.ts wires the steer exemption before the session check", () => {
+  const src = readFileSync(join(__dirname, "..", "proxy.ts"), "utf8");
+  const exempt = src.indexOf("isSteerPublicPath(pathname, process.env.VERCEL_ENV)");
+  const session = src.indexOf("readSessionCookie(req.headers");
+  assert.ok(exempt > 0 && session > exempt);
+});
+
+// ---------- daily cap ----------
+
+test("cap: per-client then global limits, Retry-After to UTC midnight, resets next day", () => {
+  let now = new Date("2026-12-04T23:00:00Z");
+  const cap = createDailyCap({ globalLimit: 3, clientLimit: 2, now: () => now });
+  assert.deepEqual(cap.consume("1.1.1.1"), { ok: true, remainingToday: 1, dailyLimit: 2 });
+  assert.equal(cap.consume("1.1.1.1").ok, true);
+  const blocked = cap.consume("1.1.1.1");
+  assert.equal(blocked.ok, false);
+  if (!blocked.ok) {
+    assert.equal(blocked.scope, "client");
+    assert.equal(blocked.retryAfterSeconds, 3600);
+  }
+  assert.equal(cap.consume("2.2.2.2").ok, true);
+  const global = cap.consume("3.3.3.3");
+  assert.equal(global.ok, false);
+  if (!global.ok) assert.equal(global.scope, "global");
+  now = new Date("2026-12-05T00:00:01Z");
+  assert.equal(cap.consume("1.1.1.1").ok, true, "new UTC day");
+  assert.equal(secondsToUtcMidnight(new Date("2026-12-04T23:59:30Z")), 60, "floor of 60s");
+});
+
+test("cap: route returns 429 + Retry-After and never touches the model once the cap is hit", async () => {
+  let modelCalls = 0;
+  const deps: Deps = {
+    enabled: () => true,
+    cap: createDailyCap({ globalLimit: 1, clientLimit: 1 }),
+    model: () => (modelCalls++, mockModel()),
+    modelId: () => "mock",
+    paceMs: 0,
+  };
+  const post = (runId: string) =>
+    handlePost(
+      new Request("https://x.test/api/labs/steer", {
+        method: "POST",
+        headers: { "x-forwarded-for": "9.9.9.9" },
+        body: JSON.stringify({ action: "start", runId, brief: BRIEF }),
+      }),
+      deps,
+    );
+  // Invalid input never counts against the cap.
+  const bad = await handlePost(
+    new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "abcdefgh01", brief: "hi" }) }),
+    deps,
+  );
+  assert.equal(bad.status, 400);
+  const first = await post("abcdefgh02");
+  assert.equal(first.status, 200);
+  await readEvents(first.body!);
+  assert.equal(modelCalls, 1);
+  const second = await post("abcdefgh03");
+  assert.equal(second.status, 429);
+  assert.ok(Number(second.headers.get("retry-after")) >= 60);
+  const body = (await second.json()) as { error: string; message: string };
+  assert.equal(body.error, "demo_limit");
+  assert.equal(modelCalls, 1, "no model call after the cap");
+});
+
+test("route: cross-origin POSTs are refused", async () => {
+  const deps: Deps = { enabled: () => true, cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }), model: () => mockModel(), modelId: () => "m" };
+  const res = await handlePost(
+    new Request("https://x.test/api/labs/steer", {
+      method: "POST",
+      headers: { origin: "https://evil.test", host: "x.test" },
+      body: JSON.stringify({ action: "start", runId: "abcdefgh04", brief: BRIEF }),
+    }),
+    deps,
+  );
+  assert.equal(res.status, 403);
+});
+
+// ---------- AI SDK steering, end to end with the pinned `ai` ----------
+
+test("steer(): lands at the next step boundary, mid-run, without restarting", async () => {
+  const model = mockModel();
+  const runId = "steerrun01";
+  let sent = false;
+  const events = await readEvents(
+    startRun({ runId, brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 40 }),
+    (e) => {
+      if (!sent && e.t === "section" && e.index === 1 && e.done) {
+        sent = true;
+        assert.equal(localRuns.get(runId)!.deliver({ id: "msg-steer-1", seq: 1, kind: "steer", text: STEER }), "ok");
+      }
+    },
+  );
+  const landed = events.find((e) => e.t === "landed");
+  assert.ok(landed && landed.t === "landed", "steer landed");
+  assert.equal(landed.kind, "steer");
+  assert.equal(landed.step, 2, "landed before the third section (step index 2)");
+  // The model saw the steer from that step on, and not before.
+  const calls = model.doStreamCalls;
+  assert.equal(promptText(calls[1]).includes(STEER), false);
+  assert.equal(promptText(calls[2]).includes(STEER), true);
+  // One run: a single `run` event, sections keep counting up, the run finishes.
+  assert.equal(events.filter((e) => e.t === "run").length, 1);
+  const done = events.at(-1);
+  assert.ok(done && done.t === "done");
+  assert.equal(done.sections, 5);
+  // The landed marker is streamed before the output of the step it landed in.
+  const landedAt = events.indexOf(landed);
+  const firstOfStep2 = events.findIndex((e) => e.t === "section" && e.step === 2);
+  assert.ok(landedAt < firstOfStep2);
+  assert.equal(localRuns.has(runId), false, "run unregistered at the end");
+});
+
+test("queue(): waits for the agent to finish its task, then the run continues", async () => {
+  const model = mockModel();
+  const runId = "queuerun01";
+  let sent = false;
+  const events = await readEvents(
+    startRun({ runId, brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 20 }),
+    (e) => {
+      if (!sent && e.t === "section" && e.index === 0 && e.done) {
+        sent = true;
+        localRuns.get(runId)!.deliver({ id: "msg-queue-1", seq: 1, kind: "queue", text: QUEUE });
+      }
+    },
+  );
+  const landed = events.find((e) => e.t === "landed");
+  assert.ok(landed && landed.t === "landed");
+  assert.equal(landed.kind, "queue");
+  // 5 section steps (0-4) + wrap-up answer (5); the queued message reaches step 6.
+  assert.equal(landed.step, 6);
+  const calls = model.doStreamCalls;
+  assert.equal(calls.length, 7);
+  assert.equal(calls.slice(0, 6).some((c) => promptText(c).includes(QUEUE)), false);
+  assert.equal(promptText(calls[6]).includes(QUEUE), true);
+  assert.ok(events.some((e) => e.t === "text" && e.step === 6), "follow-up answer streamed");
+});
+
+test("relay: a steer that reaches another instance is picked up by the run", async () => {
+  const relay = keyValueRelay(((kv) => () => kv)(memoryKeyValue()));
+  const model = mockModel();
+  const runId = "relayrun01";
+  let sent = false;
+  const events = await readEvents(
+    startRun({ runId, brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 120, relay, relayPollMs: 20 }),
+    async (e) => {
+      if (!sent && e.t === "section" && e.index === 0 && e.done) {
+        sent = true;
+        assert.equal(await relay.isAlive(runId), true);
+        await relay.put(runId, 1, { id: "msg-relay-1", kind: "steer", text: STEER });
+      }
+    },
+  );
+  const landed = events.find((e) => e.t === "landed");
+  assert.ok(landed && landed.t === "landed" && landed.kind === "steer");
+  assert.equal(await relay.isAlive(runId), false, "alive marker removed at the end");
+  assert.equal(await relay.take(runId, 1), null, "message deleted after pickup");
+});
+
+test("messages: per-run steer limit, finished runs answer 409", async () => {
+  const deps: Deps = {
+    enabled: () => true,
+    cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
+    model: () => mockModel(),
+    modelId: () => "m",
+    paceMs: 60,
+  };
+  const msg = (runId: string, seq: number) =>
+    handlePost(
+      new Request("https://x.test/api/labs/steer", {
+        method: "POST",
+        body: JSON.stringify({ action: "message", runId, id: `msg-${runId}-${seq}`, seq, kind: "steer", text: STEER }),
+      }),
+      deps,
+    );
+  const start = await handlePost(
+    new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "limitrun01", brief: BRIEF }) }),
+    deps,
+  );
+  const statuses: number[] = [];
+  let fired = false;
+  await readEvents(start.body!, async (e) => {
+    if (!fired && e.t === "section" && e.done) {
+      fired = true;
+      for (let i = 1; i <= 4; i++) statuses.push((await msg("limitrun01", i)).status);
+    }
+  });
+  assert.deepEqual(statuses, [202, 202, 202, 429]);
+  assert.equal((await msg("limitrun01", 5)).status, 409);
+});
+
+// ---------- privacy: no logging of prompt text ----------
+
+test("no-log: brief, steers and model errors never reach logs; only an error class name does", async () => {
+  const captured: string[] = [];
+  const original = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
+  for (const k of Object.keys(original) as Array<keyof typeof original>) {
+    console[k] = (...args: unknown[]) => void captured.push(args.map(String).join(" "));
+  }
+  const logged: string[] = [];
+  try {
+    const deps: Deps = {
+      enabled: () => true,
+      cap: createDailyCap({ globalLimit: 5, clientLimit: 5 }),
+      model: () => mockModel({ failAtCall: 2 }),
+      modelId: () => "m",
+      paceMs: 30,
+      logError: (kind) => {
+        logged.push(kind);
+        console.warn(`[labs/steer] failed: ${kind}`);
+      },
+    };
+    const start = await handlePost(
+      new Request("https://x.test/api/labs/steer", { method: "POST", body: JSON.stringify({ action: "start", runId: "logrun0001", brief: BRIEF }) }),
+      deps,
+    );
+    let sent = false;
+    const events = await readEvents(start.body!, async (e) => {
+      if (!sent && e.t === "section" && e.done) {
+        sent = true;
+        await handlePost(
+          new Request("https://x.test/api/labs/steer", {
+            method: "POST",
+            body: JSON.stringify({ action: "message", runId: "logrun0001", id: "msg-log-1", seq: 1, kind: "steer", text: STEER }),
+          }),
+          deps,
+        );
+      }
+    });
+    const error = events.find((e) => e.t === "error");
+    assert.ok(error && error.t === "error");
+    assert.equal(error.message.includes(BRIEF), false, "error event doesn't echo the brief");
+  } finally {
+    Object.assign(console, original);
+  }
+  assert.ok(logged.length >= 1);
+  for (const kind of logged) assert.match(kind, /^[A-Za-z_]+$/, "class name only");
+  const all = captured.join("\n");
+  for (const secret of [BRIEF, STEER, "coffee roaster", "plant shop", "provider exploded"]) {
+    assert.equal(all.includes(secret), false, `logs must not contain: ${secret}`);
+  }
+});
+
+test("no-log: Labs steer source has no console calls except the fixed error-class line", () => {
+  const root = join(__dirname, "..");
+  const files = [
+    ...readdirSync(join(root, "lib/labs/steer")).map((f) => join(root, "lib/labs/steer", f)),
+    join(root, "app/api/labs/steer/route.ts"),
+  ];
+  for (const f of files) {
+    const src = readFileSync(f, "utf8");
+    const calls = src.match(/console\.\w+\([^)]*\)/g) ?? [];
+    for (const c of calls) assert.equal(c, "console.warn(`[labs/steer] failed: ${kind}`)", `${f}: ${c}`);
+  }
+});

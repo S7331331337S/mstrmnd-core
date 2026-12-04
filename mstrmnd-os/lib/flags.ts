@@ -23,3 +23,6 @@ export const redesignFlag = flag<boolean>({
     });
   },
 });
+
+// Labs: Steerable Agent Run (preview only). Re-exported so the Flags Explorer lists it.
+export { steerFlag } from "./labs/steer/flag";
