@@ -1,9 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { formatNumber, knobAngle, knobDetent, knobDrag, knobNudge, stepOf, type ControlSpec } from "@/lib/controls";
+import {
+  formatNumber,
+  knobAngle,
+  knobAngleDelta,
+  knobClampRotaryDelta,
+  knobDetent,
+  knobDrag,
+  knobNudge,
+  knobPointerAngle,
+  knobRotaryDrag,
+  KNOB_DEAD_ZONE,
+  stepOf,
+  type ControlSpec,
+} from "@/lib/controls";
 
 type NumberControl = Extract<ControlSpec, { type: "number" }>;
+
+export type KnobDragMode = "rotary" | "vertical";
 
 const BODY = {
   chrome:
@@ -11,13 +26,26 @@ const BODY = {
   obsidian: "conic-gradient(from 210deg, #202226, #08090a 18%, #2a2c31 34%, #050506 52%, #23252a 70%, #0a0b0c 86%, #202226)",
 } as const;
 
+type RotaryDrag = {
+  mode: "rotary";
+  cx: number;
+  cy: number;
+  lastAngle: number | null;
+  accumulated: number;
+  start: number;
+};
+
+type VerticalDrag = { mode: "vertical"; y: number; start: number };
+
 /**
  * Hardware-style rotary knob: a polished chrome or obsidian cap sitting in a
  * recessed well, one indicator line, and a mint-to-chrome conic ring (last stop equals the first)
- * that spins on a CSS `--angle` while focused or being turned. Drag up/down (hold Shift to go fine), scroll the wheel while it is focused, or use the
+ * that spins on a CSS `--angle` while focused or being turned. Drag around the
+ * dial (hold Shift to go fine), scroll the wheel while it is focused, or use the
  * arrow keys; it clicks onto detents at both ends and at the declared default.
  * Double-click restores the default. Motion is dropped for
- * `prefers-reduced-motion`.
+ * `prefers-reduced-motion`. Pass `dragMode="vertical"` to keep the older
+ * up/down drag.
  */
 export function Knob({
   spec,
@@ -26,6 +54,7 @@ export function Knob({
   tone = "chrome",
   size = 64,
   id,
+  dragMode = "rotary",
 }: {
   spec: NumberControl;
   value: number;
@@ -33,13 +62,14 @@ export function Knob({
   tone?: "chrome" | "obsidian";
   size?: number;
   id?: string;
+  dragMode?: KnobDragMode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ y: number; start: number } | null>(null);
+  const drag = useRef<RotaryDrag | VerticalDrag | null>(null);
   const [active, setActive] = useState(false);
-  const latest = useRef({ spec, value, onChange });
+  const latest = useRef({ spec, value, onChange, dragMode });
   useEffect(() => {
-    latest.current = { spec, value, onChange };
+    latest.current = { spec, value, onChange, dragMode };
   });
   const angle = knobAngle(spec, value);
   const step = stepOf(spec);
@@ -64,13 +94,40 @@ export function Knob({
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.focus();
-    drag.current = { y: e.clientY, start: value };
+    if (dragMode === "vertical") {
+      drag.current = { mode: "vertical", y: e.clientY, start: value };
+    } else {
+      const r = e.currentTarget.getBoundingClientRect();
+      drag.current = {
+        mode: "rotary",
+        cx: r.left + r.width / 2,
+        cy: r.top + r.height / 2,
+        lastAngle: null,
+        accumulated: 0,
+        start: value,
+      };
+    }
     setActive(true);
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    const next = knobDrag(spec, d.start, d.y - e.clientY, e.shiftKey);
+    if (d.mode === "vertical") {
+      const next = knobDrag(spec, d.start, d.y - e.clientY, e.shiftKey);
+      if (next !== value) onChange(next);
+      return;
+    }
+    const dx = e.clientX - d.cx;
+    const dy = e.clientY - d.cy;
+    if (Math.hypot(dx, dy) < KNOB_DEAD_ZONE) return;
+    const pointerAngle = knobPointerAngle(d.cx, d.cy, e.clientX, e.clientY);
+    if (d.lastAngle === null) {
+      d.lastAngle = pointerAngle;
+      return;
+    }
+    d.accumulated = knobClampRotaryDelta(spec, d.start, d.accumulated + knobAngleDelta(d.lastAngle, pointerAngle), e.shiftKey);
+    d.lastAngle = pointerAngle;
+    const next = knobRotaryDrag(spec, d.start, d.accumulated, e.shiftKey);
     if (next !== value) onChange(next);
   };
   const up = () => {
@@ -100,6 +157,7 @@ export function Knob({
       style={{ width: size + 24, height: size + 24 }}
       data-knob
       data-tone={tone}
+      data-drag-mode={dragMode}
       data-active={active || undefined}
     >
       <span className="knob-ring" aria-hidden />
