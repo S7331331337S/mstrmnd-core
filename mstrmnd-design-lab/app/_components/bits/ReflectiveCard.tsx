@@ -192,10 +192,10 @@ const RIM_STYLE: CSSProperties = {
   boxShadow: 'inset 0 0 0 1px var(--rc-rim), inset 0 1px 0 var(--rc-rim-highlight)'
 };
 
-/** Dark scrim behind type so bright reflections cannot wash out the label. */
-const TEXT_SCRIM: CSSProperties = {
-  background: 'rgba(5, 5, 5, 0.84)',
-  boxShadow: '0 0 18px 14px rgba(5, 5, 5, 0.62)',
+/** One soft frost across the card so type stays readable without per-line boxes. */
+const CARD_SCRIM: CSSProperties = {
+  background:
+    'linear-gradient(180deg, rgba(5, 5, 5, 0.86) 0%, rgba(5, 5, 5, 0.55) 24%, rgba(5, 5, 5, 0.62) 40%, rgba(5, 5, 5, 0.88) 58%, rgba(5, 5, 5, 0.93) 100%)',
   backdropFilter: 'blur(10px)',
   WebkitBackdropFilter: 'blur(10px)'
 };
@@ -1191,37 +1191,38 @@ const ReflectiveCard = ({
     >
       <div ref={bodyRef} className="relative box-border h-full w-full overflow-hidden" style={BODY_STYLE}>
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" aria-hidden="true" />
-        <div className="relative z-[1] box-border flex h-full flex-col p-[var(--rc-pad)]">
+        <div className="pointer-events-none absolute inset-0 z-[1]" style={CARD_SCRIM} aria-hidden="true" />
+        <div className="relative z-[2] box-border flex h-full flex-col p-[var(--rc-pad)]">
           {children ?? (
             <>
               {(badge || status) && (
                 <div className="flex items-center gap-3 text-[13px] leading-5">
                   {badge && (
-                    <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 font-medium [color:var(--rc-ink)]" style={TEXT_SCRIM}>
+                    <span className="inline-flex items-center gap-1.5 font-medium [color:var(--rc-ink)]">
                       <BadgeCheckIcon size={16} />
                       {badge}
                     </span>
                   )}
                   {status && (
-                    <span className="ml-auto inline-flex items-center gap-2 px-1.5 py-0.5 [color:var(--rc-ink)]" style={TEXT_SCRIM}>
+                    <span className="ml-auto inline-flex items-center gap-2 [color:var(--rc-ink)]">
                       <span className="h-1.5 w-1.5 rounded-full [background:var(--rc-status)]" />
                       {status}
                     </span>
                   )}
                 </div>
               )}
-              <div className="mt-auto w-fit max-w-full px-1.5 py-1" style={TEXT_SCRIM}>
+              <div className="mt-auto w-fit max-w-full">
                 {name && (
                   <h3 className="m-0 text-[24px] font-medium leading-[1.15] tracking-[-0.02em] [color:var(--rc-ink)] [text-wrap:balance]">
                     {name}
                   </h3>
                 )}
-                {role && <p className="mb-0 mt-1 text-[14px] leading-[1.4] [color:var(--rc-ink)] opacity-90">{role}</p>}
+                {role && <p className="mb-0 mt-1 text-[14px] leading-[1.4] [color:var(--rc-ink)]">{role}</p>}
               </div>
               {(idLabel || idValue) && (
                 <div className="mt-6 flex items-end justify-between gap-4">
-                  <div className="flex min-w-0 flex-col gap-1 px-1.5 py-1" style={TEXT_SCRIM}>
-                    {idLabel && <span className="text-[12px] leading-4 [color:var(--rc-ink)] opacity-90">{idLabel}</span>}
+                  <div className="flex min-w-0 flex-col gap-1">
+                    {idLabel && <span className="text-[12px] leading-4 [color:var(--rc-ink)]">{idLabel}</span>}
                     {idValue && (
                       <span className="overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[15px] leading-5 tracking-[0.02em] tabular-nums [color:var(--rc-ink)]">
                         {idValue}

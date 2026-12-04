@@ -226,8 +226,9 @@ void main() {
   float diagBLtoTR = rotatedUV.x - rotatedUV.y;
   float diagTLtoBR = rotatedUV.x + rotatedUV.y;
 
-  vec3 color1 = mix(vec3(0.98, 0.98, 1.0), vec3(0.9, 0.9, 0.93), u_light);
-  vec3 color2 = vec3(0.1, 0.1, 0.1 + 0.1 * smoothstep(0.7, 1.3, diagTLtoBR));
+  // Equal-channel metal: no cool highlight or right-side blue lift.
+  vec3 color1 = mix(vec3(0.98), vec3(0.91), u_light);
+  vec3 color2 = vec3(0.1);
 
   vec2 gradUV = uv - 0.5 - u_tilt * vec2(0.18, -0.12);
   // Compress X in the falloff so a wide wordmark keeps sheen on every letter,
@@ -280,8 +281,12 @@ void main() {
   float blur = softness + 0.5 * smoothstep(1.0, 10.0, u_repetition) * smoothstep(0.0, 1.0, edge);
   float smallCanvas = 1.0 - smoothstep(100.0, 500.0, min(u_resolution.x, u_resolution.y));
   blur += smallCanvas * smoothstep(0.0, 1.0, edge);
-  float rExtraBlur = softness * (0.05 + 0.1 * (u_shiftRed / 20.0) * bump);
-  float gExtraBlur = softness * 0.05 / max(0.001, abs(1.0 - diagBLtoTR));
+  // Same spatial blur on every channel so stripe edges stay monochrome when
+  // dispersion is 0. Channel-specific blur only follows the shift uniforms.
+  float extraBlur = softness * 0.05;
+  float rExtraBlur = extraBlur + softness * 0.1 * (u_shiftRed / 20.0) * bump;
+  float gExtraBlur = extraBlur;
+  float bExtraBlur = extraBlur + softness * 0.1 * (u_shiftBlue / 20.0) * bump;
 
   vec3 w = vec3(thinStrip1 * cycleWidth, thinStrip2 * cycleWidth, wideStrip);
   w[1] -= 0.02 * smoothstep(0.0, 1.0, edge + bump);
@@ -290,7 +295,7 @@ void main() {
   float stripeG = fract(direction);
   float g = getColorChanges(color1.g, color2.g, stripeG, w, blur + fwidth(stripeG) + gExtraBlur, bump, u_colorTint.g);
   float stripeB = fract(direction - dispersionBlue);
-  float b = getColorChanges(color1.b, color2.b, stripeB, w, blur + fwidth(stripeB), bump, u_colorTint.b);
+  float b = getColorChanges(color1.b, color2.b, stripeB, w, blur + fwidth(stripeB) + bExtraBlur, bump, u_colorTint.b);
 
   vec3 sheen = mix(vec3(1.0), u_colorTint.rgb, 0.45 * u_colorTint.a);
   r *= sheen.r;
@@ -300,7 +305,7 @@ void main() {
   float rim = smoothstep(0.78, 1.0, depth) * u_light;
   r *= 1.0 - rim * 0.62;
   g *= 1.0 - rim * 0.62;
-  b *= 1.0 - rim * 0.58;
+  b *= 1.0 - rim * 0.62;
 
   float pour = u_reveal * 1.25 - 0.1;
   opacity *= smoothstep(1.0 - pour, 1.15 - pour, depth) * smoothstep(0.0, 0.25, u_reveal);
