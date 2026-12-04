@@ -1,5 +1,6 @@
 import { thirdMind, type Observation } from "@/agent/lib/third-mind";
 import { getSession } from "@/lib/auth";
+import { thirdMindClientError } from "@/lib/missing-database";
 import { AddObservation } from "./add-observation";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function MemoryPage() {
     try {
       observations = await thirdMind().list(session.workspaceId, 50);
     } catch (err) {
-      storeError = err instanceof Error ? err.message : "Third-Mind is unavailable.";
+      storeError = thirdMindClientError(err).error;
     }
   }
 

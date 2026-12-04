@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { thirdMind } from "../agent/lib/third-mind";
-import { isMissingDatabaseError, missingDatabaseStatus } from "../lib/missing-database";
+import {
+  GENERIC_THIRD_MIND_UNAVAILABLE,
+  isMissingDatabaseError,
+  missingDatabaseStatus,
+  thirdMindClientError,
+} from "../lib/missing-database";
 
 const DB_KEYS = [
   "VERCEL",
@@ -55,5 +60,30 @@ describe("thirdMind Vercel guard", () => {
     assert.ok(caught, "thirdMind() must throw");
     assert.equal(isMissingDatabaseError(caught), true);
     assert.equal(missingDatabaseStatus(caught, 500), 503);
+  });
+
+  it("maps a generic pg-like error to HTTP 500 with no internals in the body", () => {
+    const err = new Error('password authentication failed for user "mstrmnd_app"');
+    const logs: unknown[][] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      logs.push(args);
+    };
+    try {
+      const body = thirdMindClientError(err);
+      assert.equal(body.status, 500);
+      assert.equal(body.error, GENERIC_THIRD_MIND_UNAVAILABLE);
+      assert.equal(
+        JSON.stringify(body).includes(err.message),
+        false,
+        "the response body must not contain the original error message",
+      );
+      assert.ok(
+        logs.some((args) => args.includes(err) || String(args).includes(err.message)),
+        "console.error is called with the real error",
+      );
+    } finally {
+      console.error = original;
+    }
   });
 });

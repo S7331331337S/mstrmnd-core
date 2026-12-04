@@ -2,14 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { blockBots } from "@/lib/bot-guard";
 import { thirdMind } from "@/agent/lib/third-mind";
 import { getSession } from "@/lib/auth";
-import { missingDatabaseStatus } from "@/lib/missing-database";
+import { thirdMindClientError } from "@/lib/missing-database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function storeErrorResponse(error: unknown, fallback = 500) {
-  const message = error instanceof Error ? error.message : "Third-Mind is unavailable.";
-  return NextResponse.json({ error: message }, { status: missingDatabaseStatus(error, fallback) });
+function storeErrorResponse(error: unknown) {
+  const { error: message, status } = thirdMindClientError(error);
+  return NextResponse.json({ error: message }, { status });
 }
 
 export async function GET(req: NextRequest) {
