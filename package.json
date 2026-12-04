@@ -37,6 +37,12 @@
   },
   "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.0": "7.1.2",
+      "tar@>=7.0.0 <7.5.24": "7.5.24"
+    }
   }
 }
