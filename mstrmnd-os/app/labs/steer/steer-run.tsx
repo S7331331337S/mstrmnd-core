@@ -23,6 +23,7 @@ type State = {
   error: string | null;
   retryAfter: number | null;
   remainingToday: number | null;
+  retries: number;
 };
 
 type Action =
@@ -47,6 +48,7 @@ const initial: State = {
   error: null,
   retryAfter: null,
   remainingToday: null,
+  retries: 0,
 };
 
 const patchMsg = (ms: TimelineMessage[], id: string, p: Partial<TimelineMessage>) =>
@@ -125,7 +127,7 @@ function onEvent(s: State, e: SteerEvent): State {
         blocks: s.blocks.some((b) => b.kind === "missed" && b.id === e.id) ? s.blocks : [...s.blocks, { kind: "missed", id: e.id }],
       };
     case "done":
-      return { ...s, status: "done" };
+      return { ...s, status: "done", retries: e.retries ?? s.retries };
     case "error":
       return { ...s, status: "error", error: e.message };
   }
@@ -134,7 +136,7 @@ function onEvent(s: State, e: SteerEvent): State {
 function reducer(s: State, a: Action): State {
   switch (a.type) {
     case "start":
-      return { ...initial, status: "starting", runId: a.runId, remainingToday: s.remainingToday };
+      return { ...initial, status: "starting", runId: a.runId, remainingToday: s.remainingToday, retries: 0 };
     case "event":
       return onEvent(s, a.e);
     case "fail":
@@ -377,20 +379,24 @@ export function SteerRun() {
   };
   for (let i = 0; i <= s.step; i++) {
     const phase = s.phases[i];
-    const section = s.blocks.find((b) => b.kind === "section" && b.step === i);
+    const section = s.blocks.find((b) => b.kind === "section" && b.step === i && b.title.trim());
+    const hasPin = s.messages.some((m) => m.landedStep === i || m.sentStep === i);
     const label =
       phase === "section" && section?.kind === "section"
-        ? section.title || `Section ${section.index + 1}`
-        : phase
+        ? section.title
+        : phase && phase !== "section"
           ? phaseLabel[phase]
           : section?.kind === "section"
-            ? section.title || `Section ${section.index + 1}`
+            ? section.title
             : s.messages.some((m) => m.kind === "queue" && m.landedStep === i)
               ? "Follow-up"
               : s.blocks.some((b) => b.kind === "assumptions" && b.step === i)
                 ? "Assumptions"
-                : "Wrap-up";
-    steps.push({ step: i, label, state: i === s.step && running ? "active" : "done" });
+                : "";
+    // Hide leftover empty "Section" rows from discarded or incomplete writes,
+    // unless a pin needs the row.
+    if (!label && !hasPin) continue;
+    steps.push({ step: i, label: label || "", state: i === s.step && running ? "active" : "done" });
   }
 
   const msgById = new Map(s.messages.map((m) => [m.id, m]));
@@ -471,7 +477,7 @@ export function SteerRun() {
               <h2 id="steer-output-title" className="steer-h2">
                 Proposal outline
               </h2>
-              <span className="steer-badge" data-status={s.status}>
+              <span className="steer-badge" data-status={s.status} data-retries={s.retries}>
                 {s.status === "starting" ? "Starting" : running ? "Running" : s.status === "done" ? "Finished" : "Stopped"}
               </span>
             </div>

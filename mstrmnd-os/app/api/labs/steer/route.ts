@@ -16,9 +16,9 @@ export const runtime = "nodejs";
 export const maxDuration = 180;
 export const dynamic = "force-dynamic";
 
-/** Fast, cheap tool-calling model on AI Gateway, with one Gateway fallback. */
-const MODEL_ID = "google/gemini-2.5-flash";
-const FALLBACKS = ["openai/gpt-oss-120b"];
+/** Claude honors forced tool choice reliably on this demo; GPT-5 mini is the Gateway fallback. Gemini is not used — it missed the required tool too often. OIDC only, no API key. */
+const MODEL_ID = "anthropic/claude-sonnet-4.5";
+const FALLBACKS = ["openai/gpt-5-mini"];
 
 let deps: Deps | undefined;
 function getDeps(): Deps {

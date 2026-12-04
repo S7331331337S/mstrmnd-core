@@ -4,10 +4,11 @@ import {
   parsePartialJson,
   streamText,
   tool,
+  ToolChoiceViolationError,
   type LanguageModel,
 } from "ai";
 import { z } from "zod";
-import { LIMITS, acceptWrite, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "./protocol";
+import { LIMITS, acceptWrite, guardWriteIndex, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "./protocol";
 import { localRuns, type DeliverResult, type LiveRun, type Relay } from "./relay";
 
 /**
@@ -150,7 +151,7 @@ const sectionTools = (
 
 export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
-  const steering = createSteering();
+  let steering = createSteering();
   const abort = new AbortController();
   const signals = [abort.signal, AbortSignal.timeout(o.timeoutMs ?? 170_000)];
   if (o.abortSignal) signals.push(o.abortSignal);
@@ -163,16 +164,21 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
   let sectionCount = 0;
   let nextSeq = 1;
   const kinds = new Map<string, MessageKind>();
+  const texts = new Map<string, string>();
   const landed = new Set<string>();
+  const missedIds = new Set<string>();
   const counts = { steer: 0, queue: 0 };
   let staleUntil = -1;
   let reviseQueue: number[] = [];
   let revising = false;
   let pendingQueueWork = false;
   let assumptionsDone = false;
+  let generationFailed = false;
   let nextPhase: StepPhase = "section";
   let currentPhase: StepPhase | undefined;
   const vias = new Map<string, DeliveryVia>();
+  let stepOffset = 0;
+  const landAt = (n: number) => stepOffset + n;
   const acceptedTitles: string[] = [];
   const acceptedIds = new Set<string>();
   const ensureAccepted = (title: string, toolCallId?: string) => {
@@ -200,7 +206,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
     const kind = kinds.get(id);
     if (!kind || landed.has(id)) return;
     landed.add(id);
-    emit({ t: "landed", id, kind, step: at, via: vias.get(id) ?? "direct" });
+    emit({ t: "landed", id, kind, step: landAt(at), via: vias.get(id) ?? "direct" });
     if (kind === "steer" && sectionCount > 0) {
       staleUntil = sectionCount - 1;
       emit({ t: "stale", steerId: id, upToIndex: staleUntil });
@@ -228,13 +234,18 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
       if (!msg.via) msg.via = "direct";
       const r = accept(msg, true);
       if (r !== "go") return r;
+      texts.set(msg.id, msg.text);
       if (msg.kind === "queue") pendingQueueWork = true;
       // Both land at the next step boundary so a queued follow-up runs
       // right after the current section, not after the whole outline.
       const send = steering.steer(msg.text, { id: msg.id });
       void send.then((outcome) => {
         if (outcome.type === "delivered") markLanded(msg.id, outcome.stepNumber);
-        else emit({ t: "missed", id: msg.id, kind: msg.kind, reason: outcome.reason, via: vias.get(msg.id) ?? "direct" });
+        else if (generationFailed && !ended && !missedIds.has(msg.id)) return;
+        else {
+          missedIds.add(msg.id);
+          emit({ t: "missed", id: msg.id, kind: msg.kind, reason: outcome.reason, via: vias.get(msg.id) ?? "direct" });
+        }
       });
       return "ok";
     },
@@ -242,6 +253,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
       if (!msg.via) msg.via = "direct";
       const r = accept(msg, true);
       if (r !== "go") return r;
+      missedIds.add(msg.id);
       emit({ t: "missed", id: msg.id, kind: msg.kind, reason, via: vias.get(msg.id) ?? "direct" });
       return "ok";
     },
@@ -281,30 +293,72 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
 
       emit({ t: "run", runId: o.runId, model: o.modelId, remainingToday: o.remainingToday });
 
+      let retries = 0;
+      let retriesThisStep = 0;
+      let retryAt = -1;
+      let reuseStep = false;
+      let complete = false;
+
+      const isViolation = (err: unknown) =>
+        ToolChoiceViolationError.isInstance(err) || (err instanceof Error && err.name === "AI_ToolChoiceViolationError");
+
+      const continuationPrompt = () => {
+        if (!acceptedTitles.length) return o.brief;
+        const listed = acceptedTitles.map((t, i) => `${i + 1}. ${t}`).join("\n");
+        return `${o.brief}\n\nAlready written (do not rewrite or repeat these titles):\n${listed}`;
+      };
+
+      const nudge = () =>
+        retriesThisStep > 0
+          ? "The previous attempt did not call the required tool. Call that tool now. Do not answer in prose."
+          : "";
+
+      const resteerPending = () => {
+        for (const [id, kind] of kinds) {
+          if (landed.has(id) || missedIds.has(id)) continue;
+          const text = texts.get(id);
+          if (!text) continue;
+          if (kind === "queue") pendingQueueWork = true;
+          void steering.steer(text, { id }).then((outcome) => {
+            if (outcome.type === "delivered") markLanded(id, outcome.stepNumber);
+            else if (generationFailed && !ended) return;
+            else {
+              missedIds.add(id);
+              emit({ t: "missed", id, kind, reason: outcome.reason, via: vias.get(id) ?? "direct" });
+            }
+          });
+        }
+      };
+
+      while (!complete && !closed && !signal.aborted) {
+      generationFailed = false;
+      const genPace = retriesThisStep > 0 ? Math.min(paceMs, 200) : paceMs;
+      const hint = nudge();
       const result = streamText({
         model: o.model,
-        instructions: INSTRUCTIONS,
-        prompt: o.brief,
-        tools: sectionTools(paceMs, signal, (title) => ensureAccepted(title)),
+        instructions: hint ? `${INSTRUCTIONS}\n${hint}` : INSTRUCTIONS,
+        prompt: continuationPrompt(),
+        tools: sectionTools(genPace, signal, (title) => ensureAccepted(title)),
         prepareStep: () => {
+          const extra = hint ? `\n${hint}` : "";
           if (pendingQueueWork) {
             nextPhase = "followup";
-            return { toolChoice: { type: "tool" as const, toolName: "do_followup" }, instructions: `${INSTRUCTIONS}\n${QUEUE_HINT}` };
+            return { toolChoice: { type: "tool" as const, toolName: "do_followup" }, instructions: `${INSTRUCTIONS}\n${QUEUE_HINT}${extra}` };
           }
           if (reviseQueue.length > 0) {
             nextPhase = "revise";
-            return { toolChoice: { type: "tool" as const, toolName: "revise_section" }, instructions: `${INSTRUCTIONS}\n${REVISE_HINT}` };
+            return { toolChoice: { type: "tool" as const, toolName: "revise_section" }, instructions: `${INSTRUCTIONS}\n${REVISE_HINT}${extra}` };
           }
           if (acceptedTitles.length < LIMITS.sections) {
             nextPhase = "section";
-            return { toolChoice: { type: "tool" as const, toolName: "write_section" } };
+            return { toolChoice: { type: "tool" as const, toolName: "write_section" }, ...(extra ? { instructions: `${INSTRUCTIONS}\n${extra}` } : {}) };
           }
           if (!assumptionsDone) {
             nextPhase = "assumptions";
-            return { toolChoice: { type: "tool" as const, toolName: "write_assumptions" }, instructions: `${INSTRUCTIONS}\n${ASSUMPTIONS_HINT}` };
+            return { toolChoice: { type: "tool" as const, toolName: "write_assumptions" }, instructions: `${INSTRUCTIONS}\n${ASSUMPTIONS_HINT}${extra}` };
           }
           nextPhase = "wrapup";
-          return { toolChoice: { type: "tool" as const, toolName: "write_wrapup" }, instructions: `${INSTRUCTIONS}\n${WRAP_UP}` };
+          return { toolChoice: { type: "tool" as const, toolName: "write_wrapup" }, instructions: `${INSTRUCTIONS}\n${WRAP_UP}${extra}` };
         },
         stopWhen: [
           isStepCount(LIMITS.maxSteps),
@@ -330,16 +384,15 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
         providerOptions: o.providerOptions as never,
       });
 
+      try {
       type Open = { index: number; text: string; revised: boolean };
       const inputs = new Map<string, Open>();
       const followupBuf = new Map<string, string>();
       const followupEmitted = new Map<string, number>();
-      let sectionIndex = -1;
       const openWrite = (id: string): Open => {
         let s = inputs.get(id);
         if (!s) {
-          sectionIndex += 1;
-          s = { index: sectionIndex, text: "", revised: false };
+          s = { index: acceptedTitles.length, text: "", revised: false };
           inputs.set(id, s);
         }
         return s;
@@ -358,7 +411,8 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
       for await (const part of result.fullStream) {
         switch (part.type) {
           case "start-step":
-            step += 1;
+            if (reuseStep) reuseStep = false;
+            else step += 1;
             currentPhase = nextPhase;
             emit({ t: "step", step, phase: nextPhase });
             break;
@@ -406,12 +460,14 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             } else if (part.toolName === "write_section") {
               const s = openWrite(part.toolCallId);
               const parsed = asSection(part.input);
-              const verdict = ensureAccepted(parsed.title, part.toolCallId);
-              if (!verdict.ok || s.index >= LIMITS.sections) {
-                sectionIndex = Math.min(sectionIndex, Math.max(acceptedTitles.length, 1) - 1);
+              const verdict =
+                guardWriteIndex(s.index, acceptedTitles.length) || (part.toolCallId && acceptedIds.has(part.toolCallId))
+                  ? ensureAccepted(parsed.title, part.toolCallId)
+                  : { ok: false as const, reason: "duplicate" as const };
+              if (!verdict.ok) {
                 emit({ t: "section", step, index: s.index, title: parsed.title, points: parsed.points, done: false, discarded: true });
               } else {
-                emit({ t: "section", step, index: Math.min(s.index, acceptedTitles.length - 1), title: verdict.title, points: parsed.points, done: true });
+                emit({ t: "section", step, index: s.index, title: verdict.title, points: parsed.points, done: true });
               }
             } else if (part.toolName === "write_assumptions") {
               const raw = (part.input ?? {}) as { items?: unknown };
@@ -441,21 +497,51 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             throw part.error;
         }
       }
-      emit({ t: "done", steps: step + 1, sections: acceptedTitles.length });
-    } catch (e) {
-      const clientGone = abort.signal.aborted || (o.abortSignal?.aborted ?? false);
-      const wrapped = currentPhase === "wrapup" || (assumptionsDone && acceptedTitles.length >= LIMITS.sections);
-      if (!clientGone && wrapped) {
-        emit({ t: "done", steps: step + 1, sections: acceptedTitles.length });
-      } else if (!clientGone) {
-        o.logError?.(e instanceof Error ? e.name : "UnknownError");
-        emit({
-          t: "error",
-          message: signal.aborted
-            ? "The run took too long and was stopped. Try again."
-            : "The agent stopped unexpectedly. Try again in a moment.",
-        });
+      emit({ t: "done", steps: step + 1, sections: acceptedTitles.length, retries });
+        complete = true;
+      } catch (e) {
+        const clientGone = abort.signal.aborted || (o.abortSignal?.aborted ?? false);
+        const wrapped = currentPhase === "wrapup" || (assumptionsDone && acceptedTitles.length >= LIMITS.sections);
+        if (!clientGone && wrapped) {
+          emit({ t: "done", steps: step + 1, sections: acceptedTitles.length, retries });
+          complete = true;
+        } else if (!clientGone && isViolation(e)) {
+          const at = Math.max(0, step);
+          if (retryAt !== at) {
+            retryAt = at;
+            retriesThisStep = 0;
+          }
+          if (retriesThisStep < LIMITS.toolRetries) {
+            generationFailed = true;
+            retriesThisStep += 1;
+            retries += 1;
+            reuseStep = true;
+            stepOffset = Math.max(0, step);
+            emit({ t: "section", step: at, index: acceptedTitles.length, title: "", points: [], done: false, discarded: true });
+            steering = createSteering();
+            resteerPending();
+            continue;
+          }
+          o.logError?.(e instanceof Error ? e.name : "UnknownError");
+          emit({
+            t: "error",
+            message: `The agent skipped the required tool at step ${at + 1} after ${LIMITS.toolRetries} retries, and the run stopped.`,
+          });
+          complete = true;
+        } else if (!clientGone) {
+          o.logError?.(e instanceof Error ? e.name : "UnknownError");
+          emit({
+            t: "error",
+            message: signal.aborted
+              ? "The run took too long and was stopped. Try again."
+              : "The agent stopped unexpectedly. Try again in a moment.",
+          });
+          complete = true;
+        } else {
+          complete = true;
+        }
       }
+      } // generation loop
     } finally {
       ended = true;
       if (poll) clearInterval(poll);

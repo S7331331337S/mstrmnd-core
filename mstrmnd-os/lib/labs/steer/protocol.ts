@@ -19,6 +19,8 @@ export const LIMITS = {
   maxSections: 7,
   /** Hard ceiling on model calls (steps) per run, including revisions. */
   maxSteps: 12,
+  /** Retries of a step that missed its forced tool. */
+  toolRetries: 2,
 } as const;
 
 export type MessageKind = "steer" | "queue";
@@ -55,7 +57,7 @@ export type SteerEvent =
   /** The message reached the model in `step` (streamed before that step's output). */
   | { t: "landed"; id: string; kind: MessageKind; step: number; via?: DeliveryVia }
   | { t: "missed"; id: string; kind: MessageKind; reason: string; via?: DeliveryVia }
-  | { t: "done"; steps: number; sections: number }
+  | { t: "done"; steps: number; sections: number; retries?: number }
   | { t: "error"; message: string };
 
 export type ApiError = { error: string; message: string };
@@ -92,4 +94,9 @@ export function acceptWrite(
   if (!key) return { ok: false, reason: "duplicate" };
   if (titles.some((t) => normTitle(t) === key)) return { ok: false, reason: "duplicate" };
   return { ok: true, title: title.trim() };
+}
+
+/** Only the next unwritten slot may be accepted. A retry cannot rewrite an earlier index. */
+export function guardWriteIndex(index: number, acceptedCount: number): boolean {
+  return Number.isInteger(index) && index === acceptedCount;
 }

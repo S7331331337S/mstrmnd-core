@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
-import { LIMITS, acceptWrite } from "../lib/labs/steer/protocol";
+import { LIMITS, acceptWrite, guardWriteIndex } from "../lib/labs/steer/protocol";
 import { decideSteer } from "../lib/labs/steer/flag-decision";
 import { isSteerPublicPath } from "../lib/labs/steer/paths";
 import { isPublicPath } from "../lib/proxy-paths";
@@ -28,7 +28,7 @@ const usage = {
   outputTokens: { total: 10, text: 10, reasoning: undefined },
 };
 
-function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean } = {}) {
+function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean; missAt?: number; alwaysMiss?: boolean; doubleOnRetry?: boolean } = {}) {
   let call = 0;
   let revise = 0;
   let writes = 0;
@@ -38,6 +38,21 @@ function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean } = {})
       if (opts.failAtCall === n) throw new Error(`provider exploded while reading: ${BRIEF}`);
       const toolName = options.toolChoice?.type === "tool" ? options.toolChoice.toolName : undefined;
       const id = `call-${n}`;
+      const miss = opts.alwaysMiss || opts.missAt === n;
+      if (miss && toolName) {
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: "stream-start", warnings: [] },
+              { type: "text-start", id: `t${n}` },
+              { type: "text-delta", id: `t${n}`, delta: "I'll write that in a moment." },
+              { type: "text-end", id: `t${n}` },
+              { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+            ] as LanguageModelV4StreamPart[],
+            chunkDelayInMs: 5,
+          }),
+        };
+      }
       let chunks: LanguageModelV4StreamPart[];
       if (toolName === "revise_section") {
         const idx = ++revise;
@@ -100,6 +115,23 @@ function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean } = {})
       } else if (toolName === "write_section") {
         const w = ++writes;
         const title = opts.duplicateFirst && w <= 2 ? "Same Title" : `Section ${w}`;
+        if (opts.doubleOnRetry && w === 1) {
+          const id2 = `${id}-b`;
+          chunks = [
+            { type: "stream-start", warnings: [] },
+            { type: "tool-input-start", id, toolName: "write_section" },
+            { type: "tool-input-delta", id, delta: `{"title":"${title}",` },
+            { type: "tool-input-delta", id, delta: `"points":["Point A","Point B"]}` },
+            { type: "tool-input-end", id },
+            { type: "tool-call", toolCallId: id, toolName: "write_section", input: JSON.stringify({ title, points: ["Point A", "Point B"] }) },
+            { type: "tool-input-start", id: id2, toolName: "write_section" },
+            { type: "tool-input-delta", id: id2, delta: `{"title":"${title} again",` },
+            { type: "tool-input-delta", id: id2, delta: `"points":["Extra"]}` },
+            { type: "tool-input-end", id: id2 },
+            { type: "tool-call", toolCallId: id2, toolName: "write_section", input: JSON.stringify({ title: `${title} again`, points: ["Extra"] }) },
+            { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
+          ];
+        } else {
         chunks = [
           { type: "stream-start", warnings: [] },
           { type: "tool-input-start", id, toolName: "write_section" },
@@ -114,6 +146,7 @@ function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean } = {})
           },
           { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
         ];
+        }
       } else {
         chunks = [
           { type: "stream-start", warnings: [] },
@@ -683,4 +716,43 @@ test("duplicate section titles are discarded and the run still fills the planned
   assert.ok(events.some((e) => e.t === "section" && e.discarded));
   const done = events.find((e) => e.t === "done");
   assert.ok(done && done.t === "done" && done.sections === LIMITS.sections);
+});
+
+test("guardWriteIndex: a retry may only fill the next unwritten slot", () => {
+  assert.equal(guardWriteIndex(0, 0), true);
+  assert.equal(guardWriteIndex(0, 1), false);
+  assert.equal(guardWriteIndex(1, 1), true);
+  assert.equal(guardWriteIndex(1, 0), false);
+  assert.equal(guardWriteIndex(2, 1), false);
+});
+
+test("a missed forced tool is retried once, then the outline finishes", async () => {
+  const model = mockModel({ missAt: 0 });
+  const events = await readEvents(startRun({ runId: "retryrun01", brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 0 }));
+  const done = events.find((e) => e.t === "done");
+  assert.ok(done && done.t === "done");
+  assert.equal(done.sections, LIMITS.sections);
+  assert.equal(done.retries, 1);
+  const written = events.filter((e) => e.t === "section" && e.done && !e.revised && !e.discarded);
+  assert.equal(written.length, LIMITS.sections);
+  const indexes = written.map((e) => (e.t === "section" ? e.index : -1));
+  assert.deepEqual(indexes, [0, 1, 2, 3, 4]);
+  assert.ok(events.some((e) => e.t === "step" && e.phase === "wrapup"));
+  assert.equal(events.filter((e) => e.t === "error").length, 0);
+});
+
+test("a retry cannot accept the same section index twice or duplicate a pin", async () => {
+  const model = mockModel({ missAt: 0, doubleOnRetry: true });
+  const events = await readEvents(startRun({ runId: "retrydup01", brief: BRIEF, model, modelId: "mock", remainingToday: 1, paceMs: 0 }));
+  const written = events.filter((e) => e.t === "section" && e.done && !e.revised && !e.discarded);
+  assert.equal(written.length, LIMITS.sections);
+  const indexes = written.map((e) => (e.t === "section" ? e.index : -1));
+  assert.equal(new Set(indexes).size, indexes.length, "no duplicate section indexes");
+  assert.ok(events.some((e) => e.t === "section" && e.discarded), "the extra write on retry is discarded");
+  const landed = events.filter((e) => e.t === "landed");
+  const ids = landed.map((e) => (e.t === "landed" ? e.id : ""));
+  assert.equal(new Set(ids).size, ids.length, "no duplicate pins");
+  const done = events.find((e) => e.t === "done");
+  assert.ok(done && done.t === "done" && done.sections === LIMITS.sections);
+  assert.equal(done.t === "done" && done.retries, 1);
 });
