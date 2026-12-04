@@ -691,9 +691,11 @@ export function SteerRun() {
                   <button type="button" className="steer-btn" onClick={() => dispatch({ type: "reset" })}>
                     New brief
                   </button>
-                  <button type="button" className="steer-btn steer-btn-primary" onClick={start} disabled={s.remainingToday === 0}>
-                    Run it again
-                  </button>
+                  {isProviderError(s.error) ? null : (
+                    <button type="button" className="steer-btn steer-btn-primary" onClick={start} disabled={s.remainingToday === 0}>
+                      Run it again
+                    </button>
+                  )}
                 </div>
               </div>
             )}
