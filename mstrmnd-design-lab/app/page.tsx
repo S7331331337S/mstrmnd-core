@@ -9,6 +9,7 @@ const PAGES = [
   { href: "/genui", title: "genUI", body: "Tool cards, approval, attachment chips, and a shader card in the same language." },
   { href: "/uisdk", title: "UI SDK", body: "What we adopted from @ui-sdk: Button, Toggle, ColorPicker — unstyled, chrome-wrapped." },
   { href: "/controls", title: "Controls", body: "Leva-style tweak panel: sliders, toggles, choices and color, driving a live shader and model settings." },
+  { href: "/lab/chrome-bits", title: "Chrome Bits", body: "A client-ready demo: metallic wordmark, spotlight feature cards, and a member badge that reflects the room." },
 ];
 
 export default function Page() {

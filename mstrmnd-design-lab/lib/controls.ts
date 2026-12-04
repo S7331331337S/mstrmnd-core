@@ -178,3 +178,52 @@ export function knobDrag(c: NumberControl, startValue: number, dy: number, fine 
   const per = (c.max - c.min) / (fine ? fullTravel * 4 : fullTravel);
   return knobDetent(c, startValue + dy * per);
 }
+
+/** Pointer must be at least this far from the cap centre (px) or the angle is ignored. */
+export const KNOB_DEAD_ZONE = 8;
+
+/**
+ * Angle of a pointer around a knob centre, in degrees: 0 is straight up,
+ * clockwise is positive, range (−180, 180].
+ */
+export function knobPointerAngle(cx: number, cy: number, x: number, y: number): number {
+  return (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
+}
+
+/**
+ * Smallest signed clockwise delta from one angle to the next, unwrapping
+ * across the ±180° seam so a continuous circle does not jump.
+ */
+export function knobAngleDelta(fromDeg: number, toDeg: number): number {
+  let d = toDeg - fromDeg;
+  while (d > 180) d -= 360;
+  while (d < -180) d += 360;
+  return d;
+}
+
+/**
+ * Clamp an accumulated rotary delta so the value never wraps from max to min
+ * (or min to max). Further motion past a stop is dropped; motion back from
+ * a stop takes effect immediately. `fine` (Shift) stretches travel 4×, same
+ * as vertical drag.
+ */
+export function knobClampRotaryDelta(c: NumberControl, startValue: number, deltaDeg: number, fine = false, sweep = KNOB_SWEEP): number {
+  const range = c.max - c.min;
+  if (!(range > 0)) return 0;
+  const travel = fine ? sweep * 4 : sweep;
+  const maxDelta = ((c.max - startValue) / range) * travel;
+  const minDelta = ((c.min - startValue) / range) * travel;
+  return Math.min(maxDelta, Math.max(minDelta, deltaDeg));
+}
+
+/**
+ * Map an accumulated clockwise angle delta onto the control range. The
+ * existing 270° sweep covers min..max (or 1080° when `fine`). Always
+ * detents and clamps; never wraps.
+ */
+export function knobRotaryDrag(c: NumberControl, startValue: number, deltaDeg: number, fine = false, sweep = KNOB_SWEEP): number {
+  const range = c.max - c.min;
+  const travel = fine ? sweep * 4 : sweep;
+  const raw = startValue + (travel === 0 ? 0 : (deltaDeg / travel) * range);
+  return knobDetent(c, raw);
+}
