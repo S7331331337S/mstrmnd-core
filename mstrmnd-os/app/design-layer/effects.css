@@ -1,7 +1,8 @@
 /*
- * MSTRMND effects layer — chrome, prism, oil-slick, and interactive states.
- * Dark-mode first. Rainbow / oil-slick is a signature on CTAs, cards,
- * dividers, active and streaming states. The chat reading surface stays calm.
+ * MSTRMND effects layer — liquid chrome, silver edges, and interactive states.
+ * Dark-mode first and monochrome by default (the Vercel X liquid-chrome look).
+ * The spectrum appears only as a faint dispersion fringe on hover or selection.
+ * The chat reading surface stays calm.
  */
 
 @property --spectrum-angle {
@@ -64,7 +65,7 @@ select:focus-visible {
   border-color: transparent;
   background-image:
     linear-gradient(var(--surface), var(--surface)),
-    var(--spectrum-linear);
+    var(--silver-linear);
   background-origin: border-box;
   background-clip: padding-box, border-box;
   box-shadow:
@@ -90,7 +91,7 @@ select:focus-visible {
       var(--chrome-hi) 100%
     )
       padding-box,
-    var(--spectrum-linear) border-box;
+    var(--silver-linear) border-box;
   background-origin: border-box;
   background-clip: padding-box, border-box;
 }
@@ -103,9 +104,9 @@ select:focus-visible {
   background: linear-gradient(
     110deg in oklch,
     transparent 20%,
-    color-mix(in oklch, var(--spectrum-3) 35%, transparent) 42%,
-    color-mix(in oklch, var(--spectrum-4) 30%, transparent) 52%,
-    color-mix(in oklch, var(--spectrum-1) 28%, transparent) 62%,
+    color-mix(in oklch, var(--chrome-hi) 70%, transparent) 42%,
+    color-mix(in oklch, var(--spectrum-4) 16%, white) 52%,
+    color-mix(in oklch, var(--chrome-hi) 55%, transparent) 62%,
     transparent 82%
   );
   background-size: 220% 100%;
@@ -141,27 +142,27 @@ select:focus-visible {
   background:
     linear-gradient(165deg in oklch, var(--chrome-hi), var(--chrome), var(--chrome-mid), var(--chrome-hi))
       padding-box,
-    var(--spectrum-linear) border-box;
+    var(--silver-linear) border-box;
   background-origin: border-box;
   background-clip: padding-box, border-box;
 }
 
 /* ----- Prism rails, rules, cards ----- */
-.spectrum-rail {
+.silver-rail {
   width: 2px;
-  background: linear-gradient(to bottom in oklch increasing hue, var(--spectrum-1), var(--spectrum-3), var(--spectrum-5));
+  background: linear-gradient(to bottom in oklch, var(--chrome-hi), var(--steel));
 }
 
 .prism-rule {
   height: 1px;
   border: 0;
-  background: var(--spectrum-linear);
-  opacity: 0.85;
+  background: var(--silver-hairline);
+  opacity: 0.9;
 }
 
 .prism-edge {
   border-top: 1px solid transparent;
-  border-image: var(--spectrum-linear) 1;
+  border-image: var(--silver-hairline) 1;
 }
 
 .prism-card {
@@ -176,7 +177,7 @@ select:focus-visible {
   inset: -1px;
   pointer-events: none;
   padding: 1px;
-  background: var(--spectrum-linear);
+  background: var(--silver-linear);
   opacity: 0;
   transition: opacity var(--duration-os) var(--ease-os);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -194,34 +195,14 @@ select:focus-visible {
   background: var(--surface-2);
 }
 
-/* ----- Oil-slick field (CSS fallback + first paint) ----- */
-.oil-slick {
+/* ----- Chrome field still (first paint, no-WebGL, reduced-motion) ----- */
+.chrome-still {
   background-color: var(--background);
-  background-image:
-    radial-gradient(ellipse 30% 24% at 22% 30%, color-mix(in oklch, var(--spectrum-1) 90%, transparent), transparent 58%),
-    radial-gradient(ellipse 28% 22% at 72% 22%, color-mix(in oklch, var(--spectrum-2) 88%, transparent), transparent 56%),
-    radial-gradient(ellipse 32% 26% at 50% 64%, color-mix(in oklch, var(--spectrum-3) 92%, transparent), transparent 58%),
-    radial-gradient(ellipse 26% 22% at 84% 58%, color-mix(in oklch, var(--spectrum-4) 90%, transparent), transparent 56%),
-    radial-gradient(ellipse 28% 24% at 14% 74%, color-mix(in oklch, var(--spectrum-5) 90%, transparent), transparent 58%),
-    linear-gradient(
-      118deg in oklch increasing hue,
-      transparent 16%,
-      color-mix(in oklch, var(--spectrum-1) 58%, transparent) 28%,
-      color-mix(in oklch, var(--spectrum-2) 58%, transparent) 38%,
-      color-mix(in oklch, var(--spectrum-3) 58%, transparent) 48%,
-      color-mix(in oklch, var(--spectrum-4) 58%, transparent) 58%,
-      color-mix(in oklch, var(--spectrum-5) 58%, transparent) 68%,
-      transparent 80%
-    ),
-    radial-gradient(ellipse 16% 10% at 46% 40%, color-mix(in oklch, var(--chrome-hi) 46%, transparent), transparent 52%);
-  background-size: 100% 100%;
-  background-blend-mode: screen;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
 }
 
-@keyframes oil-drift {
-  from { background-position: 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 40%, 0% 0%; }
-  to { background-position: 12% 18%, -10% 8%, 8% -12%, -8% 10%, 10% -8%, 20% 60%, 6% 4%; }
-}
 @keyframes sheen-slide {
   from { background-position: 0% 50%; }
   to { background-position: 100% 50%; }
@@ -232,9 +213,6 @@ select:focus-visible {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .oil-slick {
-    animation: oil-drift 28s ease-in-out infinite alternate;
-  }
   .chrome-fill:hover:not(:disabled):not([aria-disabled="true"])::after,
   .chrome-fill[data-pending]::after {
     animation: sheen-slide 1.1s var(--ease-os);
@@ -253,14 +231,7 @@ select:focus-visible {
   bottom: 0;
   height: 1px;
   width: 48%;
-  background: linear-gradient(
-    90deg in oklch increasing hue,
-    transparent,
-    var(--spectrum-1),
-    var(--spectrum-3),
-    var(--spectrum-5),
-    transparent
-  );
+  background: linear-gradient(90deg in oklch, transparent, var(--chrome-mid), var(--chrome-hi), transparent);
   animation: sweep 1.6s var(--ease-os) infinite;
 }
 
@@ -335,14 +306,13 @@ a.text-signal:hover,
   border-color: transparent;
   background:
     linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
-    var(--spectrum-linear) border-box;
+    var(--silver-linear) border-box;
   background-origin: border-box;
   background-clip: padding-box, border-box;
   color: var(--foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .oil-slick,
   .sweep::after,
   .chrome-fill:hover::after,
   .chrome-fill[data-pending]::after {
@@ -365,38 +335,55 @@ a.text-signal:hover,
   display: none;
 }
 
-/* Soft spectral halo + 1px prism edge — used on the sign-in card. */
-.spectrum-glow {
+/* Silver edge with a faint cool halo. Used on the sign-in card. */
+.silver-glow {
   position: relative;
   isolation: isolate;
 }
-.spectrum-glow::before {
+.silver-glow::before {
   content: "";
   position: absolute;
   inset: -1px;
   z-index: 1;
   pointer-events: none;
   padding: 1px;
-  background: var(--spectrum-linear);
-  opacity: 0.9;
+  background: var(--silver-linear);
+  opacity: 0.85;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
-.spectrum-glow::after {
+.silver-glow::after {
   content: "";
   position: absolute;
-  inset: -18px;
+  inset: -14px;
   z-index: -1;
   pointer-events: none;
-  background: var(--spectrum-conic);
-  opacity: 0.28;
-  filter: blur(28px);
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--chrome-hi) 14%, transparent), transparent);
+  filter: blur(22px);
 }
-@media (prefers-reduced-motion: reduce) {
-  .spectrum-glow::after {
-    opacity: 0.16;
-    filter: blur(18px);
-  }
+
+/* Dispersion fringe: a faint spectral hairline, only on a hovered or selected edge. */
+.dispersion-edge {
+  position: relative;
+  isolation: isolate;
+}
+.dispersion-edge::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  padding: 1px;
+  background: var(--spectrum-linear);
+  opacity: 0;
+  transition: opacity var(--duration-os) var(--ease-os);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.dispersion-edge:hover::after,
+.dispersion-edge[data-selected]::after {
+  opacity: 0.55;
 }

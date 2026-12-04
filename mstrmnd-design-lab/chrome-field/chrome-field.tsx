@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ShaderCanvas, type ShaderStatus } from "@/app/_components/shader/shader-canvas";
-import { chromeFieldGlsl, chromeFieldWgsl } from "./chrome-field-source";
+import { chromeFieldGlsl, chromeFieldWgsl, type ChromeFieldOptions } from "./chrome-field-source";
 
 function subscribeReducedMotion(cb: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -19,37 +19,44 @@ function usePrefersReducedMotion() {
 }
 
 /**
- * Liquid-chrome hero, rendered through the shared show_shader runtime
- * (`lib/shader` + `ShaderCanvas`): WebGPU when the device has it, otherwise
- * the handwritten WebGL2 path, with a CSS oil-slick fallback when WebGL is
- * missing or the user prefers reduced motion. The iframe already caps FPS/DPR
- * and pauses off-screen or in a hidden tab.
+ * Liquid-chrome hero (monochrome mercury on black), rendered through the shared
+ * show_shader runtime (`lib/shader` + `ShaderCanvas`): WebGPU when the device has
+ * it, otherwise the handwritten WebGL2 path. A pre-rendered still of the same
+ * scene sits underneath for first paint, when WebGL is missing, and as the
+ * static `prefers-reduced-motion` fallback. The iframe already caps FPS/DPR and
+ * pauses off-screen or in a hidden tab.
  */
 export function ChromeField({
   className = "",
   pointer = true,
-  film = 1.85,
-  speed = 1,
-}: {
-  className?: string;
-  pointer?: boolean;
-  film?: number;
-  speed?: number;
-}) {
+  blobs,
+  viscosity,
+  speed,
+  specular,
+  dispersion,
+  anchor,
+  mark,
+}: { className?: string; pointer?: boolean } & ChromeFieldOptions) {
   const reducedMotion = usePrefersReducedMotion();
   const [status, setStatus] = useState<ShaderStatus>({ state: "loading" });
   const failed = status.state === "error";
-  const wgsl = useMemo(() => chromeFieldWgsl(film, speed), [film, speed]);
-  const glsl = useMemo(() => chromeFieldGlsl(film, speed), [film, speed]);
+  const wgsl = useMemo(
+    () => chromeFieldWgsl({ blobs, viscosity, speed, specular, dispersion, anchor, mark }),
+    [blobs, viscosity, speed, specular, dispersion, anchor, mark],
+  );
+  const glsl = useMemo(
+    () => chromeFieldGlsl({ blobs, viscosity, speed, specular, dispersion, anchor, mark }),
+    [blobs, viscosity, speed, specular, dispersion, anchor, mark],
+  );
   const ready = status.state === "ready" && !failed && !reducedMotion;
-
-  // Don't emit `relative` when the caller asked for `absolute`/`fixed`:
-  // Tailwind source order (not class string order) would otherwise keep
-  // `relative`, collapse the box, and hide the field (zero height).
+  // Don't emit `relative` when the caller asked for `absolute`/`fixed`: Tailwind
+  // source order (not class order) would keep `relative` and collapse the box.
   const positioned = /\b(?:absolute|fixed|sticky)\b/.test(className);
+  const still = (anchor ?? 0) > 0.2 ? "/chrome/field-right.webp" : "/chrome/field.webp";
+
   return (
     <div className={`${positioned ? "" : "relative "}overflow-hidden bg-background ${className}`} aria-hidden>
-      <div className="oil-slick absolute inset-0" />
+      <div className="chrome-still absolute inset-0" style={{ backgroundImage: `url(${still})` }} />
       {!reducedMotion && (
         <ShaderCanvas
           wgsl={wgsl}

@@ -253,7 +253,7 @@ export function Sidebar({
                 active ? "text-foreground" : ""
               }`}
             >
-              {active && <span className="spectrum-rail absolute inset-y-1.5 left-0" />}
+              {active && <span className="silver-rail absolute inset-y-1.5 left-0" />}
               <Icon name={item.icon} className={active ? "text-foreground" : "text-muted"} />
               {item.label}
             </Link>

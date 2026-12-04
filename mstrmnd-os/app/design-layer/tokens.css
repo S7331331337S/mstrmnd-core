@@ -7,7 +7,7 @@
  * Spectrum stops share lightness (L = 0.74) so rainbows stay even.
  * Gradients interpolate `in oklch`. Adjacent prism stops use
  * `increasing hue` (the long spectral path from red through mint to
- * violet). Closed oil-slick conics list stops all the way around the
+ * violet). Closed conics list stops all the way around the
  * hue circle.
  */
 
@@ -78,6 +78,24 @@
     var(--spectrum-3),
     var(--spectrum-4),
     var(--spectrum-5)
+  );
+  /* Resting edges are silver (monochrome liquid chrome). The spectrum is reserved for
+     the dispersion fringe, the colour picker and the gradients page. */
+  --silver-linear: linear-gradient(
+    135deg in oklch,
+    var(--chrome-hi) 0%,
+    var(--steel) 32%,
+    var(--chrome) 52%,
+    var(--steel) 74%,
+    var(--chrome-hi) 100%
+  );
+  --silver-hairline: linear-gradient(
+    90deg in oklch,
+    transparent,
+    var(--chrome-mid) 18%,
+    var(--chrome-hi) 50%,
+    var(--chrome-mid) 82%,
+    transparent
   );
   --spectrum-conic: conic-gradient(
     in oklch increasing hue,

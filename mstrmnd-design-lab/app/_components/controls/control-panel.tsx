@@ -58,7 +58,7 @@ export function ControlPanel({
     <section
       aria-label={title ?? "Controls"}
       data-control-panel
-      className={`border border-line bg-surface ${className}`}
+      className={`border border-line bg-surface ${hardware ? "loop-ring" : ""} ${className}`}
     >
       {(title || dirty) && (
         <header className="flex h-9 items-center justify-between gap-3 border-b border-line px-3">

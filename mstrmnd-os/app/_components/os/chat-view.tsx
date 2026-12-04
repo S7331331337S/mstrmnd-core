@@ -179,7 +179,7 @@ export function ChatView(props: ChatViewProps) {
               </div>
             ) : empty ? (
               <div className="relative min-h-[28rem]">
-                <ChromeField className="absolute inset-0 -z-10" pointer={false} />
+                <ChromeField className="absolute inset-0 -z-10 opacity-40" pointer={false} anchor={0.6} blobs={7} speed={0.8} />
                 <EmptyState firstName={props.firstName} provider={props.provider} />
               </div>
             ) : (

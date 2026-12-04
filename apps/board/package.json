@@ -47,5 +47,8 @@
     "export:web": "expo export --platform web",
     "test": "bun test"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "cross-spawn": "7.1.2"
+  }
 }
