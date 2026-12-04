@@ -51,7 +51,7 @@ Do not rewrite a section you already wrote unless you are asked to, in which cas
 Never ask the user questions, mid-run or at the end. If something is unclear, make a reasonable assumption, keep writing the requested section, and mark the guess inline as [TBD] (use [target TBD] for a missing figure). List every assumption at the end by calling write_assumptions once, after all sections and before the wrap-up sentence.
 Never invent metrics, percentages, prices, dates or other figures unless the user stated them. If a number is needed and was not given, write a placeholder like [target TBD].`;
 
-const WRAP_UP = `All ${LIMITS.sections} sections are written. Reply with exactly one short sentence that sums up the outline. Do not ask questions, do not write more sections, and do not call tools.`;
+const WRAP_UP = `All ${LIMITS.sections} sections are written. Call write_wrapup once with exactly one short sentence that sums up the outline. Do not ask questions and do not write more sections.`;
 
 const ASSUMPTIONS_HINT = `Call write_assumptions once now, listing every assumption you marked as [TBD] or otherwise made. If you made none, pass an empty list. Then stop; the wrap-up is the next step.`;
 
@@ -87,7 +87,14 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 const assumptionsInput = z.object({
-  items: z.array(z.string().max(240)).max(8),
+  items: z.preprocess((v) => {
+    const list = Array.isArray(v) ? v : v == null ? [] : [v];
+    return list
+      .map((x) => (typeof x === "string" ? x : typeof x === "number" ? String(x) : ""))
+      .map((t) => t.trim().slice(0, 240))
+      .filter(Boolean)
+      .slice(0, 8);
+  }, z.array(z.string())),
 });
 
 const followupInput = z.object({
@@ -126,6 +133,14 @@ const sectionTools = (
   write_assumptions: tool({
     description: "List every assumption made during the outline. Call once after all sections, before the wrap-up sentence. Pass an empty list if you made none.",
     inputSchema: assumptionsInput,
+    execute: async () => {
+      await sleep(Math.min(paceMs, 400), signal);
+      return { ok: true };
+    },
+  }),
+  write_wrapup: tool({
+    description: "Write the single closing sentence of the run. Call once after write_assumptions. Do not ask a question.",
+    inputSchema: followupInput,
     execute: async () => {
       await sleep(Math.min(paceMs, 400), signal);
       return { ok: true };
@@ -290,17 +305,16 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             return { toolChoice: { type: "tool" as const, toolName: "write_assumptions" }, instructions: `${INSTRUCTIONS}\n${ASSUMPTIONS_HINT}` };
           }
           nextPhase = "wrapup";
-          return { toolChoice: "none" as const, instructions: `${INSTRUCTIONS}\n${WRAP_UP}` };
+          return { toolChoice: { type: "tool" as const, toolName: "write_wrapup" }, instructions: `${INSTRUCTIONS}\n${WRAP_UP}` };
         },
         stopWhen: [
           isStepCount(LIMITS.maxSteps),
           ({ steps }) => {
             const last = steps.at(-1);
-            if (!last || !assumptionsDone) return false;
-            // Stop only after the wrap-up step has completed (no tools), not
-            // when that step starts — otherwise the closing sentence is skipped
-            // and the stream can end without a `done` event.
-            return last.toolCalls.length === 0;
+            // Stop only after write_wrapup has completed. Keeping a tool active
+            // avoids providers rejecting the step because the history still
+            // contains tool results and toolChoice none would strip tools.
+            return !!last?.toolCalls.some((c) => c.toolName === "write_wrapup");
           },
         ],
         maxOutputTokens: 700,
@@ -353,7 +367,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
               if (acceptedTitles.length >= LIMITS.sections) break;
               const s = openWrite(part.id);
               emit({ t: "section", step, index: s.index, title: "", points: [], done: false });
-            } else if (part.toolName === "do_followup") {
+            } else if (part.toolName === "do_followup" || part.toolName === "write_wrapup") {
               emit({ t: "text", step, delta: "" });
             } else if (part.toolName === "revise_section") {
               const s = openRevise(part.id, reviseQueue[0] ?? 0);
@@ -380,7 +394,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
             break;
           }
           case "tool-call":
-            if (part.toolName === "do_followup") {
+            if (part.toolName === "do_followup" || part.toolName === "write_wrapup") {
               const text = typeof (part.input as { text?: unknown })?.text === "string" ? (part.input as { text: string }).text : "";
               const already = followupEmitted.get(part.toolCallId) ?? 0;
               if (text.slice(already)) emit({ t: "text", step, delta: text.slice(already) });

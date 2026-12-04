@@ -69,6 +69,20 @@ function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean } = {})
           },
           { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
         ];
+      } else if (toolName === "write_wrapup") {
+        chunks = [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-input-start", id, toolName: "write_wrapup" },
+          { type: "tool-input-delta", id, delta: `{"text":"Wrap-up ${n + 1}."}` },
+          { type: "tool-input-end", id },
+          {
+            type: "tool-call",
+            toolCallId: id,
+            toolName: "write_wrapup",
+            input: JSON.stringify({ text: `Wrap-up ${n + 1}.` }),
+          },
+          { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
+        ];
       } else if (toolName === "write_assumptions") {
         chunks = [
           { type: "stream-start", warnings: [] },

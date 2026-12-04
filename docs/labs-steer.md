@@ -54,7 +54,7 @@ must make a reasonable assumption, mark guesses inline as `[TBD]` (or
 `[target TBD]` for a missing figure), keep writing, and list every assumption
 under **Assumptions** at the end. `write_section` is required on every step
 until all planned sections are written, so the model cannot slip into prose
-instead. There is one wrap-up sentence after Assumptions, as the final step.
+instead. There is one wrap-up sentence after Assumptions, as the final step, written with write_wrapup so the model never has to answer in prose without tools.
 
 
 A missed steer (expired or never picked up) is shown in the feed and on the
