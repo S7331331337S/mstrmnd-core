@@ -269,6 +269,11 @@
   color: var(--foreground);
   border-color: var(--chrome-mid);
 }
+.steer-badge[data-status="provider-error"],
+.steer-badge[data-status="timeout"] {
+  color: var(--foreground);
+  border-color: var(--chrome-mid);
+}
 
 .steer-feed {
   display: grid;
@@ -415,6 +420,9 @@
   margin-top: 0.25rem;
   font-size: 13.5px;
   color: var(--muted-strong);
+}
+.steer-state .steer-retry {
+  margin-top: 0.75rem;
 }
 
 .steer-composer {

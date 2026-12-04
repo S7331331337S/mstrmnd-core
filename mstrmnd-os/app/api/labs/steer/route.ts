@@ -37,6 +37,7 @@ function getDeps(): Deps {
     allowTestHooks: () => process.env.VERCEL_ENV !== "production",
     logError: (kind) => console.warn(`[labs/steer] failed: ${kind}`),
     logServed: (model) => console.warn(`[labs/steer] served: ${model}`),
+    logProvider: (detail) => console.warn(`[labs/steer] provider: ${detail}`),
   };
   return deps;
 }

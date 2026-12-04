@@ -8,7 +8,8 @@ import {
   type LanguageModel,
 } from "ai";
 import { z } from "zod";
-import { LIMITS, TIME_BUDGET_MESSAGE, acceptWrite, guardWriteIndex, sameServedModel, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "./protocol";
+import { LIMITS, PROVIDER_ERROR_MESSAGE, TIME_BUDGET_MESSAGE, acceptWrite, guardWriteIndex, sameServedModel, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "./protocol";
+import { describeProviderError, isProviderRetryError } from "./provider-error";
 import { localRuns, type DeliverResult, type LiveRun, type Relay } from "./relay";
 
 /**
@@ -21,8 +22,9 @@ import { localRuns, type DeliverResult, type LiveRun, type Relay } from "./relay
  * section). The run then continues: remaining sections, then one Assumptions
  * list, then exactly one wrap-up sentence.
  *
- * PRIVACY: nothing here logs the brief, steer text, or model output. The only
- * thing ever logged is an error class name.
+ * PRIVACY: nothing here logs the brief, steer text, or model output. Logs
+ * are an error class name, the served model id, and a redacted provider
+ * line (status, retry-after, x-ratelimit-*), never request bodies or secrets.
  */
 
 export type RunOptions = {
@@ -40,6 +42,12 @@ export type RunOptions = {
   timeoutMs?: number;
   logError?: (kind: string) => void;
   logServed?: (model: string) => void;
+  /** Redacted provider status line (status, retry-after, x-ratelimit-*). */
+  logProvider?: (detail: string) => void;
+  /** SDK retries per model call. Default 2, so retry-after (0–60s) is honored. */
+  maxRetries?: number;
+  /** Preview-only: after the first accepted section, fail as a provider error. */
+  forceProviderError?: boolean;
   /** Extra model options. The labs route does not pass a Gateway fallback list. */
   providerOptions?: Record<string, Record<string, unknown>>;
 };
@@ -315,6 +323,7 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
       let reuseStep = false;
       let complete = false;
       let wrapupDone = false;
+      let providerFailed = false;
       let servedModel: string | undefined;
       let servedLogged = false;
 
@@ -343,6 +352,13 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
         ended = true;
         flushMissed("aborted");
         emit({ t: "error", message: TIME_BUDGET_MESSAGE });
+      };
+      const emitProviderError = (err?: unknown) => {
+        ended = true;
+        providerFailed = true;
+        flushMissed("error");
+        if (err !== undefined) o.logProvider?.(describeProviderError(err));
+        emit({ t: "error", message: PROVIDER_ERROR_MESSAGE });
       };
 
       const isViolation = (err: unknown) =>
@@ -413,7 +429,8 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           },
         ],
         maxOutputTokens: 700,
-        maxRetries: 1,
+        // 2 (SDK default) so a 429 honors retry-after (0–60s) plus backoff.
+        maxRetries: o.maxRetries ?? 2,
         abortSignal: signal,
         experimental_steering: steering,
         // The SDK's default onError prints the full error, which can echo the
@@ -512,6 +529,9 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
                 emit({ t: "section", step, index: s.index, title: parsed.title, points: parsed.points, done: false, discarded: true });
               } else {
                 emit({ t: "section", step, index: s.index, title: verdict.title, points: parsed.points, done: true });
+                if (o.forceProviderError && acceptedTitles.length >= 1) {
+                  emitProviderError();
+                }
               }
             } else if (part.toolName === "write_assumptions") {
               const raw = (part.input ?? {}) as { items?: unknown };
@@ -540,8 +560,11 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           case "error":
             throw part.error;
         }
+        if (providerFailed) break;
       }
-      if (finishOk()) emitDone();
+      if (providerFailed) {
+        complete = true;
+      } else if (finishOk()) emitDone();
         else if (timeBudgetHit()) emitTimeBudget();
         else {
           ended = true;
@@ -592,6 +615,10 @@ export function startRun(o: RunOptions): ReadableStream<Uint8Array> {
           ended = true;
           flushMissed("error");
           emit({ t: "error", message: e instanceof Error ? e.message : "The gateway served a different model, and the run stopped." });
+          complete = true;
+        } else if (!clientGone && isProviderRetryError(e)) {
+          o.logError?.(e instanceof Error ? e.name : "UnknownError");
+          emitProviderError(e);
           complete = true;
         } else if (!clientGone) {
           o.logError?.(e instanceof Error ? e.name : "UnknownError");
@@ -651,6 +678,8 @@ export type ReviseFollowUp = {
   timeoutMs?: number;
   logError?: (kind: string) => void;
   logServed?: (model: string) => void;
+  logProvider?: (detail: string) => void;
+  maxRetries?: number;
   providerOptions?: Record<string, Record<string, unknown>>;
 };
 
@@ -698,7 +727,7 @@ export function startReviseFollowUp(o: ReviseFollowUp): ReadableStream<Uint8Arra
             : { toolChoice: "none" as const },
         stopWhen: isStepCount(Math.max(pending.length + 1, 2)),
         maxOutputTokens: 700,
-        maxRetries: 1,
+        maxRetries: o.maxRetries ?? 2,
         abortSignal: signal,
         onError: () => undefined,
         providerOptions: o.providerOptions as never,
@@ -743,11 +772,14 @@ export function startReviseFollowUp(o: ReviseFollowUp): ReadableStream<Uint8Arra
       const clientGone = abort.signal.aborted || (o.abortSignal?.aborted ?? false);
       if (!clientGone) {
         o.logError?.(e instanceof Error ? e.name : "UnknownError");
+        if (isProviderRetryError(e)) o.logProvider?.(describeProviderError(e));
         emit({
           t: "error",
           message: signal.aborted
             ? "The update took too long and was stopped. Try again."
-            : "Couldn't update the earlier sections. Try again in a moment.",
+            : isProviderRetryError(e)
+              ? PROVIDER_ERROR_MESSAGE
+              : "Couldn't update the earlier sections. Try again in a moment.",
         });
       }
     } finally {

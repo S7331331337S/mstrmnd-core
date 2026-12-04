@@ -13,8 +13,9 @@ import { startReviseFollowUp, startRun } from "./run";
  * POST { action: "revise", runId, brief?, steer?, sections? } -> 202 or NDJSON
  * GET                                          -> { remainingToday, dailyLimit, model }
  *
- * PRIVACY: never logs the brief, a steer, or model output. Logs are only
- * an error class name and the served model id.
+ * PRIVACY: never logs the brief, a steer, or model output. Logs are an
+ * error class name, the served model id, and a redacted provider line
+ * (status, retry-after, x-ratelimit-*).
  */
 
 export type Deps = {
@@ -28,8 +29,10 @@ export type Deps = {
   providerOptions?: Record<string, Record<string, unknown>>;
   logError?: (kind: string) => void;
   logServed?: (model: string) => void;
+  logProvider?: (detail: string) => void;
   /**
-   * Preview-only test hooks (`x-labs-steer-force-relay` / `x-labs-steer-force-missed`).
+   * Preview-only test hooks (`x-labs-steer-force-relay` / `x-labs-steer-force-missed` /
+   * `x-labs-steer-force-provider-error`).
    * Always false when VERCEL_ENV is production, even if this returns true.
    */
   allowTestHooks?: () => boolean;
@@ -65,7 +68,7 @@ function hooksOn(deps: Deps): boolean {
   return deps.allowTestHooks?.() === true;
 }
 
-function hook(req: Request, deps: Deps, name: "relay" | "missed"): boolean {
+function hook(req: Request, deps: Deps, name: "relay" | "missed" | "provider-error"): boolean {
   return hooksOn(deps) && req.headers.get(`x-labs-steer-force-${name}`) === "1";
 }
 
@@ -141,6 +144,8 @@ async function start(req: Request, deps: Deps, runId: string, brief: string): Pr
     providerOptions: deps.providerOptions,
     logError: deps.logError,
     logServed: deps.logServed,
+    logProvider: deps.logProvider,
+    forceProviderError: hook(req, deps, "provider-error"),
   });
   return new Response(stream, {
     headers: {
@@ -277,6 +282,7 @@ async function revise(req: Request, deps: Deps, runId: string, body: Record<stri
     providerOptions: deps.providerOptions,
     logError: deps.logError,
     logServed: deps.logServed,
+    logProvider: deps.logProvider,
   });
   return new Response(stream, {
     headers: {

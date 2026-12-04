@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { SteerTimeline, type TimelineMessage, type TimelineStep } from "@/app/_components/labs/steer-timeline";
-import { LIMITS, missedReason, runBadgeText, type ApiError, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "@/lib/labs/steer/protocol";
+import { LIMITS, isProviderError, missedReason, runBadgeText, type ApiError, type DeliveryVia, type MessageKind, type StepPhase, type SteerEvent } from "@/lib/labs/steer/protocol";
 
 type Block =
   | { kind: "section"; index: number; step: number; title: string; points: string[]; done: boolean; stale?: boolean; revising?: boolean; revised?: boolean }
@@ -484,7 +484,13 @@ export function SteerRun() {
               </h2>
               <span
                 className="steer-badge"
-                data-status={runBadgeText(s.status, s.error) === "Ran out of time" ? "timeout" : s.status}
+                data-status={
+                  runBadgeText(s.status, s.error) === "Ran out of time"
+                    ? "timeout"
+                    : runBadgeText(s.status, s.error) === "Provider error"
+                      ? "provider-error"
+                      : s.status
+                }
                 data-retries={s.retries}
                 data-model={s.served ?? ""}
                 data-requested={s.model ?? ""}
@@ -576,9 +582,23 @@ export function SteerRun() {
             </div>
 
             {s.status === "error" ? (
-              <div className="steer-state" role="alert">
-                <p className="steer-state-title">The run stopped.</p>
-                <p className="steer-state-body">{s.error}</p>
+              <div className="steer-state" role="alert" data-kind={isProviderError(s.error) ? "provider-error" : "error"}>
+                <p className="steer-state-title">{isProviderError(s.error) ? "Provider error, try again." : "The run stopped."}</p>
+                <p className="steer-state-body">
+                  {isProviderError(s.error)
+                    ? "The sections already written are still here. The run did not finish."
+                    : s.error}
+                </p>
+                {isProviderError(s.error) ? (
+                  <button
+                    type="button"
+                    className="steer-btn steer-btn-primary steer-retry"
+                    onClick={start}
+                    disabled={s.remainingToday === 0}
+                  >
+                    Retry
+                  </button>
+                ) : null}
               </div>
             ) : null}
 

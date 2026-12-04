@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
-import { LIMITS, TIME_BUDGET_MESSAGE, acceptWrite, guardWriteIndex, runBadgeText, sameServedModel } from "../lib/labs/steer/protocol";
+import { APICallError, RetryError } from "ai";
+import { LIMITS, PROVIDER_ERROR_MESSAGE, TIME_BUDGET_MESSAGE, acceptWrite, guardWriteIndex, isProviderError, runBadgeText, sameServedModel } from "../lib/labs/steer/protocol";
+import { describeProviderError } from "../lib/labs/steer/provider-error";
 import { decideSteer } from "../lib/labs/steer/flag-decision";
 import { isSteerPublicPath } from "../lib/labs/steer/paths";
 import { isPublicPath } from "../lib/proxy-paths";
@@ -28,7 +30,24 @@ const usage = {
   outputTokens: { total: 10, text: 10, reasoning: undefined },
 };
 
-function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean; missAt?: number; alwaysMiss?: boolean; doubleOnRetry?: boolean } = {}) {
+function rateLimitError() {
+  return new APICallError({
+    message: "Rate limit exceeded",
+    url: "https://ai-gateway.vercel.sh/v1/ai/openai/gpt-4.1",
+    requestBodyValues: { prompt: BRIEF },
+    statusCode: 429,
+    isRetryable: true,
+    responseHeaders: {
+      "retry-after": "2",
+      "x-ratelimit-remaining": "0",
+      "x-ratelimit-limit": "100",
+      authorization: "Bearer super-secret-token",
+    },
+    responseBody: `secret body with ${BRIEF}`,
+  });
+}
+
+function mockModel(opts: { failAtCall?: number; rateLimitFrom?: number; duplicateFirst?: boolean; missAt?: number; alwaysMiss?: boolean; doubleOnRetry?: boolean } = {}) {
   let call = 0;
   let revise = 0;
   let writes = 0;
@@ -36,6 +55,7 @@ function mockModel(opts: { failAtCall?: number; duplicateFirst?: boolean; missAt
     doStream: async (options: LanguageModelV4CallOptions) => {
       const n = call++;
       if (opts.failAtCall === n) throw new Error(`provider exploded while reading: ${BRIEF}`);
+      if (opts.rateLimitFrom != null && n >= opts.rateLimitFrom) throw rateLimitError();
       const toolName = options.toolChoice?.type === "tool" ? options.toolChoice.toolName : undefined;
       const id = `call-${n}`;
       const miss = opts.alwaysMiss || opts.missAt === n;
@@ -493,6 +513,7 @@ test("no-log: Labs steer source has no console calls except the fixed error-clas
     const allowed = new Set([
       "console.warn(`[labs/steer] failed: ${kind}`)",
       "console.warn(`[labs/steer] served: ${model}`)",
+      "console.warn(`[labs/steer] provider: ${detail}`)",
     ]);
     for (const c of calls) assert.ok(allowed.has(c), `${f}: ${c}`);
   }
@@ -821,4 +842,79 @@ test("a run that hits the time budget never finishes and the badge says it ran o
   assert.equal(badge, "Ran out of time");
   assert.notEqual(badge, "Finished");
   assert.equal(runBadgeText("done"), "Finished");
+});
+
+test("describeProviderError logs status, retry-after and rate-limit headers, and redacts secrets", () => {
+  const last = rateLimitError();
+  const err = new RetryError({
+    message: "Failed after 2 retries with last error: Rate limit exceeded",
+    reason: "maxRetriesExceeded",
+    errors: [last, last],
+  });
+  const detail = describeProviderError(err);
+  assert.match(detail, /reason=maxRetriesExceeded/);
+  assert.match(detail, /status=429/);
+  assert.match(detail, /retry-after=2/);
+  assert.match(detail, /x-ratelimit-remaining=0/);
+  assert.equal(detail.includes("super-secret-token"), false);
+  assert.equal(detail.includes("Bearer super"), false);
+  assert.equal(detail.includes(BRIEF), false);
+  assert.equal(detail.includes("ai-gateway.vercel.sh"), false);
+  assert.equal(detail.includes("secret body"), false);
+});
+
+test("when provider retries run out, the run fails clearly, keeps written sections, and never finishes", async () => {
+  const logged: string[] = [];
+  const events = await readEvents(
+    startRun({
+      runId: "provfail01",
+      brief: BRIEF,
+      model: mockModel({ rateLimitFrom: 1 }),
+      modelId: "mock",
+      remainingToday: 1,
+      paceMs: 0,
+      maxRetries: 1,
+      logError: (kind) => logged.push(`failed:${kind}`),
+      logProvider: (detail) => logged.push(`provider:${detail}`),
+    }),
+  );
+  const sections = events.filter((e) => e.t === "section" && e.done && !e.discarded);
+  assert.ok(sections.length >= 1, "keeps the section already written");
+  const error = events.find((e) => e.t === "error");
+  assert.ok(error && error.t === "error");
+  assert.equal(error.message, PROVIDER_ERROR_MESSAGE);
+  assert.equal(events.some((e) => e.t === "done"), false);
+  const badge = runBadgeText("error", error.message);
+  assert.equal(badge, "Provider error");
+  assert.notEqual(badge, "Finished");
+  assert.equal(isProviderError(error.message), true);
+  assert.equal(error.message.includes(BRIEF), false);
+  const providerLine = logged.find((l) => l.startsWith("provider:"));
+  assert.ok(providerLine, "logs a redacted provider line");
+  assert.match(providerLine, /status=429/);
+  assert.match(providerLine, /retry-after=2/);
+  assert.equal(providerLine.includes(BRIEF), false);
+  assert.equal(providerLine.includes("super-secret-token"), false);
+});
+
+test("forceProviderError after the first section is a failed run, never finished", async () => {
+  const events = await readEvents(
+    startRun({
+      runId: "provhook01",
+      brief: BRIEF,
+      model: mockModel(),
+      modelId: "mock",
+      remainingToday: 1,
+      paceMs: 0,
+      forceProviderError: true,
+    }),
+  );
+  const sections = events.filter((e) => e.t === "section" && e.done && !e.discarded);
+  assert.ok(sections.length >= 1);
+  const error = events.find((e) => e.t === "error");
+  assert.ok(error && error.t === "error");
+  assert.equal(error.message, PROVIDER_ERROR_MESSAGE);
+  assert.equal(events.some((e) => e.t === "done"), false);
+  assert.equal(runBadgeText("error", error.message), "Provider error");
+  assert.notEqual(runBadgeText("error", error.message), "Finished");
 });

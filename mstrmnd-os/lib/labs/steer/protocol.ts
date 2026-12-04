@@ -64,16 +64,24 @@ export type SteerEvent =
 /** Shown when the time budget ends before wrap-up. Never treat this as a finished run. */
 export const TIME_BUDGET_MESSAGE = "The run ran out of time before it could finish. Try again.";
 
+/** Shown when the provider retries run out. The run is failed, never finished. */
+export const PROVIDER_ERROR_MESSAGE = "Provider error, try again.";
+
 export function isTimeBudgetError(message: string | null | undefined): boolean {
   return !!message && /ran out of time/i.test(message);
 }
 
-/** Badge label for the run status chip. A time-budget stop must never read "Finished". */
+export function isProviderError(message: string | null | undefined): boolean {
+  return !!message && /provider error/i.test(message);
+}
+
+/** Badge label for the run status chip. A time-budget or provider-error stop must never read "Finished". */
 export function runBadgeText(status: string, error?: string | null): string {
   if (status === "starting") return "Starting";
   if (status === "running") return "Running";
   if (status === "done") return "Finished";
   if (isTimeBudgetError(error)) return "Ran out of time";
+  if (isProviderError(error)) return "Provider error";
   if (status === "idle") return "";
   return "Stopped";
 }
