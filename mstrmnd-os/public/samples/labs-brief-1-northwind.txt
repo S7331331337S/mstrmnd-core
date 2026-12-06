@@ -1,0 +1,17 @@
+Subject: Rebuilding our online store before spring
+
+Hi team,
+
+Dana Whitfield here, Head of Ecommerce at Northwind Outfitters. We sell hiking and camping gear and our current store (a ten-year-old custom PHP build) is slow and breaks during sales. We want to move to a headless setup on Shopify with a Next.js front end.
+
+What we're after:
+- Pages that load in under two seconds on mobile
+- A product finder that helps people pick a tent or a pack by trip type
+- Keep our existing blog and 4,000 product SKUs, with redirects so we don't lose search ranking
+
+Budget is somewhere between $60k and $85k all-in. We have to be live before the spring sale on March 14, and the design should be signed off by January 20.
+
+Dana owns the project; Marcus Lee (our CTO) approves the architecture and Priya Nair runs customer support and will test checkout. Our warehouse system is an older ERP that only exposes a nightly CSV export, and I'm worried about stock levels being wrong during the sale. We also haven't decided whether to keep our current payment provider.
+
+Thanks,
+Dana
