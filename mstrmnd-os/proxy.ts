@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isPublicPath, isWorkflowPath } from "@/lib/proxy-paths";
+import { isLabsPublicPath } from "@/lib/labs/labs-paths";
+import { isSteerPublicPath } from "@/lib/labs/steer/paths";
 import { readSessionCookie, verifySession } from "@/lib/session";
 
 /**
@@ -22,6 +24,16 @@ export async function proxy(req: NextRequest) {
   }
 
   if (isPublicPath(pathname)) {
+    return NextResponse.next();
+  }
+
+  // Labs Brief Extractor: reachable without sign-in in preview/dev only.
+  if (isLabsPublicPath(pathname, process.env.VERCEL_ENV)) {
+    return NextResponse.next();
+  }
+
+  // Labs Steerable Agent Run: reachable without sign-in in preview/dev only.
+  if (isSteerPublicPath(pathname, process.env.VERCEL_ENV)) {
     return NextResponse.next();
   }
 
