@@ -64,6 +64,9 @@ export function ChromeField({
           uniforms={{ time: true, resolution: true, mouse: pointer }}
           paused={false}
           fill
+          // Full-viewport raymarch: render at half CSS resolution and let the browser
+          // upscale. The soft liquid surface hides it; DPR 2 cost ~16x the pixels.
+          maxDpr={0.5}
           onStatus={setStatus}
           label="Liquid chrome field"
           className={`absolute inset-0 h-full w-full ${ready ? "" : "pointer-events-none opacity-0"}`}
