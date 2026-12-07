@@ -31,7 +31,7 @@ coordination are what persist.
 | Board client | `apps/board` | Signs in to OS; streams `/api/board/complete`; no vendor SDK | `EXPO_PUBLIC_MSTRMND_API_URL` |
 | Board budget / audit | `mstrmnd-os/lib/board-*.ts` | File ledger under `MSTRMND_HOME`; needs a mounted volume off-laptop | `MSTRMND_HOME` |
 | Intelligence host | `apps/host` (`@mstrmnd/host`) | Same Node process on Cloud Run / VPS / Compose — API + MCP HTTP + ADK + Hermes CLI | `MSTRMND_HOST_MODE` / `PORT` |
-| Core image | `infrastructure/Dockerfile.core` | Build once, run anywhere; GHCR tag or local `mstrmnd-core` | compose / Cloud Run |
+| Core image | `infrastructure/Dockerfile.core` | Build once, run anywhere: multi-arch (`linux/amd64` + `linux/arm64`) GHCR tag or local `mstrmnd-core` | `MSTRMND_CORE_IMAGE` (compose) / Cloud Run |
 | Vercel deploy/test | `apps/stack-tools` (`@vercel/sdk` + `vercel` CLI) | Compose/Cloud Run/VPS path stays the core image; SDK is probe-only | `VERCEL_TOKEN` / `pnpm stack:tools` |
 | GitHub test CLI | `gh` in the core image and CI | Same git remote; no GitHub coupling in domain code | `GH_TOKEN` / `gh auth login` |
 
@@ -119,6 +119,49 @@ docker run -p 3000:3000 --env-file .env -v mstrmnd-eve:/app/.eve mstrmnd-os
 The image is plain Node. It runs unchanged on ECS/Fargate, Cloud Run, Fly,
 Railway, Kubernetes, or one VPS.
 
+### 2a. Or pull the promoted core image
+
+`.github/workflows/stack-publish.yml` promotes `mstrmnd-core` to GHCR as one
+multi-arch manifest, so the same tag pulls natively on x86_64 and arm64 hosts:
+
+| Tag | Moves when |
+|---|---|
+| `ghcr.io/s7331331337s/mstrmnd-core:latest` | every successful publish from `main` (push or nightly) |
+| `ghcr.io/s7331331337s/mstrmnd-core:<full git sha>` | never — pin this in production |
+
+A tag is pushed only after the `calibrate` job passes **and** each platform
+image boots and answers `/health` and `/adk` (arm64 is exercised under QEMU).
+Each push carries OCI labels, provenance, and an SBOM.
+
+```bash
+docker pull ghcr.io/s7331331337s/mstrmnd-core:latest
+docker run -p 8080:8080 -e MSTRMND_MODEL_PROVIDER=openai-compatible \
+  -e MSTRMND_MODEL_BASE_URL=... -e MSTRMND_MODEL_API_KEY=... \
+  -v mstrmnd-vault:/data/vault ghcr.io/s7331331337s/mstrmnd-core:latest
+
+# Compose without a local build (core only; OS still builds from source):
+export MSTRMND_CORE_IMAGE=ghcr.io/s7331331337s/mstrmnd-core:latest
+docker compose -f infrastructure/docker-compose.stack.yml pull core
+docker compose -f infrastructure/docker-compose.stack.yml up --no-build core postgres
+```
+
+Host notes:
+
+| Host | Arch | How it pulls |
+|---|---|---|
+| VPS / Compose / Kubernetes | amd64 or arm64 | Direct from GHCR; the runtime picks the matching manifest |
+| ECS/Fargate (incl. Graviton), Fly, Railway | amd64 or arm64 | Direct from GHCR (public package, or a registry credential for private) |
+| Cloud Run | amd64 | Cloud Run cannot pull from GHCR directly. Mirror through an Artifact Registry **remote repository** pointed at `ghcr.io`, then set that path in `infrastructure/cloudrun.yaml` |
+| Apple Silicon / Pi-class boxes | arm64 | Direct from GHCR, no `--platform` emulation |
+
+The GHCR package inherits the repository's visibility. Hosts without GitHub
+credentials need the package set to public (package settings on GitHub), or a
+`docker login ghcr.io` with a `read:packages` token.
+
+Other architectures fail the build on purpose: `Dockerfile.core` accepts only
+`TARGETARCH=amd64|arm64`, because supercronic and `gh` are fetched as
+per-arch release binaries.
+
 **Verified locally** (Node 24, no Vercel credentials, no platform APIs):
 `eve build` produces the Nitro runtime and it answers `/eve/v1/health`;
 `next build` produces a flat standalone server; the standalone server proxies
@@ -169,6 +212,7 @@ cannot reach the runtime.
 | `BOARD_MAX_PROMPT_CHARS` | `48000` | Max system + messages size for one Board turn |
 | `BOARD_CORS_ORIGIN` | `*` | Allowed origin for Board web → OS |
 | `MSTRMND_HOME` | `./.mstrmnd` | File home for Board budget/audit (and other OS files) |
+| `MSTRMND_CORE_IMAGE` | `mstrmnd-core:local` | Compose: core image to run; set to a GHCR tag to pull instead of build |
 | `MSTRMND_HOST_MODE` | `all` | Core image: `all` \| `api` \| `mcp` \| `mcp-stdio` \| `cli` \| `calibrate` \| `cron` |
 | `MSTRMND_PUBLIC_URL` | unset | Public base URL written into the ADK / A2A agent card |
 | `MSTRMND_APPROVE_TOKEN` | unset | Required header `X-MSTRMND-APPROVE` to publish HTTP drafts |
