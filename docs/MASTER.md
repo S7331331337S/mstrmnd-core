@@ -71,24 +71,54 @@ What actually works today:
 - Shared `createRuntime()` factory used by Hermes, MCP, and the HTTP host
 - MCP tools: `search_memory`, `get_note`, `get_identity`, `get_context`, `list_workspace`, `read_file`, `write_file` (draft), `approve_write`, `list_agents`, `run_agent` (stdio + streamable HTTP)
 - HTTP host (`@mstrmnd/host`): `/health`, `/v1/*`, `/mcp`, `/adk`, `/.well-known/agent.json`; CLI remains Hermes
-- Portable stack: `infrastructure/Dockerfile.core` + `docker-compose.stack.yml` (core + Postgres; OS via `--profile os`)
+- Portable stack: `infrastructure/Dockerfile.core` (Node 24 base) + `docker-compose.stack.yml` (core + Postgres; OS via `--profile os`)
+- Core image publishing: `.github/workflows/stack-publish.yml` runs echo calibration + Hermes dry-run, then pushes `ghcr.io/s7331331337s/mstrmnd-core:latest` and `:<sha>` on relevant pushes to `main` and nightly (04:00 UTC)
 - Stack test CLIs: `@mstrmnd/stack-tools` wraps `@vercel/sdk` + `vercel` CLI + `gh` (read-only probes)
 - Operator pack template + `pnpm operator:init`
-- Doctrine pin active; `pnpm verify` CI gate
+- Doctrine pin active; `pnpm verify` = `typecheck` + `doctrine:ci` + `pnpm test`
+- **Automated tests:** 33 test files on `main` (see [Tests](#tests) below); 32 run in CI
 - Editorial worker exists but is **out of active focus**
+- **Maestro** (eve agent in `mstrmnd-os`): subagents `researcher` / `critic` / `memory-keeper`; memory, file, sandbox (`bash`, `execute_code`) and generative-UI tools (`show_chart`, `show_table`, `show_plan`, `show_shader`…); chat attachments in a private Blob store; model switcher; prod chat on Vercel AI Gateway with a fallback chain
 - vgpu stack tools on Maestro (`vgpu_docs` + `vgpu_examples`; URL via `MSTRMND_VGPU_MCP_URL`)
 - **Field** (`/field`) — public liquid-chrome raymarch: vgpu WebGPU with WebGL2 fallback
-- **Board** (`apps/board`) — Expo decision-room: seven specialists + Chair, opening / crossfire / ruling. Live rooms stream through `mstrmnd-os` (`hosted`); offline demo stays for tests. Isolated from the pnpm workspace.
+- **Board** (`apps/board`) — Expo SDK 58 decision-room: seven specialists + Chair, opening / crossfire / ruling. Live rooms stream through `mstrmnd-os` (`hosted`); offline demo stays for tests. EAS project + EAS Update wired. Isolated from the pnpm workspace.
+- **OS hardening:** `AUTH_SECRET` fails closed in production; least-privilege DB role + RLS on `users` / `observations`; Board `recordUse` best-effort; `thirdMind` fails closed on Vercel
+- **Feature-flagged OS surfaces** (Flags SDK, listed in the Vercel Toolbar):
+  - `os-redesign` — on in preview/dev; production only when `MSTRMND_UI_REDESIGN=1` is set on the project
+  - **Plugins** (`/plugins`, [`plugins.md`](./plugins.md)) — MCP-first connection registry + Maestro-as-MCP at `/eve/v1/mcp`; **off** unless `MSTRMND_PLUGINS=1`. This is an in-app MCP registry, not the plugin SDK.
+  - **Labs** — `/labs/brief-extractor` ([`labs-brief-extractor.md`](./labs-brief-extractor.md)) and `/labs/steer` on AI SDK 7.1 native steering ([`labs-steer.md`](./labs-steer.md)); preview/dev only, always off in production by code
+- **Durable workflows (Workflow SDK 5.8, OS only):** `workflows/long-run-poc.ts` started from `/api/poc/long-run` (non-production) — see [`long-running-agents.md`](./long-running-agents.md). `workflows/parallel-council.ts` exists with placeholder perspectives and is not started from any route.
+- **Design lab** (`mstrmnd-design-lab/`) — standalone public Next app (port 3210, no env vars) mirroring the OS design layer: `/lab/light-field`, `/lab/chrome-bits`, `/lab/mixing-desk` (preview only), plus controls / gradients / shader / genui pages. Not in either pnpm workspace and not in CI. See [`design-layer.md`](./design-layer.md).
 
 What is still thin / next:
 
-- Plugin SDK / extra harness adapters (HTTP + MCP HTTP + ADK card + CLI are landed)
+- Plugin SDK / extra harness adapters (HTTP + MCP HTTP + ADK card + CLI are landed; no `@mstrmnd/plugin` package on `main`)
+- Embeddings: `VectorEngine.embed()` in intelligence-core still returns `{ vector: [] }`; `@mstrmnd/agents` (`VisionAgent`) is not imported by any app
+- Durable multi-agent workflows: `parallel-council` is a placeholder, not bound to eve subagents
+- Evaluation is echo calibration (`fixtures/calibration/cases.json`) only; Board audit is a JSONL/console log in `mstrmnd-os/lib/board-audit.ts`
+- CI Node: `ci.yml` reads `.nvmrc` (24) for every job, but `stack-publish.yml` (calibrate) and `codex-ci-repair.yml` still pin `node-version: 20`
 - Multi-operator managed deploy
 - Extract Board packages only after the app runs intact (`deliberation`, `agent-roster`, `model-router`, `design-tokens`)
+- Open GitHub issues for Operator Zero: Onboard MVP (#93), Skill Pack (#92), Cockpit (#91), Writeback (#90); pg `sslmode` warning (#66)
 
-**Two runtimes (until a later adapter):** Hermes/MCP boot `@mstrmnd/intelligence-core` (root pnpm workspace, Node 20 in CI). Board live path and Field boot eve inside `mstrmnd-os` (nested pnpm workspace, Node 24). They do not share packages today. Do not fold `mstrmnd-os` into the root graph. CI runs `pnpm --dir mstrmnd-os typecheck` as a separate job (`next typegen` then `tsc --noEmit`; `next-env.d.ts` is gitignored).
+**Two runtimes (until a later adapter):** Hermes/MCP boot `@mstrmnd/intelligence-core` (root pnpm workspace). Board live path and Field boot eve inside `mstrmnd-os` (nested pnpm workspace). Both pin `engines.node` `24.x`, and `ci.yml` uses `.nvmrc` (24) for both. They do not share packages today. Do not fold `mstrmnd-os` into the root graph. CI runs `pnpm --dir mstrmnd-os typecheck` (`next typegen` then `tsc --noEmit`; `next-env.d.ts` is gitignored), `test:tools`, and `build` as a separate job.
 
-**Models:** `openai` / `openai-compatible` Chat Completions provider is landed; there is no default provider; CI sets `echo` explicitly under `NODE_ENV=test`.
+**Versions on `main`:** Next.js 16.5.0, React 19.3.1, AI SDK (`ai`) 7.1.0 + `@ai-sdk/react` 4.0.195, eve 1.5.0, workflow 5.8.0 (all in `mstrmnd-os`); TypeScript 7, pnpm 10.34.9 at the root.
+
+**Models:** intelligence-core providers are `gateway` (keyless Vercel AI Gateway via OIDC), `openai` / `openai-compatible` (Chat Completions), and `echo` (offline only). There is no default provider; CI sets `echo` explicitly under `NODE_ENV=test`.
+
+### Tests
+
+33 automated test files on `main` (`node:test` via `tsx --test` unless noted):
+
+| Where | Files | Runs in CI via |
+|---|---|---|
+| `packages/intelligence-core/src` | `workspace-service`, `write-approval`, `orchestrator`, `model-provider`, `policy-boundary` (5) | `verify` → `pnpm test` |
+| `apps/*/src` | `hermes/approval`, `mcp-server/mcp`, `host/http`, `host/calibrate`, `stack-tools/check` (5) | `verify` → `pnpm test` |
+| `mstrmnd-os/lib` | `board-policy`, `proxy-paths` (2) | `verify` → explicit `tsx --test` step |
+| `mstrmnd-os/tests` | 19 files (attachments, auth-secret, board-budget, db-rls, genui, labs-extractor, labs-steer, models, plugins, tool-schema, ui-flag, …) | `mstrmnd-os` → `test:tools` (`tests/*.test.ts`) |
+| `apps/board` | `src/agents/providers/sse.test.ts` (bun) | `board` → `npm test` |
+| `mstrmnd-design-lab/lib` | `controls.test.ts` (`node --test`) | **not in CI** |
 
 ---
 
@@ -115,7 +145,9 @@ Full longer roadmap: [`modernization-roadmap.md`](./modernization-roadmap.md). P
 
 **Intelligence layer core — landed (context, workspace, orchestrator, plugin factory, operator pack).**
 
-Next hardening: plugin SDK after this Operator Zero stack. HTTP host, MCP streamable HTTP, ADK card, echo calibration, and the core container image are landed. Policy-gated workspace writes, model-proposed parent planning, `mstrmnd-os` Node 24 typecheck in CI, fail-closed ThreatBoundary attach, and per-tool `evaluateBoundaryAction` on dispatch landed. `openai` / `openai-compatible` already landed; CI selects `echo` explicitly (`NODE_ENV=test`); there is no default provider.
+Next hardening: plugin SDK after this Operator Zero stack. HTTP host, MCP streamable HTTP, ADK card, echo calibration, the core container image, and its GHCR publish workflow are landed. Policy-gated workspace writes, model-proposed parent planning, `mstrmnd-os` typecheck + tests + build in CI, fail-closed ThreatBoundary attach, and per-tool `evaluateBoundaryAction` on dispatch landed. Providers: `gateway`, `openai` / `openai-compatible`; CI selects `echo` explicitly (`NODE_ENV=test`); there is no default provider.
+
+Since 2026-09-23, most motion on `main` has been in `mstrmnd-os` (Maestro tools, attachments, generative UI, model switcher, redesign flag, flagged Plugins, preview-only Labs) and the design lab, plus Board on Expo SDK 58. None of that changes the Operator Zero order above.
 
 PRESS reference workflow remains deferred.
 
@@ -156,12 +188,20 @@ Update checkboxes here when work lands.
 - [x] Fail-closed ThreatBoundary attach on `Orchestrator.createRun`
 - [x] Per-tool `evaluateBoundaryAction` on orchestrator dispatch (deny / require-approval / allow)
 - [x] `spawn_subagent` accepts common `agentId` aliases and defaults to the sole allowlisted registered sub-agent when omitted
+- [x] Unit tests for workspace path escape, write approval, orchestrator, providers, policy boundary, Hermes approval, MCP, HTTP host, calibration, stack-tools (`pnpm test`)
+- [x] Keyless AI Gateway provider (`gateway`) for intelligence-core / MCP `run_agent`; echo fails closed outside test
+- [x] Root and `mstrmnd-os` `engines.node` pinned to `24.x`; `ci.yml` reads `.nvmrc`
+- [x] `mstrmnd-os` CI job also runs `test:tools` and `next build`
 
 ### Next (Operator Zero)
 
 - [x] Additional host transports beyond MCP stdio (HTTP API + MCP streamable HTTP + ADK agent card + core image)
 - [x] Vercel SDK/CLI + GitHub CLI stack-tools (read-only test probes; not in domain code)
+- [x] Publish the core image to GHCR (`stack-publish.yml`: `latest` + commit SHA, nightly)
 - [ ] Plugin SDK / onboarding template (after this stack)
+- [ ] Real embeddings behind `VectorEngine` (currently returns an empty vector)
+- [ ] Align `stack-publish.yml` and `codex-ci-repair.yml` with `.nvmrc` (still Node 20)
+- [ ] Run `mstrmnd-design-lab` `controls.test.ts` in CI
 
 ### Next (Board)
 
@@ -212,7 +252,7 @@ Update checkboxes here when work lands.
 3. Do not re-prioritize PRESS in chat — change this file if priorities shift again.
 4. Preserve vault → memory → MCP unless a PR deliberately migrates it.
 5. Name reality accurately (scaffold vs shipped).
-6. Stack: pnpm 10+ / Node 20+ / turbo from repo root.
+6. Stack: pnpm 10+ / Node 24.x (`.nvmrc`, `engines`) / turbo from repo root.
 7. Verify: `pnpm verify`.
 8. Doctrine changes in `mstrmnd.md`, then pin bump here.
 
@@ -229,16 +269,21 @@ Update checkboxes here when work lands.
 | Doctrine sync | [`doctrine-integration.md`](./doctrine-integration.md) |
 | Overview | [`../README.md`](../README.md) |
 | Board decision-room | [`../apps/board/README.md`](../apps/board/README.md) |
-| Next-sprint structure review (2026-09-03) | [`sprint-review-2026-09-03.md`](./sprint-review-2026-09-03.md) |
+| OS Plugins (MCP registry, flagged) | [`plugins.md`](./plugins.md) |
+| Labs (preview only) | [`labs-brief-extractor.md`](./labs-brief-extractor.md), [`labs-steer.md`](./labs-steer.md) |
+| Durable / long-running runs | [`long-running-agents.md`](./long-running-agents.md) |
+| OS design layer + design lab | [`design-layer.md`](./design-layer.md) |
+| Vercel-native OS features | [`vercel-features.md`](./vercel-features.md) |
+| Next-sprint structure review (2026-09-03, historical; annotated 2026-12-07) | [`sprint-review-2026-09-03.md`](./sprint-review-2026-09-03.md) |
 
 ---
 
 ## Status stamp
 
-- **Last aligned:** 2026-09-23
-- **Priority:** Operator Zero MVP — portable stack (core image + compose) with API / MCP / ADK / CLI. Plugin SDK after that.
-- **Code maturity:** Operator Zero runtime with context pack, workspace mounts, policy-gated writes (draft → approve → publish), Hermes orchestrator, MCP (stdio + HTTP), HTTP host + ADK card, echo calibration cron, core container image, openai-compatible provider (no default provider; `echo` is test-only), fail-closed ThreatBoundary on createRun with per-tool `evaluateBoundaryAction`; Board decision-room imported at `apps/board`
-- **Next:** plugin SDK / GHCR promotion of the core image on more hosts
+- **Last aligned:** 2026-12-07, against `main` at `ed830a9` (#118). Only what is merged on `main` is recorded here; open PRs and in-flight branches are not.
+- **Priority:** Operator Zero MVP — portable stack (core image + compose + GHCR) with API / MCP / ADK / CLI. Plugin SDK after that.
+- **Code maturity:** Operator Zero runtime with context pack, workspace mounts, policy-gated writes (draft → approve → publish), Hermes orchestrator, MCP (stdio + HTTP), HTTP host + ADK card, echo calibration (CI + nightly), core container image published to GHCR, `gateway` + `openai` / `openai-compatible` providers (no default provider; `echo` is test-only), fail-closed ThreatBoundary on createRun with per-tool `evaluateBoundaryAction`; 33 test files (32 in CI); `mstrmnd-os` Maestro with flagged Plugins and preview-only Labs; Board on Expo SDK 58; standalone design lab
+- **Next:** plugin SDK; real embeddings; Node version alignment in the remaining workflows
 
 ## PR cleanup (2026-09-14)
 
