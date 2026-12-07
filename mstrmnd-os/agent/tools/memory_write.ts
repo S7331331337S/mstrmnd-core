@@ -1,5 +1,6 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
+import { assertOrdinaryMemoryKey } from "../lib/alliance";
 import { thirdMind } from "../lib/third-mind";
 import { scopeFromCtx, agentFromCtx } from "../lib/scope";
 
@@ -12,6 +13,7 @@ export default defineTool({
     tags: z.array(z.string()).optional().describe("Optional topical tags"),
   }),
   async execute({ key, content, tags }, ctx) {
+    assertOrdinaryMemoryKey(key);
     const observation = await thirdMind().write({
       scope: scopeFromCtx(ctx),
       key,
