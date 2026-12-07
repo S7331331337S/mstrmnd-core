@@ -15,12 +15,14 @@ export function databaseUrl(): string | undefined {
   return (
     // Least-privilege app role (mstrmnd_app, db/migrations/0001_rls.sql). Set
     // explicitly, so it wins over the integration-managed owner DATABASE_URL.
-    process.env.MSTRMND_APP_DATABASE_URL ??
-    process.env.DATABASE_URL ??
-    process.env.POSTGRES_URL ??
-    process.env.POSTGRES_PRISMA_URL ??
-    process.env.DATABASE_URL_UNPOOLED ??
-    process.env.POSTGRES_URL_NON_POOLING
+    // `||` so a blank variable (e.g. an emptied Vercel value) falls through.
+    process.env.MSTRMND_APP_DATABASE_URL?.trim() ||
+    process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    process.env.POSTGRES_PRISMA_URL?.trim() ||
+    process.env.DATABASE_URL_UNPOOLED?.trim() ||
+    process.env.POSTGRES_URL_NON_POOLING?.trim() ||
+    undefined
   );
 }
 

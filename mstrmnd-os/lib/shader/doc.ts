@@ -275,7 +275,9 @@ export interface ShaderDocInput {
   id: string;
   /** The host page origin, so the iframe can post to it and nobody else. */
   parentOrigin: string;
-}
+  /** Lower the device-pixel-ratio cap for heavy full-viewport scenes (0.25..SHADER_RUNTIME.maxDpr). */
+  maxDpr?: number;
+  }
 
 export function buildShaderDoc(input: ShaderDocInput): string {
   const params = (input.params ?? []).map((p) => ({ key: p.key, min: p.min, max: p.max, value: p.value }));
@@ -294,7 +296,9 @@ export function buildShaderDoc(input: ShaderDocInput): string {
     wgslPreludeLines: lineCount(wgslP),
     glslPreludeLines: lineCount(glslP),
     uniforms: resolveUniforms(input.uniforms),
-    maxDpr: SHADER_RUNTIME.maxDpr,
+    maxDpr: Number.isFinite(input.maxDpr)
+      ? Math.min(SHADER_RUNTIME.maxDpr, Math.max(0.25, input.maxDpr as number))
+      : SHADER_RUNTIME.maxDpr,
     maxFps: SHADER_RUNTIME.maxFps,
     maxSide: SHADER_RUNTIME.maxSide,
     staticTime: SHADER_RUNTIME.staticTime,

@@ -75,6 +75,9 @@ const DISP: f32 = ${num(o.dispersion)};
 const ANCH: f32 = ${num(o.anchor)};
 const MARK: f32 = ${num(o.mark)};
 const CANVAS: f32 = 0.019607843;
+// Bead centres (xyz) + radii (w), filled once per pixel by prep(): they depend on time only,
+// so evaluating bp() inside map() repeated ~36 trig-heavy calls on every raymarch step.
+var<private> B: array<vec4f, 48>;
 
 // R1 low-discrepancy sequence for per-bead variation (identical on every GPU), plus a sin hash for the dither.
 fn hash1(n: f32) -> f32 { return fract(n * 0.7548776662 + 0.5698402909); }
@@ -126,11 +129,8 @@ fn sdm(p0: vec3f) -> f32 {
   return d * 0.55;
 }
 
-fn map(p0: vec3f, t: f32, mk: f32, mp: vec3f) -> f32 {
-  let p = p0 + 0.04 * sin(p0.zxy * 5.5 + vec3f(t * 0.9, t * 0.7, 0.0)) + 0.014 * sin(p0.yzx * 13.0 + vec3f(t * 1.7, 0.0, t * 1.3));
-  let k = (0.18 + 0.34 * VISC) * (1.0 - 0.65 * mk);
+fn prep(t: f32, mk: f32) {
   let rs = 1.0 - 0.8 * mk;
-  var d = 1000.0;
   for (var i: i32 = 0; i < N; i++) {
     let f = f32(i);
     let r = (0.19 + 0.14 * hash1(f + 3.0)) * rs;
@@ -145,10 +145,20 @@ fn map(p0: vec3f, t: f32, mk: f32, mp: vec3f) -> f32 {
       c3 = mix(c3, tg + vec3f(0.0, -0.2, 0.0), mk);
       c4 = mix(c4, tg + vec3f(0.0, -0.32, 0.0), mk);
     }
-    d = smin(d, length(p - c1) - r, k);
-    d = smin(d, length(p - c2) - r * 0.72, k);
-    d = smin(d, length(p - c3) - r * 0.48, k);
-    d = smin(d, length(p - c4) - r * 0.3, k);
+    B[i * 4] = vec4f(c1, r);
+    B[i * 4 + 1] = vec4f(c2, r * 0.72);
+    B[i * 4 + 2] = vec4f(c3, r * 0.48);
+    B[i * 4 + 3] = vec4f(c4, r * 0.3);
+  }
+}
+
+fn map(p0: vec3f, t: f32, mk: f32, mp: vec3f) -> f32 {
+  let p = p0 + 0.04 * sin(p0.zxy * 5.5 + vec3f(t * 0.9, t * 0.7, 0.0)) + 0.014 * sin(p0.yzx * 13.0 + vec3f(t * 1.7, 0.0, t * 1.3));
+  let k = (0.18 + 0.34 * VISC) * (1.0 - 0.65 * mk);
+  var d = 1000.0;
+  for (var i: i32 = 0; i < N * 4; i++) {
+    let b = B[i];
+    d = smin(d, length(p - b.xyz) - b.w, k);
   }
   d = smin(d, length(p - mp) - 0.26, k);
   if (MARK > 0.0) { d = smin(d, sdm(p) + (1.0 - mk) * 0.9, k * 0.8 + 0.02); }
@@ -205,6 +215,7 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     var d = max(-b - sh, 0.0);
     let dmax = -b + sh;
     var hit = false;
+    prep(t, mk);
     for (var i: i32 = 0; i < 52; i++) {
       let m = map(ro + rd * d, t, mk, mp);
       if (m < 0.0015 * d) { hit = true; break; }
@@ -250,6 +261,8 @@ const float DISP = ${num(o.dispersion)};
 const float ANCH = ${num(o.anchor)};
 const float MARK = ${num(o.mark)};
 const float CANVAS = 0.019607843;
+// Bead centres + radii, filled once per pixel by prep() (see the WGSL twin).
+vec4 B[48];
 
 // R1 low-discrepancy sequence for per-bead variation (identical on every GPU), plus a sin hash for the dither.
 float hash1(float n) { return fract(n * 0.7548776662 + 0.5698402909); }
@@ -299,11 +312,8 @@ float sdm(vec3 p0) {
   return d * 0.55;
 }
 
-float map(vec3 p0, float t, float mk, vec3 mp) {
-  vec3 p = p0 + 0.04 * sin(p0.zxy * 5.5 + vec3(t * 0.9, t * 0.7, 0.0)) + 0.014 * sin(p0.yzx * 13.0 + vec3(t * 1.7, 0.0, t * 1.3));
-  float k = (0.18 + 0.34 * VISC) * (1.0 - 0.65 * mk);
+void prep(float t, float mk) {
   float rs = 1.0 - 0.8 * mk;
-  float d = 1000.0;
   for (int i = 0; i < N; i++) {
     float f = float(i);
     float r = (0.19 + 0.14 * hash1(f + 3.0)) * rs;
@@ -318,10 +328,20 @@ float map(vec3 p0, float t, float mk, vec3 mp) {
       c3 = mix(c3, tg + vec3(0.0, -0.2, 0.0), mk);
       c4 = mix(c4, tg + vec3(0.0, -0.32, 0.0), mk);
     }
-    d = smin(d, length(p - c1) - r, k);
-    d = smin(d, length(p - c2) - r * 0.72, k);
-    d = smin(d, length(p - c3) - r * 0.48, k);
-    d = smin(d, length(p - c4) - r * 0.3, k);
+    B[i * 4] = vec4(c1, r);
+    B[i * 4 + 1] = vec4(c2, r * 0.72);
+    B[i * 4 + 2] = vec4(c3, r * 0.48);
+    B[i * 4 + 3] = vec4(c4, r * 0.3);
+  }
+}
+
+float map(vec3 p0, float t, float mk, vec3 mp) {
+  vec3 p = p0 + 0.04 * sin(p0.zxy * 5.5 + vec3(t * 0.9, t * 0.7, 0.0)) + 0.014 * sin(p0.yzx * 13.0 + vec3(t * 1.7, 0.0, t * 1.3));
+  float k = (0.18 + 0.34 * VISC) * (1.0 - 0.65 * mk);
+  float d = 1000.0;
+  for (int i = 0; i < N * 4; i++) {
+    vec4 b = B[i];
+    d = smin(d, length(p - b.xyz) - b.w, k);
   }
   d = smin(d, length(p - mp) - 0.26, k);
   if (MARK > 0.0) d = smin(d, sdm(p) + (1.0 - mk) * 0.9, k * 0.8 + 0.02);
@@ -377,6 +397,7 @@ void main() {
     float d = max(-b - sh, 0.0);
     float dmax = -b + sh;
     bool hit = false;
+    prep(t, mk);
     for (int i = 0; i < 52; i++) {
       float m = map(ro + rd * d, t, mk, mp);
       if (m < 0.0015 * d) { hit = true; break; }
