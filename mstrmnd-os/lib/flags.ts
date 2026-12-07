@@ -26,3 +26,6 @@ export const redesignFlag = flag<boolean>({
 
 // Labs: Brief-to-Proposal Extractor (preview only). Re-exported so the Flags Explorer lists it.
 export { briefExtractorFlag } from "./labs/flag";
+
+// Labs: Steerable Agent Run (preview only). Re-exported so the Flags Explorer lists it.
+export { steerFlag } from "./labs/steer/flag";
