@@ -49,9 +49,9 @@ importers:
       '@mstrmnd/intelligence-core':
         specifier: workspace:*
         version: link:../../packages/intelligence-core
-      '@mstrmnd/mcp-server':
+      '@mstrmnd/plugin':
         specifier: workspace:*
-        version: link:../mcp-server
+        version: link:../../packages/plugin
       '@mstrmnd/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
@@ -74,6 +74,9 @@ importers:
       '@mstrmnd/intelligence-core':
         specifier: workspace:*
         version: link:../../packages/intelligence-core
+      '@mstrmnd/plugin':
+        specifier: workspace:*
+        version: link:../../packages/plugin
       '@mstrmnd/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
@@ -127,6 +130,21 @@ importers:
       ai:
         specifier: 7.1.0
         version: 7.1.0(zod@4.6.7)
+
+  packages/plugin:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@4.6.7)
+      '@mstrmnd/intelligence-core':
+        specifier: workspace:*
+        version: link:../intelligence-core
+      '@mstrmnd/schemas':
+        specifier: workspace:*
+        version: link:../schemas
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/schemas: {}
 
