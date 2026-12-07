@@ -11,6 +11,6 @@
   "dependencies": {
     "@mstrmnd/schemas": "workspace:*",
     "@mstrmnd/connectors": "workspace:*",
-    "ai": "^7.0.181"
+    "ai": "7.1.0"
   }
 }
