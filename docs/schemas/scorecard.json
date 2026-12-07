@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mstrmnd.local/schemas/scorecard.json",
+  "title": "Scorecard",
+  "description": "Aggregated outcome metrics for one evaluated subject over a period. Mirrors packages/schemas/src/evaluation.ts. Every metric is present; null means not measurable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "subject", "scope", "period", "sampleSize", "metrics", "doctrineRef", "createdAt"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schemaVersion": { "const": 1 },
+    "subject": { "$ref": "#/$defs/EvalSubject" },
+    "scope": { "$ref": "audit-event.json#/$defs/RuntimeScope" },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "type": "string", "format": "date-time" },
+        "to": { "type": "string", "format": "date-time" }
+      }
+    },
+    "sampleSize": { "type": "integer", "minimum": 0 },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "successRate",
+        "costPerSuccessUsd",
+        "interventionRate",
+        "latencyP50Ms",
+        "latencyP95Ms",
+        "errorRate",
+        "rollbackRate"
+      ],
+      "properties": {
+        "successRate": { "$ref": "#/$defs/rate" },
+        "costPerSuccessUsd": { "$ref": "#/$defs/nonNegative" },
+        "interventionRate": { "$ref": "#/$defs/rate" },
+        "latencyP50Ms": { "$ref": "#/$defs/nonNegative" },
+        "latencyP95Ms": { "$ref": "#/$defs/nonNegative" },
+        "errorRate": { "$ref": "#/$defs/rate" },
+        "rollbackRate": { "$ref": "#/$defs/rate" }
+      }
+    },
+    "kpis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "value"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1 },
+          "value": { "type": "number" },
+          "unit": { "type": "string" }
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "evalRunIds": { "type": "array", "items": { "type": "string" } },
+        "traceIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "doctrineRef": { "type": ["string", "null"] },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "EvalSubject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "version"],
+      "properties": {
+        "kind": { "enum": ["model", "prompt", "skill", "connector", "agent", "workflow", "policy"] },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "nonNegative": { "type": ["number", "null"], "minimum": 0 }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mstrmnd.local/schemas/audit-event.json",
+  "title": "AuditEvent",
+  "description": "Append-only audit record for consequential runtime activity. Mirrors packages/schemas/src/audit.ts (schemaVersion 1). One JSON object per line in .mstrmnd/audit.jsonl.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "at", "kind", "summary", "scope", "actor"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schemaVersion": { "const": 1, "description": "Absent means v1 (pre-versioning records)." },
+    "at": { "type": "string", "format": "date-time" },
+    "kind": {
+      "description": "Canonical <domain>.<verb> kind, or custom.<name> for producers outside core.",
+      "anyOf": [
+        {
+          "enum": [
+            "run.created",
+            "run.completed",
+            "run.failed",
+            "run.cancelled",
+            "run.resumed",
+            "run.cancel.requested",
+            "agent.subagent.start",
+            "agent.subagent.end",
+            "model.call",
+            "tool.call",
+            "policy.decision",
+            "approval.requested",
+            "approval.granted",
+            "approval.rejected",
+            "approval.expired",
+            "workspace.write",
+            "memory.write",
+            "memory.delete",
+            "access.revoked",
+            "budget.exceeded",
+            "evaluation.completed"
+          ]
+        },
+        { "type": "string", "pattern": "^custom\\.[a-z0-9][a-z0-9_.-]*$" }
+      ]
+    },
+    "summary": { "type": "string", "minLength": 1 },
+    "scope": { "$ref": "#/$defs/RuntimeScope" },
+    "provenance": { "type": "object" },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "enum": ["user", "agent", "workflow", "system"] },
+        "id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "data": { "type": "object", "description": "Structured payload. Secrets are redacted at the edge." },
+    "policyDecisionId": { "type": "string", "minLength": 1 },
+    "traceId": { "type": "string", "minLength": 1 },
+    "spanId": { "type": "string", "minLength": 1 },
+    "parentEventId": { "type": "string", "minLength": 1 },
+    "outcome": { "enum": ["success", "failure", "denied", "pending_approval", "cancelled"] }
+  },
+  "if": { "properties": { "kind": { "const": "policy.decision" } } },
+  "then": { "required": ["policyDecisionId"] },
+  "$defs": {
+    "RuntimeScope": {
+      "type": "object",
+      "required": ["organizationId", "workspaceId", "userId"],
+      "properties": {
+        "organizationId": { "type": "string", "minLength": 1 },
+        "workspaceId": { "type": "string", "minLength": 1 },
+        "userId": { "type": "string", "minLength": 1 },
+        "agentId": { "type": "string" },
+        "workflowId": { "type": "string" },
+        "runId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "role": { "type": "string" },
+        "brandId": { "type": "string" }
+      }
+    }
+  }
+}
