@@ -48,3 +48,50 @@ Anything without a documented, public path is shown as **coming soon** with the 
 | `MSTRMND_DEV_FAKE_IP_DNS` | local dev only, ignored in production builds | lets the URL guard accept 198.18.0.0/15 from a fake-IP DNS proxy |
 
 Generate a key without printing it: `openssl rand -base64 32 | vercel env add MSTRMND_PLUGINS_KEY production --sensitive`.
+
+## Core plugin SDK (`@mstrmnd/plugin`)
+
+Separate from the `mstrmnd-os` registry above: this SDK extends the **core runtime** (`@mstrmnd/intelligence-core`) behind the HTTP host, MCP (stdio + HTTP), and ADK card. It does not depend on image packaging; plugins load from module specifiers at boot.
+
+```ts
+import * as z from "zod";
+import { definePlugin, defineTool } from "@mstrmnd/plugin";
+
+export default definePlugin({
+  id: "weather",
+  version: "1.0.0",
+  tools: [
+    defineTool({
+      name: "now",
+      description: "Current weather for a city.",
+      effect: "read",
+      input: { city: z.string().min(1) },
+      network: ["api.weather.example"],
+      credentials: ["WEATHER_TOKEN"],
+      handler: async ({ city }, ctx) => {
+        const res = await ctx.fetch(`https://api.weather.example/v1?q=${encodeURIComponent(city)}`, {
+          headers: { authorization: `Bearer ${ctx.credential("WEATHER_TOKEN")}` },
+        });
+        return res.json();
+      },
+    }),
+  ],
+});
+```
+
+- **Effects:** third-party tools may declare `read` or `stage`. `stage` tools write only through `ctx.workspace.stageDraft` (draft → operator approval → publish). `run` and `approve` are reserved for the built-in `mstrmnd` core plugin.
+- **Naming:** third-party tools are exposed as `<pluginId>_<tool>` (e.g. `weather_now`); core tools keep their existing names, so current MCP/HTTP clients are unchanged.
+- **Context:** handlers get a narrow `PluginContext` (identity, context pack, memory search/get, workspace list/read/stageDraft, agent list, `fetch`, `credential`). Never the raw runtime.
+- **Egress and secrets are deny-all.** A tool reaches a host or reads an env var only if it *declares* it and the operator *grants* it. `ctx.fetch` allows http(s) only and refuses redirects. Undeclared or ungranted use fails before the handler runs.
+- **Approval:** `approve_write` is hidden on the HTTP host (publishing stays on the `X-MSTRMND-APPROVE` REST route) and exposed only on the operator's stdio MCP.
+- **Fail closed:** a plugin that fails to import or isn't created by `definePlugin()` stops host startup.
+
+Surfaces: MCP `tools/list` / `tools/call`, `GET /v1/plugins` (descriptors + JSON Schema), `POST /v1/plugins/tools/<name>` (200 / 400 invalid input / 403 boundary-denied / 404 unknown / 422 tool error), and the ADK manifest/agent card.
+
+| Variable | Notes |
+|---|---|
+| `MSTRMND_CORE_PLUGINS` | comma-separated module specifiers; relative paths resolve from the repo root |
+| `MSTRMND_CORE_PLUGIN_NETWORK` | comma-separated hostnames granted to plugin tools (subdomains included) |
+| `MSTRMND_CORE_PLUGIN_CREDENTIALS` | comma-separated env var names plugin tools may read |
+
+These are deliberately distinct from `MSTRMND_PLUGINS*`, which belong to the `mstrmnd-os` registry.

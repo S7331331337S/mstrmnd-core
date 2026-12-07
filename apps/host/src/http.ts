@@ -9,7 +9,13 @@ import {
   createRuntime,
   type MstrmndRuntime,
 } from "@mstrmnd/intelligence-core";
-import { createMstrmndMcpServer } from "@mstrmnd/mcp-server";
+import {
+  corePlugin,
+  createPluginHost,
+  createPluginMcpServer,
+  grantsFromEnv,
+  pluginsFromEnv,
+} from "@mstrmnd/plugin";
 import { adkManifest, agentCard, publicBaseUrl } from "./adk";
 import {
   HttpError,
@@ -105,7 +111,16 @@ export async function createHostServer(opts: {
     repoRoot: opts.repoRoot,
     vaultPath: opts.vaultPath,
   });
-  const mcp = createMstrmndMcpServer(() => runtime);
+  const plugins = await pluginsFromEnv(process.env, runtime.config.repoRoot);
+  // The HTTP host is reachable by non-operator callers, so approve tools stay
+  // hidden here; publishing goes through the X-MSTRMND-APPROVE REST route.
+  const pluginHost = createPluginHost({
+    getRuntime: () => runtime,
+    plugins: [corePlugin, ...plugins],
+    grants: grantsFromEnv(process.env),
+    approval: "hide",
+  });
+  const mcp = createPluginMcpServer(pluginHost);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });
@@ -134,11 +149,30 @@ export async function createHostServer(opts: {
         return;
       }
       if (method === "GET" && (path === "/adk" || path === "/.well-known/adk.json")) {
-        send(res, 200, adkManifest(runtime, publicBaseUrl(host)));
+        send(res, 200, adkManifest(runtime, publicBaseUrl(host), pluginHost.describe()));
         return;
       }
       if (method === "GET" && path === "/.well-known/agent.json") {
-        send(res, 200, agentCard(runtime, publicBaseUrl(host)));
+        send(res, 200, agentCard(runtime, publicBaseUrl(host), pluginHost.describe()));
+        return;
+      }
+      if (method === "GET" && path === "/v1/plugins") {
+        send(res, 200, { tools: pluginHost.describe() });
+        return;
+      }
+      if (method === "POST" && path.startsWith("/v1/plugins/tools/")) {
+        const name = decodeURIComponent(path.slice("/v1/plugins/tools/".length));
+        const result = await pluginHost.call(name, await readJson(req));
+        const status = result.ok
+          ? 200
+          : result.code === "unknown-tool"
+            ? 404
+            : result.code === "invalid-input"
+              ? 400
+              : result.code === "boundary-denied"
+                ? 403
+                : 422;
+        send(res, status, result);
         return;
       }
       if (method === "GET" && path === "/v1/tools") {
