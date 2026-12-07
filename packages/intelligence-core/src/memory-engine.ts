@@ -6,6 +6,7 @@ import type {
 } from "@mstrmnd/schemas";
 import { GraphEngine } from "./graph-engine";
 import { readObsidianSourceRecords } from "./obsidian-adapter";
+import type { VectorEngine } from "./vector-engine";
 import {
   localProvenance,
   resolveScope,
@@ -15,6 +16,24 @@ export interface LoadSourceOptions {
   scope?: Partial<RuntimeScope>;
   /** Base provenance fields merged onto each record */
   provenance?: Partial<Provenance>;
+}
+
+export interface SemanticSearchOptions {
+  /** Max results (default 10). */
+  limit?: number;
+  /** Weight of the normalized lexical score added to cosine similarity (default 0.15). */
+  lexicalWeight?: number;
+}
+
+export interface SemanticSearchResult {
+  query: string;
+  memories: MemoryNode[];
+  scores: Array<{ id: string; score: number }>;
+}
+
+function embeddingText(node: MemoryNode): string {
+  const tags = node.relationships.length ? `\n${node.relationships.join(", ")}` : "";
+  return `${node.title}${tags}\n\n${node.content}`;
 }
 
 export class MemoryEngine {
@@ -77,6 +96,51 @@ export class MemoryEngine {
       .sort((a, b) => b.score - a.score)
       .map((s) => s.node);
     return { query, memories: scored };
+  }
+
+  /**
+   * Embedding-ranked search. Syncs the vector index with the current nodes
+   * (only new or edited nodes are re-embedded), then orders by cosine
+   * similarity, with the lexical score from {@link search} as a small boost
+   * so exact title/tag hits still surface. Fails closed if embedding fails.
+   */
+  async semanticSearch(
+    query: string,
+    vectors: VectorEngine,
+    options: SemanticSearchOptions = {}
+  ): Promise<SemanticSearchResult> {
+    const limit = options.limit ?? 10;
+    const lexicalWeight = options.lexicalWeight ?? 0.15;
+    if (!query.trim() || limit <= 0) {
+      return { query, memories: this.nodes.slice(0, Math.max(0, limit)), scores: [] };
+    }
+
+    await vectors.sync(
+      this.nodes.map((node) => ({ id: node.id, text: embeddingText(node) }))
+    );
+    const matches = await vectors.query(query, this.nodes.length);
+
+    const tokens = tokenize(query);
+    const lexical = new Map(
+      this.nodes.map((n) => [n.id, tokens.length ? scoreNode(n, tokens) : 0])
+    );
+    const maxLexical = Math.max(1, ...lexical.values());
+    const byId = new Map(this.nodes.map((n) => [n.id, n]));
+
+    const ranked = matches
+      .map((m) => ({
+        node: byId.get(m.id),
+        score: m.score + lexicalWeight * ((lexical.get(m.id) ?? 0) / maxLexical),
+      }))
+      .filter((r): r is { node: MemoryNode; score: number } => !!r.node)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit);
+
+    return {
+      query,
+      memories: ranked.map((r) => r.node),
+      scores: ranked.map((r) => ({ id: r.node.id, score: r.score })),
+    };
   }
 
   /**
