@@ -8,24 +8,25 @@ House style: `briefs/` is PRESS JSON (`issue004.json`, `sample_brief.json`). Pla
 
 > **Historical snapshot.** The body below describes `main` at `9022885` on 2026-09-03 and is kept as written. Claims that are no longer true are marked inline with **Update 2026-12-07**. For the current state, read [`MASTER.md`](./MASTER.md).
 
-## Status as of 2026-12-07 (`main` at `ed830a9`)
+## Status as of 2026-12-07 (`main` at `84f85cd`)
 
 | 2026-09-03 claim | On `main` now |
 |---|---|
-| Only two automated test files | 33 test files: intelligence-core (5), `apps/*` (5), `mstrmnd-os/lib` (2), `mstrmnd-os/tests` (19), Board (1), design lab (1). 32 run in CI; `mstrmnd-design-lab/lib/controls.test.ts` does not. |
+| Only two automated test files | 37 test files: intelligence-core (7), plugin (1), schemas (1), `apps/*` (5), `mstrmnd-os/lib` (2), `mstrmnd-os/tests` (19), Board (1), design lab (1). 36 run in CI; `mstrmnd-design-lab/lib/controls.test.ts` does not. |
 | Workspace writes, orchestrator, MCP, path-escape untested | Covered by `workspace-service`, `write-approval`, `orchestrator`, `policy-boundary`, `mcp` tests under `pnpm test`. |
 | Workspace is read-only; MCP has no write tool | Policy-gated writes landed (draft → approve → publish); MCP `write_file` + `approve_write`. **P0 done.** |
 | Fixed four-step orchestrator loop | Parent runs model-proposed, allowlisted, policy-checked tools. **P1 done.** |
 | `mstrmnd-os` off the verify graph | Separate CI job: typecheck, `test:tools`, `next build`. **P2 done.** |
 | No ThreatBoundary | Fail-closed ThreatBoundary on `createRun` + per-tool `evaluateBoundaryAction`. **P3 done.** |
 | README Status says Echo-only | README lists `gateway`, `openai` / `openai-compatible`, `echo` (test-only). **H0 done.** |
-| Root CI on Node 20, OS on 24 | Root and OS `engines.node` are `24.x`; `ci.yml` reads `.nvmrc` (24). `stack-publish.yml` (calibrate) and `codex-ci-repair.yml` still pin Node 20. |
+| Root CI on Node 20, OS on 24 | Root and OS `engines.node` are `24.x`; `ci.yml`, `stack-publish.yml`, and `codex-ci-repair.yml` all read `.nvmrc` (24). |
 | `devDependencies: "latest"` | Root deps pinned with caret ranges (turbo `^2.11.11`, TypeScript `^7.0.2`, tsx `^4.23.15`); `packageManager` is `pnpm@10.34.9`. |
 | 0 open GitHub issues | Open issues exist: #90–#93 (Operator Zero Writeback, Cockpit, Skill Pack, Onboard MVP), #66 (pg `sslmode`). |
 | Board on Expo SDK 57 | Expo SDK 58 (React Native 0.88), EAS Update wired. |
 | `mstrmnd-os` on Next 16.3 | Next 16.5.0, AI SDK 7.1.0, eve 1.5.0, workflow 5.8.0. |
 | Open PRs #3, #7, #13, #16, #19, #24–#28 | None of those are open. |
-| Still true | `@mstrmnd/agents` is not imported by any app; `VectorEngine.embed()` returns `{ vector: [] }`; plugin SDK is not on `main`; turbo has no `test` / `lint` tasks; two runtimes. |
+| `VectorEngine` empty; no plugin SDK | Real AI Gateway embeddings (#123); core plugin SDK `@mstrmnd/plugin` with allowlisted loading (#126). |
+| Still true | `@mstrmnd/agents` is not imported by any app; no app calls `semanticSearch`; turbo has no `test` / `lint` tasks; two runtimes. |
 
 ---
 
@@ -140,7 +141,7 @@ Missing pipeline tasks relative to a real turborepo: no workspace `typecheck`, `
 |---|---|
 | `@mstrmnd/agents` unused | Grep: only `packages/agents` and MASTER target-shape mention. |
 | Connectors stubs | `filesystem/scanner.ts` is `readdir`; `photos/indexer.ts` maps paths. |
-| `VectorEngine` empty | `embed()` returns `{ vector: [] }`. |
+| `VectorEngine` empty | `embed()` returns `{ vector: [] }`. **Update 2026-12-07:** real Gateway embeddings landed (#123). |
 | Dual model providers | intelligence-core `model-provider.ts` vs `mstrmnd-os/agent/lib/model.ts`. |
 | Dual compose files | `infrastructure/docker-compose.yml` (neo4j/minio, unused by current runtime) vs self-host OS stack. |
 | `devDependencies: "latest"` | Root `turbo`, `typescript`, `tsx`, `@types/node` unpinned. Reproducibility risk. |
@@ -150,7 +151,7 @@ Missing pipeline tasks relative to a real turborepo: no workspace `typecheck`, `
 
 Only two automated test files: `mstrmnd-os/lib/board-policy.test.ts`, `apps/board/src/agents/providers/sse.test.ts`. Workspace writes, orchestrator, MCP, and path-escape have **no tests on `main`**.
 
-> **Update 2026-12-07:** no longer true. There are 33 test files; see the status table at the top and [`MASTER.md` → Tests](./MASTER.md#tests).
+> **Update 2026-12-07:** no longer true. There are 37 test files; see the status table at the top and [`MASTER.md` → Tests](./MASTER.md#tests).
 
 ### Env / docs gaps that will slow a sprint
 
@@ -161,7 +162,7 @@ Only two automated test files: `mstrmnd-os/lib/board-policy.test.ts`, `apps/boar
 - Board needs `EXPO_PUBLIC_MSTRMND_API_URL` + OS `AUTH_SECRET` / `DATABASE_URL` for live rooms.
 - Zero GitHub issues: work will be lost if it is not in MASTER or a PR.
 
-> **Update 2026-12-07:** README Status and MASTER Deferred were reconciled (H0). Node is `24.x` for both runtimes in `ci.yml`; two other workflows still pin 20.
+> **Update 2026-12-07:** README Status and MASTER Deferred were reconciled (H0). Node is `24.x` for both runtimes, and every workflow reads `.nvmrc` (#119).
 
 ---
 

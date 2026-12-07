@@ -54,7 +54,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
           </Link>
         </header>
         <main className="flex flex-1 items-center justify-center px-6 py-10">
-          <div className="silver-glow rise w-full max-w-sm bg-background/90 p-6 backdrop-blur-xl lg:p-7">{children}</div>
+          <div className="silver-glow rise w-full max-w-sm bg-background/95 p-6 lg:p-7">{children}</div>
         </main>
         <footer className="flex items-center justify-between px-6 pb-6 lg:px-10">
           <span className="label-legible">MSTRMND OS</span>

@@ -1,49 +1,6 @@
 import { listAgentSpecs } from "@mstrmnd/intelligence-core";
-import { MCP_TOOL_IDS } from "@mstrmnd/mcp-server";
 import type { MstrmndRuntime } from "@mstrmnd/intelligence-core";
-
-const TOOL_DOCS: Record<string, { description: string; tags: string[] }> = {
-  search_memory: {
-    description: "Search scoped memory notes by keyword.",
-    tags: ["memory"],
-  },
-  get_note: {
-    description: "Read a memory note by path or title.",
-    tags: ["memory"],
-  },
-  get_identity: {
-    description: "Return the operator identity profile.",
-    tags: ["context"],
-  },
-  get_context: {
-    description: "Assemble the Operator Zero context pack.",
-    tags: ["context", "doctrine"],
-  },
-  list_workspace: {
-    description: "List files under a workspace mount.",
-    tags: ["workspace"],
-  },
-  read_file: {
-    description: "Read a mount-relative file. Path escapes are denied.",
-    tags: ["workspace"],
-  },
-  write_file: {
-    description: "Stage a draft write. Does not publish.",
-    tags: ["workspace", "approval"],
-  },
-  approve_write: {
-    description: "Publish a staged draft after human approval.",
-    tags: ["workspace", "approval"],
-  },
-  list_agents: {
-    description: "List registered parent and sub-agents.",
-    tags: ["agents"],
-  },
-  run_agent: {
-    description: "Dispatch an orchestrator run (policy-checked).",
-    tags: ["agents", "orchestrator"],
-  },
-};
+import type { ToolDescriptor } from "@mstrmnd/plugin";
 
 export function publicBaseUrl(reqHost?: string): string {
   const fromEnv = process.env.MSTRMND_PUBLIC_URL?.replace(/\/$/, "");
@@ -54,7 +11,7 @@ export function publicBaseUrl(reqHost?: string): string {
 }
 
 /** A2A-style agent card so ADK / other harnesses can discover the layer. */
-export function agentCard(runtime: MstrmndRuntime, baseUrl: string) {
+export function agentCard(runtime: MstrmndRuntime, baseUrl: string, tools: ToolDescriptor[]) {
   return {
     protocolVersion: "0.2.9",
     name: "MSTRMND",
@@ -74,18 +31,18 @@ export function agentCard(runtime: MstrmndRuntime, baseUrl: string) {
     },
     defaultInputModes: ["text/plain", "application/json"],
     defaultOutputModes: ["application/json"],
-    skills: MCP_TOOL_IDS.map((id) => ({
-      id,
-      name: id,
-      description: TOOL_DOCS[id]?.description ?? id,
-      tags: TOOL_DOCS[id]?.tags ?? [],
+    skills: tools.map((t) => ({
+      id: t.name,
+      name: t.name,
+      description: t.description,
+      tags: t.tags,
       inputModes: ["application/json"],
       outputModes: ["application/json"],
     })),
   };
 }
 
-export function adkManifest(runtime: MstrmndRuntime, baseUrl: string) {
+export function adkManifest(runtime: MstrmndRuntime, baseUrl: string, tools: ToolDescriptor[]) {
   const pin = runtime.context.doctrineRef;
   return {
     schemaVersion: "1.0.0",
@@ -114,10 +71,14 @@ export function adkManifest(runtime: MstrmndRuntime, baseUrl: string) {
       agentCard: `${baseUrl}/.well-known/agent.json`,
     },
     agents: listAgentSpecs(),
-    tools: MCP_TOOL_IDS.map((id) => ({
-      id,
-      description: TOOL_DOCS[id]?.description ?? id,
-      tags: TOOL_DOCS[id]?.tags ?? [],
+    plugins: `${baseUrl}/v1/plugins`,
+    tools: tools.map((t) => ({
+      id: t.name,
+      plugin: t.pluginId,
+      effect: t.effect,
+      description: t.description,
+      tags: t.tags,
+      inputSchema: t.inputSchema,
     })),
     approval: {
       writes: "draft-then-approve",

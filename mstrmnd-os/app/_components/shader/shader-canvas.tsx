@@ -29,6 +29,7 @@ export function ShaderCanvas({
   label,
   className = "",
   fill = false,
+  maxDpr,
 }: {
   wgsl?: string;
   glsl?: string;
@@ -44,6 +45,8 @@ export function ShaderCanvas({
   className?: string;
   /** Skip the fixed aspect box and fill the parent (used by the chrome hero). */
   fill?: boolean;
+  /** Internal render-resolution cap; the canvas is CSS-scaled to fill its box. */
+  maxDpr?: number;
 }) {
   const nonce = useId().replace(/[^a-zA-Z0-9]/g, "");
   const frame = useRef<HTMLIFrameElement>(null);
@@ -66,9 +69,9 @@ export function ShaderCanvas({
   const doc = useMemo(
     () =>
       origin
-        ? buildShaderDoc({ wgsl, glsl, uniforms: JSON.parse(uniformKey), params: JSON.parse(paramsKey), id: nonce, parentOrigin: origin })
+        ? buildShaderDoc({ wgsl, glsl, uniforms: JSON.parse(uniformKey), params: JSON.parse(paramsKey), id: nonce, parentOrigin: origin, maxDpr })
         : null,
-    [origin, wgsl, glsl, uniformKey, paramsKey, nonce],
+    [origin, wgsl, glsl, uniformKey, paramsKey, nonce, maxDpr],
   );
 
   // Listen only to this iframe, with this nonce, and validate the payload.

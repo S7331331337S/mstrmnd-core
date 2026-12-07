@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONSEQUENTIAL_ACTIONS } from "@mstrmnd/schemas";
+import { CONSEQUENTIAL_ACTIONS, validatePolicyDecision } from "@mstrmnd/schemas";
 import {
   assertBoundary,
   evaluateBoundaryAction,
@@ -111,6 +111,19 @@ test("write-like and consequential tools require approval instead of auto-runnin
     consequential: "content.publish",
   });
   assert.equal(publish.outcome, "deny"); // not on toolsAllowlist
+});
+
+test("every boundary decision satisfies the PolicyDecision contract", () => {
+  const decisions = [
+    evaluateBoundaryAction(null, { toolId: "search_memory" }),
+    evaluateBoundaryAction(base, { toolId: "search_memory" }),
+    evaluateBoundaryAction(base, { toolId: "write_file" }),
+    evaluateBoundaryAction(base, { toolId: "unknown_tool" }),
+    evaluateBoundaryAction(base, { toolId: "search_memory", mcpServerId: "shadow" }),
+  ];
+  for (const decision of decisions) {
+    assert.deepEqual(validatePolicyDecision(decision), [], decision.outcome);
+  }
 });
 
 test("missing boundary yields deny, not allow", () => {

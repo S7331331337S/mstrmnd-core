@@ -24,7 +24,7 @@ export function createInteractiveApprover(): WriteApprover {
         ? { approved: true }
         : { approved: false, reason: "operator declined" };
     } catch {
-      return { approved: false, reason: "approval prompt unavailable" };
+      return { approved: false, deferred: true, reason: "approval prompt unavailable" };
     } finally {
       rl.close();
     }

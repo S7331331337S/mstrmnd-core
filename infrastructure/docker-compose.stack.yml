@@ -35,7 +35,9 @@ services:
     build:
       context: ..
       dockerfile: infrastructure/Dockerfile.core
-    image: mstrmnd-core:local
+    # Set MSTRMND_CORE_IMAGE=ghcr.io/s7331331337s/mstrmnd-core:latest (or :<sha>)
+    # and run `pull core` + `up --no-build` to skip the local build on any host.
+    image: ${MSTRMND_CORE_IMAGE:-mstrmnd-core:local}
     container_name: mstrmnd-core
     ports:
       - "8080:8080"

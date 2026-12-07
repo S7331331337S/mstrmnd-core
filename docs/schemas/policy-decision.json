@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mstrmnd.local/schemas/policy-decision.json",
+  "title": "PolicyDecision",
+  "description": "Result of evaluating whether an action may proceed. Mirrors packages/schemas/src/policy.ts (schemaVersion 1). Missing or malformed decisions are treated as deny.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "at", "outcome", "action", "scope", "reason"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "schemaVersion": { "const": 1 },
+    "at": { "type": "string", "format": "date-time" },
+    "outcome": { "enum": ["allow", "deny", "modify", "require-approval"] },
+    "action": { "type": "string", "minLength": 1 },
+    "scope": { "$ref": "audit-event.json#/$defs/RuntimeScope" },
+    "reason": { "type": "string", "minLength": 1 },
+    "ruleIds": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "requestId": { "type": "string", "minLength": 1 },
+    "evaluator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" }
+      }
+    },
+    "consequential": {
+      "enum": [
+        "external.communicate",
+        "content.publish",
+        "money.commit",
+        "data.delete",
+        "permission.change",
+        "production.code.change",
+        "contract.enter",
+        "sensitive.disclose"
+      ]
+    },
+    "modifiedInput": { "type": "object" },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requiredRole": { "type": "string" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "channel": { "type": "string" }
+      }
+    },
+    "input": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "outcome": { "const": "modify" } } },
+      "then": { "required": ["modifiedInput"] },
+      "else": { "not": { "required": ["modifiedInput"] } }
+    },
+    {
+      "if": { "properties": { "outcome": { "not": { "const": "require-approval" } } } },
+      "then": { "not": { "required": ["approval"] } }
+    }
+  ]
+}
