@@ -30,6 +30,7 @@ export {
   PLUGINS_ENV,
   PLUGIN_CREDENTIALS_ENV,
   PLUGIN_NETWORK_ENV,
+  TRUSTED_PLUGIN_PACKAGES,
   grantsFromEnv,
   loadPlugins,
   pluginsFromEnv,

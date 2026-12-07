@@ -1,4 +1,4 @@
-import { createGateway, generateText } from "ai";
+import { createGateway, embedMany, generateText } from "ai";
 
 export interface ModelMessage {
   role: "system" | "user" | "assistant";
@@ -18,18 +18,90 @@ export interface ModelProvider {
     messages: ModelMessage[],
     opts?: ModelCompleteOptions
   ): Promise<string>;
+  /**
+   * Embedding model id used by {@link embed}. Vectors are only comparable
+   * within one model, so callers key cached vectors by this id.
+   */
+  readonly embeddingModel?: string;
+  /** Embed each value; returns one vector per input, in input order. */
+  embed?(values: string[]): Promise<number[][]>;
 }
 
-/** Offline/CI provider — echoes the last user message with a fixed prefix. */
+export const ECHO_EMBEDDING_MODEL = "echo/hashed-bow-256";
+const ECHO_EMBEDDING_DIMENSIONS = 256;
+
+/**
+ * Offline/CI provider — echoes the last user message with a fixed prefix.
+ * embed() is a deterministic hashed bag-of-words vector: lexical, not
+ * semantic, but enough to exercise ranking without network access.
+ */
 export class EchoProvider implements ModelProvider {
   readonly id = "echo";
   readonly policy = { networkDestinations: [], credentialIds: [], estimatedCostUsd: 0 };
+  readonly embeddingModel = ECHO_EMBEDDING_MODEL;
 
   async complete(messages: ModelMessage[]): Promise<string> {
     const last = [...messages].reverse().find((m) => m.role === "user");
     const text = last?.content ?? "";
     return `[echo] ${text.slice(0, 2000)}`;
   }
+
+  async embed(values: string[]): Promise<number[][]> {
+    return values.map(hashedBagOfWords);
+  }
+}
+
+function hashedBagOfWords(text: string): number[] {
+  const vector = new Array<number>(ECHO_EMBEDDING_DIMENSIONS).fill(0);
+  for (const token of text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)) {
+    // FNV-1a keeps the bucket assignment stable across runs and platforms.
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < token.length; i++) {
+      hash ^= token.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    vector[(hash >>> 0) % ECHO_EMBEDDING_DIMENSIONS] += 1;
+  }
+  return vector;
+}
+
+/**
+ * Embedding model id from MSTRMND_EMBEDDING_MODEL, else the provider's
+ * default. Deliberately separate from MSTRMND_MODEL: chat models cannot embed.
+ */
+export function embeddingModelId(
+  fallback: string,
+  envObj: NodeJS.ProcessEnv = process.env
+): string {
+  return envTrim(envObj, "MSTRMND_EMBEDDING_MODEL") ?? fallback;
+}
+
+/** Reject malformed provider output before it reaches a vector index. */
+export function assertEmbeddings(
+  embeddings: unknown,
+  expected: number,
+  source: string
+): number[][] {
+  if (!Array.isArray(embeddings) || embeddings.length !== expected) {
+    throw new Error(
+      `${source} returned ${Array.isArray(embeddings) ? embeddings.length : "no"} embeddings for ${expected} inputs`
+    );
+  }
+  let dimensions: number | undefined;
+  for (const vector of embeddings) {
+    if (
+      !Array.isArray(vector) ||
+      vector.length === 0 ||
+      !vector.every((x) => typeof x === "number" && Number.isFinite(x))
+    ) {
+      throw new Error(`${source} returned a malformed embedding vector`);
+    }
+    dimensions ??= vector.length;
+    if (vector.length !== dimensions) {
+      throw new Error(`${source} returned embeddings with inconsistent dimensions`);
+    }
+  }
+  return embeddings as number[][];
 }
 
 export interface OpenAICompatibleConfig {
@@ -41,9 +113,13 @@ export interface OpenAICompatibleConfig {
   baseUrl?: string;
   /** Model id (provider-specific) */
   model?: string;
+  /** Embedding model id for POST /embeddings (default text-embedding-3-small) */
+  embeddingModel?: string;
   /** Optional org header */
   organization?: string;
 }
+
+export const DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small";
 
 /**
  * Model-agnostic HTTP provider using the OpenAI Chat Completions wire format.
@@ -55,6 +131,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
   private apiKey: string;
   private baseUrl: string;
   private model: string;
+  readonly embeddingModel: string;
   private organization?: string;
 
   constructor(config: OpenAICompatibleConfig) {
@@ -72,14 +149,12 @@ export class OpenAICompatibleProvider implements ModelProvider {
       estimatedCostUsd: config.estimatedCostUsd ?? Infinity,
     };
     this.model = config.model ?? "gpt-4o-mini";
+    this.embeddingModel =
+      config.embeddingModel?.trim() || DEFAULT_OPENAI_EMBEDDING_MODEL;
     this.organization = config.organization;
   }
 
-  async complete(
-    messages: ModelMessage[],
-    opts: ModelCompleteOptions = {}
-  ): Promise<string> {
-    const url = `${this.baseUrl}/chat/completions`;
+  private headers(): Record<string, string> {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Authorization: `Bearer ${this.apiKey}`,
@@ -87,6 +162,46 @@ export class OpenAICompatibleProvider implements ModelProvider {
     if (this.organization) {
       headers["OpenAI-Organization"] = this.organization;
     }
+    return headers;
+  }
+
+  async embed(values: string[]): Promise<number[][]> {
+    if (values.length === 0) return [];
+    const url = `${this.baseUrl}/embeddings`;
+    const res = await fetch(url, {
+      method: "POST",
+      redirect: "error",
+      headers: this.headers(),
+      body: JSON.stringify({ model: this.embeddingModel, input: values }),
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error(
+        `embedding provider HTTP ${res.status} from ${url}: ${text.slice(0, 800)}`
+      );
+    }
+    let data: { data?: Array<{ index?: number; embedding?: unknown }> };
+    try {
+      data = JSON.parse(text) as typeof data;
+    } catch {
+      throw new Error(`embedding provider returned non-JSON: ${text.slice(0, 200)}`);
+    }
+    const rows = Array.isArray(data.data) ? [...data.data] : [];
+    // The wire format carries an explicit index; don't trust response order.
+    rows.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    return assertEmbeddings(
+      rows.map((r) => r.embedding),
+      values.length,
+      "embedding provider"
+    );
+  }
+
+  async complete(
+    messages: ModelMessage[],
+    opts: ModelCompleteOptions = {}
+  ): Promise<string> {
+    const url = `${this.baseUrl}/chat/completions`;
+    const headers = this.headers();
 
     const body = {
       model: this.model,
@@ -148,9 +263,13 @@ export const DEFAULT_GATEWAY_CALL_BUDGET_USD = 0.05;
 
 export const MODEL_PROVIDER_IDS = "echo | openai | openai-compatible | gateway";
 
+export const DEFAULT_GATEWAY_EMBEDDING_MODEL = "openai/text-embedding-3-small";
+
 export interface GatewayProviderConfig {
   model?: string;
   fallbacks?: string[];
+  /** Gateway embedding model id; MSTRMND_EMBEDDING_MODEL, else openai/text-embedding-3-small */
+  embeddingModel?: string;
   estimatedCostUsd?: number;
 }
 
@@ -195,9 +314,13 @@ export class GatewayProvider implements ModelProvider {
   readonly policy: { networkDestinations: string[]; credentialIds: string[]; estimatedCostUsd: number };
   readonly model: string;
   readonly fallbacks: string[];
+  readonly embeddingModel: string;
 
   constructor(config: GatewayProviderConfig = {}) {
     this.model = config.model?.trim() || gatewayModelId();
+    this.embeddingModel =
+      config.embeddingModel?.trim() ||
+      embeddingModelId(DEFAULT_GATEWAY_EMBEDDING_MODEL);
     this.fallbacks = (config.fallbacks ?? gatewayFallbacks()).filter(
       (id) => id !== this.model
     );
@@ -230,6 +353,22 @@ export class GatewayProvider implements ModelProvider {
     throw new Error(
       `gateway provider failed for ${models.join(" → ")}: ${errors.join("; ")}`
     );
+  }
+
+  /**
+   * No fallback chain here: vectors from different embedding models live in
+   * different spaces, so silently switching models would corrupt an index.
+   */
+  async embed(values: string[]): Promise<number[][]> {
+    if (values.length === 0) return [];
+    const { embeddings } = await embedMany({
+      model: createGateway({ apiKey: gatewayKey() }).embeddingModel(
+        this.embeddingModel
+      ),
+      values,
+      maxRetries: 0,
+    });
+    return assertEmbeddings(embeddings, values.length, "gateway embedding provider");
   }
 
   private async completeOnce(
@@ -304,6 +443,8 @@ export function assertEchoAllowed(env: NodeJS.ProcessEnv = process.env): void {
  * - MSTRMND_MODEL_NAME (openai / openai-compatible model id, default gpt-4o-mini)
  * - MSTRMND_MODEL (gateway primary model id, default google/gemini-2.5-flash)
  * - MSTRMND_MODEL_FALLBACKS (gateway fallback list, default openai/gpt-oss-120b)
+ * - MSTRMND_EMBEDDING_MODEL (embed() model id; gateway default
+ *   openai/text-embedding-3-small, openai default text-embedding-3-small)
  * - MSTRMND_MODEL_ORG (optional)
  * - MSTRMND_MODEL_CALL_BUDGET_USD (optional per-call reservation)
  */
@@ -337,6 +478,7 @@ export function resolveModelProvider(
       apiKey,
       baseUrl: env("MSTRMND_MODEL_BASE_URL"),
       model: env("MSTRMND_MODEL_NAME"),
+      embeddingModel: embeddingModelId(DEFAULT_OPENAI_EMBEDDING_MODEL),
       organization: env("MSTRMND_MODEL_ORG"),
       estimatedCostUsd: env("MSTRMND_MODEL_CALL_BUDGET_USD") ? Number(env("MSTRMND_MODEL_CALL_BUDGET_USD")) : undefined,
     });

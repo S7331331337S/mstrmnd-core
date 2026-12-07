@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mstrmnd.local/schemas/eval-dataset.json",
+  "title": "EvalDataset",
+  "description": "Versioned offline evaluation dataset. Mirrors packages/schemas/src/evaluation.ts. Case ids are unique within a dataset.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "suite", "scope", "provenance", "cases"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "minLength": 1 },
+    "schemaVersion": { "const": 1 },
+    "suite": { "enum": ["memory-retrieval", "tool-selection", "policy-compliance", "output-quality"] },
+    "description": { "type": "string" },
+    "scope": { "$ref": "audit-event.json#/$defs/RuntimeScope" },
+    "provenance": { "type": "object", "required": ["source", "ingestedAt"] },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "input", "expected"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "input": { "type": "object" },
+          "expected": { "type": "object" },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

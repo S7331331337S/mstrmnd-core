@@ -83,7 +83,7 @@ What actually works today:
 What is still thin / next:
 
 - Extra harness adapters (HTTP + MCP HTTP + ADK card + CLI are landed; core plugin SDK `@mstrmnd/plugin` landed, see [plugins.md](./plugins.md#core-plugin-sdk-mstrmndplugin))
-- Plugin distribution (signed/pinned plugin packages; today plugins load from `MSTRMND_CORE_PLUGINS` specifiers)
+- Plugin distribution (signed/pinned plugin packages; today `MSTRMND_CORE_PLUGINS` selects only from the code-reviewed `TRUSTED_PLUGIN_PACKAGES` allowlist)
 - Multi-operator managed deploy
 - Extract Board packages only after the app runs intact (`deliberation`, `agent-roster`, `model-router`, `design-tokens`)
 

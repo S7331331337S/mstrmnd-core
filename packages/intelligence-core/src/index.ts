@@ -1,6 +1,14 @@
 export { MemoryEngine } from "./memory-engine";
 export type { LoadSourceOptions } from "./memory-engine";
-export { VectorEngine } from "./vector-engine";
+export {
+  VectorEngine,
+  cosineSimilarity,
+  type Embedding,
+  type EmbeddingProvider,
+  type VectorDocument,
+  type VectorEngineOptions,
+  type VectorMatch,
+} from "./vector-engine";
 export { GraphEngine } from "./graph-engine";
 export { resolveVaultPath } from "./vault-path";
 export { loadIdentity, EMPTY_IDENTITY } from "./identity-loader";
@@ -80,7 +88,30 @@ export {
   spawnSubagentPlanHint,
   SPAWN_SUBAGENT_ID_ALIASES,
 } from "./orchestrator";
-export type { OrchestratorDeps, ProposedTool } from "./orchestrator";
+export { OPERATOR_REFERENCE_WORKFLOW, evaluateRun } from "./orchestrator";
+export type { OrchestratorDeps, ProposedTool, DispatchOptions } from "./orchestrator";
+export {
+  FileRunStore,
+  MemoryRunStore,
+  NonRetryableError,
+  RunCancelledError,
+  RunLockedError,
+  StepTimeoutError,
+  WorkflowContext,
+  WorkflowSuspend,
+  TERMINAL_RUN_STATUSES,
+  isTerminalRun,
+  runWorkflow,
+  stepIdempotencyKey,
+} from "./workflow-engine";
+export type {
+  RunStore,
+  RunLease,
+  StepHandle,
+  StepOptions,
+  ReconcileResult,
+  WorkflowOutcome,
+} from "./workflow-engine";
 export {
   assertBoundary,
   evaluateBoundaryAction,

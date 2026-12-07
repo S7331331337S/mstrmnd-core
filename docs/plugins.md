@@ -84,13 +84,14 @@ export default definePlugin({
 - **Context:** handlers get a narrow `PluginContext` (identity, context pack, memory search/get, workspace list/read/stageDraft, agent list, `fetch`, `credential`). Never the raw runtime.
 - **Egress and secrets are deny-all.** A tool reaches a host or reads an env var only if it *declares* it and the operator *grants* it. `ctx.fetch` allows http(s) only and refuses redirects. Undeclared or ungranted use fails before the handler runs.
 - **Approval:** `approve_write` is hidden on the HTTP host (publishing stays on the `X-MSTRMND-APPROVE` REST route) and exposed only on the operator's stdio MCP.
-- **Fail closed:** a plugin that fails to import or isn't created by `definePlugin()` stops host startup.
+- **Trusted allowlist:** `MSTRMND_CORE_PLUGINS` can only select packages already listed in `TRUSTED_PLUGIN_PACKAGES` (empty by default). Adding a plugin is a reviewed code change, never an env edit; local paths and URL specifiers are always refused.
+- **Fail closed:** a plugin that is not allowlisted, fails to import, or isn't created by `definePlugin()` stops host startup.
 
 Surfaces: MCP `tools/list` / `tools/call`, `GET /v1/plugins` (descriptors + JSON Schema), `POST /v1/plugins/tools/<name>` (200 / 400 invalid input / 403 boundary-denied / 404 unknown / 422 tool error), and the ADK manifest/agent card.
 
 | Variable | Notes |
 |---|---|
-| `MSTRMND_CORE_PLUGINS` | comma-separated module specifiers; relative paths resolve from the repo root |
+| `MSTRMND_CORE_PLUGINS` | comma-separated npm package names, each of which must appear in `TRUSTED_PLUGIN_PACKAGES` (`packages/plugin/src/load.ts`); paths and `file:`/`data:`/`http(s):`/`node:` specifiers are refused |
 | `MSTRMND_CORE_PLUGIN_NETWORK` | comma-separated hostnames granted to plugin tools (subdomains included) |
 | `MSTRMND_CORE_PLUGIN_CREDENTIALS` | comma-separated env var names plugin tools may read |
 

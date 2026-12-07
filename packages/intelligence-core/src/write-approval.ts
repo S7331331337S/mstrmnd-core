@@ -19,6 +19,11 @@ export interface PendingWrite {
 export interface ApprovalDecision {
   approved: boolean;
   reason?: string;
+  /**
+   * No human decided yet (none attached). Durable runs suspend as `waiting`
+   * and can resume once someone approves; a plain refusal does not suspend.
+   */
+  deferred?: boolean;
 }
 
 export type WriteApprover = (pending: PendingWrite) => Promise<ApprovalDecision>;
@@ -26,6 +31,7 @@ export type WriteApprover = (pending: PendingWrite) => Promise<ApprovalDecision>
 /** Default for non-interactive runs (CI, pipelines, MCP without a TTY). */
 export const denyApprover: WriteApprover = async () => ({
   approved: false,
+  deferred: true,
   reason: "no interactive operator attached to approve the write",
 });
 

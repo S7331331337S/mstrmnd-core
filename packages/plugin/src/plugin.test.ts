@@ -15,6 +15,8 @@ import {
   defineTool,
   grantsFromEnv,
   loadPlugins,
+  pluginsFromEnv,
+  TRUSTED_PLUGIN_PACKAGES,
 } from "./index";
 
 let runtimePromise: Promise<MstrmndRuntime> | undefined;
@@ -198,7 +200,24 @@ test("grantsFromEnv parses comma lists", () => {
 });
 
 test("loadPlugins fails closed on missing modules", async () => {
-  await assert.rejects(loadPlugins(["./does-not-exist.mjs"], process.cwd()), PluginDefinitionError);
+  await assert.rejects(
+    loadPlugins(["@trusted/does-not-exist"], process.cwd(), ["@trusted/does-not-exist"]),
+    /failed to load plugin/
+  );
+});
+
+test("loadPlugins refuses anything outside the trusted allowlist", async () => {
+  // Default allowlist is empty: env can't introduce code.
+  await assert.rejects(loadPlugins(["some-plugin"], process.cwd()), /not in TRUSTED_PLUGIN_PACKAGES/);
+  await assert.rejects(pluginsFromEnv({ MSTRMND_CORE_PLUGINS: "evil-pkg" }), PluginDefinitionError);
+  // Paths and URL specifiers are refused even if someone lists them.
+  for (const spec of ["./x.mjs", "/abs/x.mjs", "../x.mjs", "file:///x.mjs", "data:text/javascript,1", "https://e.com/x.mjs", "node:fs"]) {
+    await assert.rejects(loadPlugins([spec], process.cwd(), [spec]), /only bare package names/, spec);
+  }
+  // A single bad entry fails the whole set before any import happens.
+  await assert.rejects(loadPlugins(["@trusted/a", "nope"], process.cwd(), ["@trusted/a"]), /nope refused/);
+  assert.deepEqual(await pluginsFromEnv({}), []);
+  assert.ok(Object.isFrozen(TRUSTED_PLUGIN_PACKAGES));
 });
 
 test("MCP adapter lists namespaced tools and maps errors to isError", async () => {
