@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mstrmnd.local/schemas/regression-gate.json",
+  "title": "RegressionGate",
+  "description": "Thresholds a candidate Scorecard must meet against a baseline before a model, prompt, skill, connector, agent, workflow, or policy change ships. Mirrors packages/schemas/src/evaluation.ts. Evaluated by evaluateRegressionGate (fails closed).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "appliesTo", "thresholds", "minSampleSize"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "appliesTo": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "scorecard.json#/$defs/EvalSubject/properties/kind" }
+    },
+    "thresholds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metric"],
+        "anyOf": [{ "required": ["maxRegression"] }, { "required": ["absolute"] }],
+        "properties": {
+          "metric": {
+            "enum": [
+              "successRate",
+              "costPerSuccessUsd",
+              "interventionRate",
+              "latencyP50Ms",
+              "latencyP95Ms",
+              "errorRate",
+              "rollbackRate"
+            ]
+          },
+          "maxRegression": { "type": "number", "minimum": 0 },
+          "absolute": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "minSampleSize": { "type": "integer", "minimum": 0 }
+  }
+}

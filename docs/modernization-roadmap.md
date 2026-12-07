@@ -114,6 +114,8 @@ Exit criteria:
 - runtime changes can be compared against a known baseline
 - failures can be reconstructed from trace data
 
+Status: contracts landed in `packages/schemas/src/evaluation.ts` (`TraceSpan`, `EvalDataset`, `EvalRun`, `Scorecard`, `RegressionGate`) with JSON Schemas under `docs/schemas/`. `summarizeEvalResults` derives scorecard metrics and `evaluateRegressionGate` compares a candidate against a baseline, failing closed on missing data, small samples, or uncovered subjects. Still to do: emit spans from the orchestrator, build the first datasets, and wire gates into CI.
+
 ## Phase 7 — Multi-Tenant Runtime
 
 - Enforce organization and workspace isolation.
@@ -160,10 +162,10 @@ Exit criteria:
 3. Add organization/workspace scope to schemas.
 4. Extract Obsidian interfaces from memory domain logic.
 5. Define agent, skill, tool, and connector registry schemas.
-6. Introduce an audit-event schema.
-7. Add a policy decision contract.
-8. Add a run state and step state model. _(done: `RunState.stepStates` in `packages/schemas/src/run.ts`)_
-9. Build one end-to-end governed reference workflow. _(done: `OPERATOR_REFERENCE_WORKFLOW` in `packages/intelligence-core/src/orchestrator.ts`)_
+6. Introduce an audit-event schema. — Done: `packages/schemas/src/audit.ts`, `docs/schemas/audit-event.json`.
+7. Add a policy decision contract. — Done: `packages/schemas/src/policy.ts`, `docs/schemas/policy-decision.json`, `docs/schemas/policy-request.json`.
+8. Add a run state and step state model. — Done: `RunState.stepStates` in `packages/schemas/src/run.ts`.
+9. Build one end-to-end governed reference workflow. — Done: `OPERATOR_REFERENCE_WORKFLOW` in `packages/intelligence-core/src/orchestrator.ts`.
 10. Add CI checks for doctrine pinning, typecheck, tests, and generated-file drift.
 
 ## First Reference Workflow
