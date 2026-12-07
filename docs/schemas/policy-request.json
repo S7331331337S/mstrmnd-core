@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mstrmnd.local/schemas/policy-request.json",
+  "title": "PolicyRequest",
+  "description": "Input to a PolicyEvaluator. Mirrors packages/schemas/src/policy.ts. Every consequential tool call produces exactly one request and one decision.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "at", "action", "scope", "actor"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "at": { "type": "string", "format": "date-time" },
+    "action": { "type": "string", "minLength": 1 },
+    "consequential": { "$ref": "policy-decision.json#/properties/consequential" },
+    "scope": { "$ref": "audit-event.json#/$defs/RuntimeScope" },
+    "actor": { "$ref": "audit-event.json#/properties/actor" },
+    "input": { "type": "object" },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accruedCostUsd": { "type": "number", "minimum": 0 },
+        "estimatedCostUsd": { "type": "number", "minimum": 0 },
+        "toolCallsSoFar": { "type": "number", "minimum": 0 },
+        "retriesSoFar": { "type": "number", "minimum": 0 }
+      }
+    },
+    "boundaryId": { "type": "string", "minLength": 1 }
+  }
+}

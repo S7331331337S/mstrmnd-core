@@ -82,7 +82,8 @@ What actually works today:
 
 What is still thin / next:
 
-- Plugin SDK / extra harness adapters (HTTP + MCP HTTP + ADK card + CLI are landed)
+- Extra harness adapters (HTTP + MCP HTTP + ADK card + CLI are landed; core plugin SDK `@mstrmnd/plugin` landed, see [plugins.md](./plugins.md#core-plugin-sdk-mstrmndplugin))
+- Plugin distribution (signed/pinned plugin packages; today `MSTRMND_CORE_PLUGINS` selects only from the code-reviewed `TRUSTED_PLUGIN_PACKAGES` allowlist)
 - Multi-operator managed deploy
 - Extract Board packages only after the app runs intact (`deliberation`, `agent-roster`, `model-router`, `design-tokens`)
 
@@ -238,7 +239,8 @@ Update checkboxes here when work lands.
 - **Last aligned:** 2026-12-07
 - **Priority:** Operator Zero MVP — portable stack (core image + compose) with API / MCP / ADK / CLI. Plugin SDK after that.
 - **Code maturity:** Operator Zero runtime with context pack, workspace mounts, policy-gated writes (draft → approve → publish), Hermes orchestrator, MCP (stdio + HTTP), HTTP host + ADK card, echo calibration cron, core container image (multi-arch amd64 + arm64 on GHCR, smoke-gated per platform), openai-compatible provider (no default provider; `echo` is test-only), fail-closed ThreatBoundary on createRun with per-tool `evaluateBoundaryAction`; Board decision-room imported at `apps/board`
-- **Next:** plugin SDK / first rehearsed pull of the GHCR core image on an arm64 host and on Cloud Run (via Artifact Registry remote repo)
+- **Plugin SDK:** `packages/plugin` (`@mstrmnd/plugin`) — `definePlugin`/`defineTool`, deny-all egress/credentials host, core tools re-expressed as the trusted `mstrmnd` plugin; MCP, HTTP `/v1/plugins`, and ADK card all serve from one plugin host
+- **Next:** first rehearsed pull of the GHCR core image on an arm64 host and on Cloud Run (via Artifact Registry remote repo) / plugin distribution
 
 ## PR cleanup (2026-09-14)
 

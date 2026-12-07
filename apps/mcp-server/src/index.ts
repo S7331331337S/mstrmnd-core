@@ -5,3 +5,4 @@ export {
   registerMstrmndTools,
   MCP_TOOL_IDS,
 } from "./register-tools";
+export type { MstrmndMcpOptions } from "./register-tools";

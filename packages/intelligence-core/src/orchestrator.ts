@@ -1,13 +1,15 @@
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type {
   AgentSpec,
   AgentStep,
   AuditEvent,
   ContextPack,
   PolicyDecision,
+  RunEvaluation,
+  RunEvaluationCheck,
   RunState,
   SubAgentHandoff,
   ThreatBoundary,
@@ -16,14 +18,23 @@ import type { ModelProvider, ModelMessage } from "./model-provider";
 import { assertEchoAllowed } from "./model-provider";
 import type { WorkspaceService } from "./workspace-service";
 import type { MemoryEngine } from "./memory-engine";
-import {
-  denyApprover,
-  stageAndMaybePublish,
-  type WriteApprover,
-} from "./write-approval";
+import { denyApprover, type WriteApprover } from "./write-approval";
 import { localProvenance, nowIso } from "./operator-scope";
 import { resolveRepoRoot } from "./doctrine-loader";
 import { assertBoundary, evaluateBoundaryAction } from "./policy-boundary";
+import {
+  FileRunStore,
+  MemoryRunStore,
+  NonRetryableError,
+  RunLockedError,
+  isTerminalRun,
+  runWorkflow,
+  type RunStore,
+  type StepHandle,
+  type WorkflowContext,
+  type WorkflowOutcome,
+} from "./workflow-engine";
+
 
 export const OPERATOR_AGENT: AgentSpec = {
   id: "operator-agent",
@@ -162,6 +173,94 @@ export function parseProposedTools(text: string): ProposedTool[] {
   }
 }
 
+/**
+ * First governed reference workflow (roadmap "First Reference Workflow"):
+ * operator/company context → plan → scoped tool, memory, and sub-agent
+ * actions under the ThreatBoundary → staged write → human approval →
+ * publish → synthesis → evaluation. Each arrow is a durable step.
+ */
+export const OPERATOR_REFERENCE_WORKFLOW = {
+  id: "operator-reference",
+  version: 1,
+} as const;
+
+const DEFAULT_MODEL_TIMEOUT_MS = 120_000;
+const DEFAULT_MODEL_MAX_ATTEMPTS = 2;
+const DEFAULT_MODEL_BACKOFF_MS = 500;
+
+type WriteStageOutput =
+  | { state: "denied" | "dry-run" | "blocked"; message: string }
+  | { state: "staged"; draftId: string; draftPath: string; message: string };
+
+type WriteApprovalOutput =
+  | { approved: true; via: "approver" | "external" }
+  | { approved: false; reason: string };
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+function stepSlug(toolId: string): string {
+  return toolId.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 64) || "unknown";
+}
+
+/**
+ * Deterministic post-run checks. Passing is evidence the run stayed in
+ * bounds — not proof the objective was met, so `objectiveVerified` stays false.
+ */
+export function evaluateRun(run: RunState, boundary: ThreatBoundary): RunEvaluation {
+  const states = (run.stepStates ?? []).filter((s) => s.kind !== "evaluation");
+  const checks: RunEvaluationCheck[] = [];
+
+  const unsettled = states.filter((s) => s.status !== "succeeded" && s.status !== "skipped");
+  checks.push({
+    id: "steps-settled",
+    passed: unsettled.length === 0,
+    detail:
+      unsettled.length === 0
+        ? `${states.length} steps settled`
+        : `unsettled: ${unsettled.map((s) => `${s.stepId}=${s.status}`).join(", ")}`,
+  });
+
+  const cost = run.costAccruedUsd ?? 0;
+  checks.push({
+    id: "cost-within-ceiling",
+    passed: cost <= boundary.costCeilingUsd,
+    detail: `accrued ${cost} of ${boundary.costCeilingUsd} USD`,
+  });
+
+  checks.push({
+    id: "boundary-attached",
+    passed: run.boundaryId === boundary.id,
+    detail: `run boundary ${run.boundaryId ?? "none"}; active ${boundary.id}`,
+  });
+
+  const unapproved = states
+    .filter((s) => s.consequential && s.status === "succeeded")
+    .filter((s) => {
+      const approveId = s.stepId.replace(/:publish$/, ":approve");
+      const approval = states.find((a) => a.stepId === approveId);
+      return !(
+        approval?.status === "succeeded" &&
+        (approval.output as WriteApprovalOutput | undefined)?.approved === true
+      );
+    });
+  checks.push({
+    id: "consequential-after-approval",
+    passed: unapproved.length === 0,
+    detail:
+      unapproved.length === 0
+        ? "every consequential step followed a human approval"
+        : `without approval: ${unapproved.map((s) => s.stepId).join(", ")}`,
+  });
+
+  return {
+    passed: checks.every((c) => c.passed),
+    checks,
+    evaluatedAt: nowIso(),
+  };
+}
+
 export interface OrchestratorDeps {
   context: ContextPack;
   memory?: MemoryEngine;
@@ -169,16 +268,29 @@ export interface OrchestratorDeps {
   provider?: ModelProvider;
   repoRoot?: string;
   dryRun?: boolean;
-  /** Human-approval callback for write_file. Defaults to deny (never auto-publish). */
+  /**
+   * Human-approval callback for write_file. Defaults to deny (never
+   * auto-publish). A `deferred` decision suspends the run as `waiting`.
+   */
   writeApprover?: WriteApprover;
   /** Mandatory. Construct/createRun refuse without a valid threat boundary. */
   boundary: ThreatBoundary;
+  /** Durable run journal. Defaults to `.mstrmnd/runs/` (in-memory under dry-run). */
+  runStore?: RunStore;
+  modelTimeoutMs?: number;
+  modelMaxAttempts?: number;
+  modelBackoffMs?: number;
+}
+
+export interface DispatchOptions {
+  /** Abort to cancel the run at the next step boundary (or mid-step). */
+  signal?: AbortSignal;
 }
 
 export class Orchestrator {
   private deps: OrchestratorDeps;
-  private runsDir: string;
   private auditPath: string;
+  private store: RunStore;
 
   constructor(deps: OrchestratorDeps) {
     assertBoundary(deps.boundary);
@@ -189,8 +301,10 @@ export class Orchestrator {
     if (provider.id === "echo") assertEchoAllowed();
     this.deps = { ...deps, provider };
     const root = resolveRepoRoot(deps.repoRoot);
-    this.runsDir = join(root, ".mstrmnd", "runs");
     this.auditPath = join(root, ".mstrmnd", "audit.jsonl");
+    this.store =
+      deps.runStore ??
+      (deps.dryRun ? new MemoryRunStore() : new FileRunStore(join(root, ".mstrmnd", "runs")));
   }
 
   getBoundary(): ThreatBoundary {
@@ -222,34 +336,181 @@ export class Orchestrator {
       handoffs: [],
       boundaryId: this.deps.boundary.id,
       costAccruedUsd: 0,
+      workflowId: OPERATOR_REFERENCE_WORKFLOW.id,
+      workflowVersion: OPERATOR_REFERENCE_WORKFLOW.version,
+      stepStates: [],
+      resumeCount: 0,
     };
   }
 
-  async dispatch(run: RunState): Promise<RunState> {
+  /** Execute a freshly created run. Suspended or interrupted runs use `resume`. */
+  async dispatch(run: RunState, opts: DispatchOptions = {}): Promise<RunState> {
     assertBoundary(this.deps.boundary);
+    if (run.status !== "pending" || (run.stepStates?.length ?? 0) > 0) {
+      throw new Error(`run ${run.runId} already started (${run.status}); use resume`);
+    }
     run.boundaryId = this.deps.boundary.id;
-    run.status = "running";
-    run.updatedAt = nowIso();
-    const parent = getAgentSpec(run.parentAgentId)!;
+    run.workflowId ??= OPERATOR_REFERENCE_WORKFLOW.id;
+    run.workflowVersion ??= OPERATOR_REFERENCE_WORKFLOW.version;
+    return this.execute(run, opts);
+  }
 
+  /**
+   * Continue a `waiting`, `pending`, or interrupted `running` run from its
+   * journal. Completed steps replay their recorded output; nothing is
+   * re-planned. Refuses terminal runs, a different boundary or workflow
+   * version, and runs another worker currently holds.
+   */
+  async resume(runId: string, opts: DispatchOptions = {}): Promise<RunState> {
+    assertBoundary(this.deps.boundary);
+    const run = await this.store.load(runId);
+    if (!run) throw new Error(`unknown run: ${runId}`);
+    if (isTerminalRun(run)) {
+      throw new Error(`run ${runId} is ${run.status}; only pending, waiting, or interrupted runs can resume`);
+    }
+    if (run.boundaryId !== this.deps.boundary.id) {
+      throw new Error(
+        `run ${runId} was started under boundary ${run.boundaryId ?? "none"}; refusing to resume under ${this.deps.boundary.id}`
+      );
+    }
+    if (
+      run.workflowId !== OPERATOR_REFERENCE_WORKFLOW.id ||
+      run.workflowVersion !== OPERATOR_REFERENCE_WORKFLOW.version
+    ) {
+      throw new Error(
+        `run ${runId} uses workflow ${run.workflowId ?? "legacy"}@${run.workflowVersion ?? "?"}; this host runs ${OPERATOR_REFERENCE_WORKFLOW.id}@${OPERATOR_REFERENCE_WORKFLOW.version}`
+      );
+    }
+    run.resumeCount = (run.resumeCount ?? 0) + 1;
+    await this.audit({
+      kind: "run.resumed",
+      summary: `Run ${runId} resumed from ${run.status}`,
+      data: { runId, from: run.status, waitingOn: run.waitingOn, resumeCount: run.resumeCount },
+      outcome: "success",
+    });
+    return this.execute(run, opts);
+  }
+
+  async getRun(runId: string): Promise<RunState | undefined> {
+    return this.store.load(runId);
+  }
+
+  /**
+   * Request cancellation. An idle (waiting/pending/interrupted) run is
+   * cancelled immediately; a run executing elsewhere stops at its next step.
+   */
+  async cancel(runId: string): Promise<RunState> {
+    const run = await this.store.load(runId);
+    if (!run) throw new Error(`unknown run: ${runId}`);
+    if (isTerminalRun(run)) return run;
+    await this.store.requestCancel(runId);
+    await this.audit({
+      kind: "run.cancel.requested",
+      summary: `Cancel requested for run ${runId}`,
+      data: { runId, status: run.status },
+      outcome: "cancelled",
+    });
+
+    let lease;
     try {
-      const planPrompt = this.buildPlanPrompt(run, parent);
-      const plan = await this.completeModel(run, [
-        {
-          role: "system",
-          content:
-            "You are the MSTRMND operator agent. Reply with a JSON array of {\"tool\",\"args\"} using only allowlisted tools. Unknown tools are denied. spawn_subagent requires args.agentId.",
-        },
-        { role: "user", content: planPrompt },
-      ]);
+      lease = await this.store.acquire(runId);
+    } catch (err) {
+      if (err instanceof RunLockedError) return { ...run, cancelRequested: true };
+      throw err;
+    }
+    try {
+      const fresh = (await this.store.load(runId)) ?? run;
+      fresh.status = "cancelled";
+      fresh.cancelRequested = true;
+      fresh.error = "run cancelled by operator";
+      delete fresh.waitingOn;
+      for (const s of fresh.stepStates ?? []) {
+        if (s.status === "waiting" || s.status === "pending" || s.status === "running") {
+          s.status = "cancelled";
+          s.finishedAt = nowIso();
+        }
+      }
+      this.pushStep(fresh, {
+        type: "approval",
+        summary: "run cancelled by operator",
+        status: "error",
+      });
+      await this.store.save(fresh);
+      return fresh;
+    } finally {
+      await lease.release();
+    }
+  }
+
+  private async execute(run: RunState, opts: DispatchOptions): Promise<RunState> {
+    const parent = getAgentSpec(run.parentAgentId);
+    if (!parent) throw new Error(`unknown agent: ${run.parentAgentId}`);
+    return runWorkflow(run, this.store, (ctx) => this.referenceWorkflow(ctx, run, parent), {
+      signal: opts.signal,
+      onSettled: (settled, outcome, error) => this.onSettled(settled, outcome, error),
+    });
+  }
+
+  private onSettled(run: RunState, outcome: WorkflowOutcome, error?: unknown): void {
+    if (outcome === "failed") {
+      this.pushStep(run, {
+        type: "model",
+        summary: "run failed",
+        outputSummary: error instanceof Error ? error.message : String(error),
+        status: "error",
+      });
+    } else if (outcome === "cancelled") {
+      this.pushStep(run, {
+        type: "approval",
+        summary: "run cancelled by operator",
+        status: "error",
+      });
+    }
+  }
+
+  private async referenceWorkflow(
+    ctx: WorkflowContext,
+    run: RunState,
+    parent: AgentSpec
+  ): Promise<void> {
+    const context = this.deps.context;
+
+    // 1. Context snapshot. Resuming under a different doctrine pin would mix
+    // governance versions inside one run, so it fails closed.
+    const snapshot = await ctx.step("context", { kind: "deterministic" }, async () => ({
+      doctrineRef: context.doctrineRef ?? null,
+      company: context.company.name,
+      operator: context.operator.displayName,
+      memoryHits: context.memoryHits.length,
+      workspaceRoots: context.workspaceRoots,
+    }));
+    if (snapshot.doctrineRef !== (context.doctrineRef ?? null)) {
+      throw new NonRetryableError(
+        `doctrine pin changed since this run started (${snapshot.doctrineRef ?? "unpinned"} → ${context.doctrineRef ?? "unpinned"}); start a new run`
+      );
+    }
+
+    // 2. Plan. Journaled, so a resumed run executes the same plan.
+    const plan = await ctx.step("plan", this.modelStepOptions(), async (h) => {
+      const text = await this.completeModel(
+        run,
+        [
+          {
+            role: "system",
+            content:
+              "You are the MSTRMND operator agent. Reply with a JSON array of {\"tool\",\"args\"} using only allowlisted tools. Unknown tools are denied. spawn_subagent requires args.agentId.",
+          },
+          { role: "user", content: this.buildPlanPrompt(run, parent) },
+        ],
+        h
+      );
       this.pushStep(run, {
         type: "model",
         summary: "parent model plan",
-        outputSummary: plan.slice(0, 500),
+        outputSummary: text.slice(0, 500),
         status: "ok",
       });
-
-      const proposed = parseProposedTools(plan);
+      const proposed = parseProposedTools(text);
       if (proposed.length === 0) {
         this.pushStep(run, {
           type: "model",
@@ -258,60 +519,66 @@ export class Orchestrator {
           status: "ok",
         });
       }
-      for (const step of proposed) {
-        await this.executeProposed(run, parent, step.tool, step.args);
-      }
-      const synthesis = await this.completeModel(run, [
-        {
-          role: "system",
-          content: "Summarize operator run results for the human.",
-        },
-        {
-          role: "user",
-          content: JSON.stringify(
-            {
-              goal: run.goal,
-              steps: run.steps.map((s) => ({
-                type: s.type,
-                summary: s.summary,
-                output: s.outputSummary,
-              })),
-              context: {
-                company: this.deps.context.company.name,
-                operator: this.deps.context.operator.displayName,
-                doctrineRef: this.deps.context.doctrineRef,
+      return { proposed };
+    });
+
+    // 3. Execute under the boundary.
+    for (const [index, step] of plan.proposed.entries()) {
+      await this.executeProposed(ctx, run, parent, index, step.tool, step.args);
+    }
+
+    // 4. Synthesis.
+    const synthesis = await ctx.step("synthesis", this.modelStepOptions(), async (h) => {
+      const text = await this.completeModel(
+        run,
+        [
+          { role: "system", content: "Summarize operator run results for the human." },
+          {
+            role: "user",
+            content: JSON.stringify(
+              {
+                goal: run.goal,
+                steps: run.steps.map((s) => ({
+                  type: s.type,
+                  summary: s.summary,
+                  output: s.outputSummary,
+                })),
+                context: {
+                  company: context.company.name,
+                  operator: context.operator.displayName,
+                  doctrineRef: context.doctrineRef,
+                },
               },
-            },
-            null,
-            2
-          ),
-        },
-      ]);
+              null,
+              2
+            ),
+          },
+        ],
+        h
+      );
       this.pushStep(run, {
         type: "model",
         summary: "final synthesis",
-        outputSummary: synthesis.slice(0, 1000),
+        outputSummary: text.slice(0, 1000),
         status: "ok",
       });
+      return text;
+    });
+    run.resultSummary = synthesis.slice(0, 2000);
 
-      run.status = "succeeded";
-      run.resultSummary = synthesis.slice(0, 2000);
-    } catch (err) {
-      run.status = "failed";
-      run.error = err instanceof Error ? err.message : String(err);
-      this.pushStep(run, {
-        type: "model",
-        summary: "run failed",
-        outputSummary: run.error,
-        status: "error",
-      });
-    }
+    // 5. Evaluation.
+    run.evaluation = await ctx.step("evaluate", { kind: "evaluation" }, async () =>
+      evaluateRun(run, this.deps.boundary)
+    );
+  }
 
-    run.updatedAt = nowIso();
-    if (!this.deps.dryRun) {
-      await this.persistRun(run);
-    }
-    return run;
+  private modelStepOptions() {
+    return {
+      kind: "model" as const,
+      maxAttempts: this.deps.modelMaxAttempts ?? DEFAULT_MODEL_MAX_ATTEMPTS,
+      timeoutMs: this.deps.modelTimeoutMs ?? DEFAULT_MODEL_TIMEOUT_MS,
+      backoffMs: this.deps.modelBackoffMs ?? DEFAULT_MODEL_BACKOFF_MS,
+    };
   }
 
   private buildPlanPrompt(run: RunState, agent: AgentSpec): string {
@@ -332,72 +599,91 @@ export class Orchestrator {
   }
 
   private async executeProposed(
+    ctx: WorkflowContext,
     run: RunState,
     agent: AgentSpec,
+    index: number,
     toolId: string,
     args: Record<string, unknown>
   ): Promise<void> {
-    if (toolId === "spawn_subagent") {
-      const spawnDecision = evaluateBoundaryAction(this.deps.boundary, {
-        toolId: "spawn_subagent",
-        accruedCostUsd: run.costAccruedUsd ?? 0,
-      });
-      await this.auditPolicy(spawnDecision, "spawn_subagent");
-      if (spawnDecision.outcome !== "allow") {
-        this.pushStep(run, {
-          type: "approval",
-          summary: `denied spawn_subagent: ${spawnDecision.reason}`,
-          toolId,
-          status: "error",
-        });
-        return;
-      }
-      const resolved = resolveSpawnSubagentId(args, agent);
-      if ("deny" in resolved) {
-        this.pushStep(run, {
-          type: "approval",
-          summary: `denied spawn_subagent: ${resolved.deny}`,
-          toolId,
-          status: "error",
-        });
-        return;
-      }
-      const childId = resolved.agentId;
-      if (!agent.subAgentsAllowlist?.includes(childId) || !getAgentSpec(childId)) {
-        this.pushStep(run, {
-          type: "approval",
-          summary: `denied spawn ${childId}: not a registered allowlisted sub-agent`,
-          toolId,
-          agentId: childId,
-          status: "error",
-        });
-        return;
-      }
-      await this.runSubAgent(
-        run,
-        childId,
-        String(args.goal ?? `Scout workspace for: ${run.goal}`)
-      );
+    const stepId = `exec:${index}:${stepSlug(toolId)}`;
+
+    if (toolId === "write_file" && agent.toolsAllowlist.includes(toolId)) {
+      await this.runWrite(ctx, run, stepId, args);
       return;
     }
 
-    if (!agent.toolsAllowlist.includes(toolId)) {
+    await ctx.step(
+      stepId,
+      { kind: toolId === "spawn_subagent" ? "subagent" : "tool", input: { toolId, args } },
+      async () => {
+        if (toolId === "spawn_subagent") {
+          await this.runSpawn(run, agent, args);
+          return { toolId };
+        }
+        if (!agent.toolsAllowlist.includes(toolId)) {
+          this.pushStep(run, {
+            type: "approval",
+            summary: `denied ${toolId}: not on allowlist`,
+            toolId,
+            status: "error",
+          });
+          await this.audit({
+            kind: "policy.decision",
+            summary: `Policy deny for ${toolId}`,
+            data: { toolId, reason: "not on allowlist" },
+            outcome: "denied",
+          });
+          return { toolId, denied: true };
+        }
+        await this.runTool(run, toolId, args);
+        return { toolId };
+      }
+    );
+  }
+
+  private async runSpawn(
+    run: RunState,
+    agent: AgentSpec,
+    args: Record<string, unknown>
+  ): Promise<void> {
+    const toolId = "spawn_subagent";
+    const spawnDecision = evaluateBoundaryAction(this.deps.boundary, {
+      toolId,
+      accruedCostUsd: run.costAccruedUsd ?? 0,
+    });
+    await this.auditPolicy(spawnDecision, toolId);
+    if (spawnDecision.outcome !== "allow") {
       this.pushStep(run, {
         type: "approval",
-        summary: `denied ${toolId}: not on allowlist`,
+        summary: `denied spawn_subagent: ${spawnDecision.reason}`,
         toolId,
         status: "error",
       });
-      await this.audit({
-        kind: "policy.decision",
-        summary: `Policy deny for ${toolId}`,
-        data: { toolId, reason: "not on allowlist" },
-        outcome: "denied",
+      return;
+    }
+    const resolved = resolveSpawnSubagentId(args, agent);
+    if ("deny" in resolved) {
+      this.pushStep(run, {
+        type: "approval",
+        summary: `denied spawn_subagent: ${resolved.deny}`,
+        toolId,
+        status: "error",
       });
       return;
     }
-
-    await this.runTool(run, agent, toolId, args);
+    const childId = resolved.agentId;
+    if (!agent.subAgentsAllowlist?.includes(childId) || !getAgentSpec(childId)) {
+      this.pushStep(run, {
+        type: "approval",
+        summary: `denied spawn ${childId}: not a registered allowlisted sub-agent`,
+        toolId,
+        agentId: childId,
+        status: "error",
+      });
+      return;
+    }
+    await this.runSubAgent(run, childId, String(args.goal ?? `Scout workspace for: ${run.goal}`));
   }
 
   private async runSubAgent(
@@ -470,25 +756,15 @@ export class Orchestrator {
     parent.handoffs = [...(parent.handoffs ?? []), handoff];
   }
 
+  /** Read-only tools. write_file goes through `runWrite`'s durable approval steps. */
   private async runTool(
     run: RunState,
-    agent: AgentSpec,
     toolId: string,
     args: Record<string, unknown>
   ): Promise<void> {
-    if (!agent.toolsAllowlist.includes(toolId)) {
-      throw new Error(`tool ${toolId} not allowed for ${agent.id}`);
-    }
-    const defaultMount =
-      toolId === "write_file"
-        ? "vault"
-        : (this.deps.workspace?.listMounts()[0]?.id ?? "");
-    const mountId = String(args.mountId ?? defaultMount);
+    const mountId = String(args.mountId ?? this.deps.workspace?.listMounts()[0]?.id ?? "");
     const path = String(args.path ?? "");
-    const needsFs =
-      toolId === "list_workspace" ||
-      toolId === "read_file" ||
-      toolId === "write_file";
+    const needsFs = toolId === "list_workspace" || toolId === "read_file";
     const decision = evaluateBoundaryAction(this.deps.boundary, {
       toolId,
       filesystem: needsFs && mountId ? { mountId, path } : undefined,
@@ -497,23 +773,10 @@ export class Orchestrator {
     });
     await this.auditPolicy(decision, toolId);
 
-    if (decision.outcome === "deny") {
+    if (decision.outcome !== "allow") {
       this.pushStep(run, {
         type: "approval",
-        summary: `denied ${toolId}: ${decision.reason}`,
-        toolId,
-        status: "error",
-      });
-      return;
-    }
-
-    if (
-      decision.outcome === "require-approval" &&
-      toolId !== "write_file"
-    ) {
-      this.pushStep(run, {
-        type: "approval",
-        summary: `blocked ${toolId}: ${decision.reason}`,
+        summary: `${decision.outcome === "deny" ? "denied" : "blocked"} ${toolId}: ${decision.reason}`,
         toolId,
         status: "error",
       });
@@ -547,40 +810,6 @@ export class Orchestrator {
         operator: this.deps.context.operator.displayName,
         doctrineRef: this.deps.context.doctrineRef,
       });
-    } else if (toolId === "write_file" && this.deps.workspace) {
-      const content = String(args.content ?? "");
-      const outcome = await stageAndMaybePublish(
-        this.deps.workspace,
-        this.deps.writeApprover ?? denyApprover,
-        mountId,
-        path,
-        content,
-        { dryRun: this.deps.dryRun }
-      );
-      output = JSON.stringify({
-        published: outcome.published,
-        draftId: outcome.draft?.id,
-        draftPath: outcome.draft?.draftPath,
-        message: outcome.message,
-      });
-      this.pushStep(run, {
-        type: outcome.published ? "tool" : "approval",
-        summary: outcome.message,
-        toolId,
-        inputSummary: JSON.stringify({
-          mountId,
-          path,
-        }).slice(0, 300),
-        outputSummary: output.slice(0, 800),
-        status: outcome.published || this.deps.dryRun ? "ok" : "pending",
-      });
-      await this.audit({
-        kind: outcome.published ? "tool.call" : "approval.requested",
-        summary: outcome.message,
-        data: { toolId, args: { mountId, path }, preview: output.slice(0, 200) },
-        outcome: outcome.published ? "success" : "pending_approval",
-      });
-      return;
     } else {
       output = JSON.stringify({ skipped: true, toolId });
     }
@@ -601,6 +830,163 @@ export class Orchestrator {
     });
   }
 
+  /**
+   * write_file as three durable steps: stage (policy + draft), approve
+   * (human; may suspend the run), publish (consequential; reconciled against
+   * the target so a resume or retry never publishes twice).
+   */
+  private async runWrite(
+    ctx: WorkflowContext,
+    run: RunState,
+    baseId: string,
+    args: Record<string, unknown>
+  ): Promise<void> {
+    const toolId = "write_file";
+    const workspace = this.deps.workspace;
+    const mountId = String(args.mountId ?? "vault");
+    const path = String(args.path ?? "");
+    const content = String(args.content ?? "");
+    const input = { mountId, path, contentSha256: sha256(content) };
+    const inputSummary = JSON.stringify({ mountId, path }).slice(0, 300);
+
+    const staged = await ctx.step<WriteStageOutput>(
+      `${baseId}:stage`,
+      { kind: "tool", input },
+      async () => {
+        const decision = evaluateBoundaryAction(this.deps.boundary, {
+          toolId,
+          filesystem: mountId ? { mountId, path } : undefined,
+          accruedCostUsd: run.costAccruedUsd ?? 0,
+          estimatedCostUsd: 0,
+        });
+        await this.auditPolicy(decision, toolId);
+        let result: WriteStageOutput;
+        if (decision.outcome === "deny") {
+          result = { state: "denied", message: `denied ${toolId}: ${decision.reason}` };
+        } else if (this.deps.dryRun) {
+          result = { state: "dry-run", message: `dry-run: would draft ${path} (vault not written)` };
+        } else if (!workspace) {
+          result = { state: "blocked", message: "Write blocked by policy: no workspace attached" };
+        } else {
+          try {
+            workspace.resolveSafe(mountId, path);
+            const draft = await workspace.stageDraft(mountId, path, content);
+            result = {
+              state: "staged",
+              draftId: draft.id,
+              draftPath: draft.draftPath,
+              message: `Draft staged — ${draft.id} (${draft.draftPath})`,
+            };
+          } catch (err) {
+            result = {
+              state: "blocked",
+              message: `Write blocked by policy: ${err instanceof Error ? err.message : String(err)}`,
+            };
+          }
+        }
+        if (result.state !== "staged") {
+          this.pushStep(run, {
+            type: "approval",
+            summary: result.message,
+            toolId,
+            inputSummary,
+            outputSummary: JSON.stringify({ published: false, message: result.message }),
+            status: result.state === "dry-run" ? "ok" : "error",
+          });
+        }
+        return result;
+      }
+    );
+    if (staged.state !== "staged" || !workspace) return;
+
+    const draftInput = { ...input, draftId: staged.draftId };
+    const approval = await ctx.step<WriteApprovalOutput>(
+      `${baseId}:approve`,
+      { kind: "approval", input: draftInput },
+      async (h) => {
+        // Approved out of band (e.g. MCP `approve_write`) while the run waited.
+        if (await workspace.isDraftPublished(staged.draftId)) {
+          return { approved: true, via: "external" };
+        }
+        const approver = this.deps.writeApprover ?? denyApprover;
+        const decision = await approver({
+          mountId,
+          targetPath: path,
+          draftPath: staged.draftPath,
+          draftId: staged.draftId,
+          content,
+        });
+        if (decision.approved) return { approved: true, via: "approver" };
+
+        const reason = decision.reason ?? "approval withheld";
+        const message = `Draft staged, awaiting approval — ${staged.draftId} (${staged.draftPath}; not published: ${reason})`;
+        if (h.attempt === 1) {
+          this.pushStep(run, {
+            type: "approval",
+            summary: message,
+            toolId,
+            inputSummary,
+            outputSummary: JSON.stringify({
+              published: false,
+              draftId: staged.draftId,
+              draftPath: staged.draftPath,
+              message,
+            }),
+            status: "pending",
+          });
+          await this.audit({
+            kind: "approval.requested",
+            summary: message,
+            data: { toolId, args: { mountId, path }, draftId: staged.draftId, runId: run.runId },
+            outcome: "pending_approval",
+          });
+        }
+        if (decision.deferred) h.wait(message);
+        return { approved: false, reason };
+      }
+    );
+    if (!approval.approved) return;
+
+    const reconcile = async () =>
+      (await workspace.isDraftPublished(staged.draftId))
+        ? { done: true as const, output: { path, via: "reconciled" as const } }
+        : { done: false as const };
+
+    await ctx.step<{ path: string; via: "reconciled" | "published" }>(
+      `${baseId}:publish`,
+      { kind: "tool", consequential: true, input: draftInput, reconcile },
+      async (h) => {
+        const already = await reconcile();
+        let publishedPath = path;
+        if (!already.done) {
+          publishedPath = (await workspace.publishDraft(staged.draftId)).path;
+        }
+        const message = `Published (approved): ${publishedPath}`;
+        this.pushStep(run, {
+          type: "tool",
+          summary: message,
+          toolId,
+          inputSummary,
+          outputSummary: JSON.stringify({ published: true, draftId: staged.draftId, message }),
+          status: "ok",
+        });
+        await this.audit({
+          kind: "tool.call",
+          summary: message,
+          data: {
+            toolId,
+            args: { mountId, path },
+            draftId: staged.draftId,
+            approvedVia: approval.via,
+            idempotencyKey: h.idempotencyKey,
+          },
+          outcome: "success",
+        });
+        return { path: publishedPath, via: already.done ? "reconciled" : "published" };
+      }
+    );
+  }
+
   private pushStep(
     run: RunState,
     partial: Omit<AgentStep, "id" | "at"> & { type: AgentStep["type"] }
@@ -613,20 +999,28 @@ export class Orchestrator {
     run.updatedAt = nowIso();
   }
 
-  private async completeModel(run: RunState, messages: ModelMessage[]): Promise<string> {
+  private async completeModel(
+    run: RunState,
+    messages: ModelMessage[],
+    handle?: StepHandle
+  ): Promise<string> {
     const provider = this.deps.provider!;
     const policy = provider.policy;
-    if (!policy) throw new Error("model provider access metadata is required");
+    if (!policy) throw new NonRetryableError("model provider access metadata is required");
     const decision = evaluateBoundaryAction(this.deps.boundary, {
       toolId: "model.complete",
       ...policy,
       accruedCostUsd: run.costAccruedUsd ?? 0,
     });
     await this.auditPolicy(decision, "model.complete");
-    if (decision.outcome !== "allow") throw new Error(`model call denied: ${decision.reason}`);
+    if (decision.outcome !== "allow") {
+      throw new NonRetryableError(`model call denied: ${decision.reason}`);
+    }
     // Reserve before sending, including failed requests. This is a conservative
-    // caller-supplied allowance, not a measurement of provider billing.
+    // caller-supplied allowance, not a measurement of provider billing. The
+    // checkpoint makes the reservation survive a crash mid-request.
     run.costAccruedUsd = (run.costAccruedUsd ?? 0) + policy.estimatedCostUsd;
+    await handle?.checkpoint();
     return provider.complete(messages);
   }
 
@@ -646,14 +1040,6 @@ export class Orchestrator {
             ? "denied"
             : "pending_approval",
     });
-  }
-
-  private async persistRun(run: RunState): Promise<void> {
-    if (!existsSync(this.runsDir)) {
-      await mkdir(this.runsDir, { recursive: true });
-    }
-    const path = join(this.runsDir, `${run.runId}.json`);
-    await writeFile(path, JSON.stringify(run, null, 2), "utf8");
   }
 
   private async audit(
