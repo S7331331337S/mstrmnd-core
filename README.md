@@ -165,7 +165,7 @@ tracked in [`docs/portability.md`](docs/portability.md).
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24.x (see `.nvmrc`)
 - pnpm 10+
 - an Obsidian vault on disk
 
@@ -341,11 +341,19 @@ bash scripts/run-icloud-map.sh
 
 ## Status
 
-Current state: Operator Zero intelligence layer — context packs, workspace mounts (list/read/stat plus policy-gated writes: draft → human approval → publish), Hermes orchestrator (parent + `workspace-scout` sub-agent, model-proposed tools, fail-closed ThreatBoundary with per-tool `evaluateBoundaryAction`), shared runtime factory, MCP (stdio + HTTP), HTTP host + ADK card, echo calibration, portable core image, operator-pack template, doctrine pin. Model providers: `openai` / `openai-compatible`, plus `echo` (offline simulation for tests/CI only; must be selected explicitly).
+Current state: Operator Zero intelligence layer — context packs, workspace mounts (list/read/stat plus policy-gated writes: draft → human approval → publish), Hermes orchestrator (parent + `workspace-scout` sub-agent, model-proposed tools, fail-closed ThreatBoundary with per-tool `evaluateBoundaryAction`), shared runtime factory, MCP (stdio + HTTP), HTTP host + ADK card, echo calibration (CI + nightly), portable core image published to GHCR (`ghcr.io/s7331331337s/mstrmnd-core:latest` and `:<sha>`, amd64 + arm64), operator-pack template, doctrine pin. Model providers: `gateway` (keyless Vercel AI Gateway), `openai` / `openai-compatible`, plus `echo` (offline simulation for tests/CI only; must be selected explicitly).
 
-Hermes/MCP (`@mstrmnd/intelligence-core`) and eve OS (`mstrmnd-os`) are two runtimes until a later adapter. CI typechecks `mstrmnd-os` on Node 24 via `pnpm --dir mstrmnd-os typecheck`; it is not part of the root pnpm workspace. Plugin SDK / onboarding template wait until after Operator Zero writes + model-proposed planning (both landed on this stack).
+**Tests:** 37 automated test files — `packages/intelligence-core` (7), `packages/plugin` (1), `packages/schemas` (1), `apps/*` (5), `mstrmnd-os/lib` (2), `mstrmnd-os/tests` (19), `apps/board` (1, bun), `mstrmnd-design-lab` (1). All but the design-lab test run in CI (`verify`, `mstrmnd-os`, `board` jobs). Run root tests with `pnpm test`, OS tests with `pnpm --dir mstrmnd-os test:tools`.
 
-**Deferred:** PRESS / editorial governance; un-gated workspace writes; plugin SDK before writes + plan.
+Hermes/MCP (`@mstrmnd/intelligence-core`) and eve OS (`mstrmnd-os`) are two runtimes until a later adapter. Both pin Node `24.x`; `ci.yml` reads `.nvmrc`. CI runs `mstrmnd-os` typecheck, `test:tools`, and `next build` in its own job; it is not part of the root pnpm workspace.
+
+**`mstrmnd-os` on `main`:** Maestro (eve) with researcher / critic / memory-keeper subagents, attachments, generative-UI cards, model switcher; Field (`/field`); Board hosted turns. Behind flags: `os-redesign` (production only with `MSTRMND_UI_REDESIGN=1`), Plugins MCP registry (`/plugins`, off unless `MSTRMND_PLUGINS=1`), Labs (`/labs/brief-extractor`, `/labs/steer`; never in production). A Workflow SDK long-run proof of concept exists for non-production. The standalone design lab lives in `mstrmnd-design-lab/`.
+
+**Also on `main`:** core plugin SDK `@mstrmnd/plugin` (third-party tools limited to `read` / `stage`; `MSTRMND_CORE_PLUGINS` selects only from the code-reviewed `TRUSTED_PLUGIN_PACKAGES` allowlist); durable resumable runs (approval suspends a run, never auto-publishes); real AI Gateway embeddings (`MSTRMND_EMBEDDING_MODEL`, default `openai/text-embedding-3-small`); typed audit / policy / trace / eval contracts with JSON Schemas in `docs/schemas/`; multi-arch (amd64 + arm64) GHCR core image. All workflows read Node from `.nvmrc`.
+
+**Still thin:** no app calls `semanticSearch` yet; `@mstrmnd/agents` is unused; the human-approval gate covers workspace writes only.
+
+**Deferred:** PRESS / editorial governance; un-gated workspace writes.
 
 **Agents:** read [`docs/MASTER.md`](docs/MASTER.md) before planning or coding. The status stamp there is the source of **Next**.
 
