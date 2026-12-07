@@ -10,7 +10,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@mstrmnd/intelligence-core": "workspace:*",
-    "@mstrmnd/mcp-server": "workspace:*",
+    "@mstrmnd/plugin": "workspace:*",
     "@mstrmnd/schemas": "workspace:*",
     "@mstrmnd/stack-tools": "workspace:*",
     "tsx": "^4.23.15"

@@ -71,7 +71,7 @@ What actually works today:
 - Shared `createRuntime()` factory used by Hermes, MCP, and the HTTP host
 - MCP tools: `search_memory`, `get_note`, `get_identity`, `get_context`, `list_workspace`, `read_file`, `write_file` (draft), `approve_write`, `list_agents`, `run_agent` (stdio + streamable HTTP)
 - HTTP host (`@mstrmnd/host`): `/health`, `/v1/*`, `/mcp`, `/adk`, `/.well-known/agent.json`; CLI remains Hermes
-- Portable stack: `infrastructure/Dockerfile.core` + `docker-compose.stack.yml` (core + Postgres; OS via `--profile os`)
+- Portable stack: `infrastructure/Dockerfile.core` + `docker-compose.stack.yml` (core + Postgres; OS via `--profile os`). Core is promoted to `ghcr.io/s7331331337s/mstrmnd-core` (`latest` + full-sha tags, `linux/amd64` + `linux/arm64`); compose pulls it with `MSTRMND_CORE_IMAGE`
 - Stack test CLIs: `@mstrmnd/stack-tools` wraps `@vercel/sdk` + `vercel` CLI + `gh` (read-only probes)
 - Operator pack template + `pnpm operator:init`
 - Doctrine pin active; `pnpm verify` CI gate
@@ -82,7 +82,8 @@ What actually works today:
 
 What is still thin / next:
 
-- Plugin SDK / extra harness adapters (HTTP + MCP HTTP + ADK card + CLI are landed)
+- Extra harness adapters (HTTP + MCP HTTP + ADK card + CLI are landed; core plugin SDK `@mstrmnd/plugin` landed, see [plugins.md](./plugins.md#core-plugin-sdk-mstrmndplugin))
+- Plugin distribution (signed/pinned plugin packages; today `MSTRMND_CORE_PLUGINS` selects only from the code-reviewed `TRUSTED_PLUGIN_PACKAGES` allowlist)
 - Multi-operator managed deploy
 - Extract Board packages only after the app runs intact (`deliberation`, `agent-roster`, `model-router`, `design-tokens`)
 
@@ -235,10 +236,11 @@ Update checkboxes here when work lands.
 
 ## Status stamp
 
-- **Last aligned:** 2026-09-23
+- **Last aligned:** 2026-12-07
 - **Priority:** Operator Zero MVP — portable stack (core image + compose) with API / MCP / ADK / CLI. Plugin SDK after that.
-- **Code maturity:** Operator Zero runtime with context pack, workspace mounts, policy-gated writes (draft → approve → publish), Hermes orchestrator, MCP (stdio + HTTP), HTTP host + ADK card, echo calibration cron, core container image, openai-compatible provider (no default provider; `echo` is test-only), fail-closed ThreatBoundary on createRun with per-tool `evaluateBoundaryAction`; Board decision-room imported at `apps/board`
-- **Next:** plugin SDK / GHCR promotion of the core image on more hosts
+- **Code maturity:** Operator Zero runtime with context pack, workspace mounts, policy-gated writes (draft → approve → publish), Hermes orchestrator, MCP (stdio + HTTP), HTTP host + ADK card, echo calibration cron, core container image (multi-arch amd64 + arm64 on GHCR, smoke-gated per platform), openai-compatible provider (no default provider; `echo` is test-only), fail-closed ThreatBoundary on createRun with per-tool `evaluateBoundaryAction`; Board decision-room imported at `apps/board`
+- **Plugin SDK:** `packages/plugin` (`@mstrmnd/plugin`) — `definePlugin`/`defineTool`, deny-all egress/credentials host, core tools re-expressed as the trusted `mstrmnd` plugin; MCP, HTTP `/v1/plugins`, and ADK card all serve from one plugin host
+- **Next:** first rehearsed pull of the GHCR core image on an arm64 host and on Cloud Run (via Artifact Registry remote repo) / plugin distribution
 
 ## PR cleanup (2026-09-14)
 

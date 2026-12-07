@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mstrmnd.local/schemas/trace-span.json",
+  "title": "TraceSpan",
+  "description": "One timed unit of work across retrieval, models, planning, policies, tools, approvals, and outputs. Mirrors packages/schemas/src/evaluation.ts. References runs via scope.runId; does not duplicate run/step state.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["traceId", "spanId", "kind", "name", "startedAt", "status", "scope"],
+  "properties": {
+    "traceId": { "type": "string", "minLength": 1 },
+    "spanId": { "type": "string", "minLength": 1 },
+    "parentSpanId": { "type": "string", "minLength": 1 },
+    "kind": {
+      "enum": ["retrieval", "model", "planning", "policy", "tool", "approval", "output", "evaluation"]
+    },
+    "name": { "type": "string", "minLength": 1 },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "endedAt": { "type": "string", "format": "date-time" },
+    "durationMs": { "type": "number", "minimum": 0 },
+    "status": { "enum": ["ok", "error", "cancelled"] },
+    "scope": { "$ref": "audit-event.json#/$defs/RuntimeScope" },
+    "target": { "type": "string" },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputTokens": { "type": "number", "minimum": 0 },
+        "outputTokens": { "type": "number", "minimum": 0 },
+        "costUsd": { "type": "number", "minimum": 0 }
+      }
+    },
+    "policyDecisionId": { "type": "string", "minLength": 1 },
+    "auditEventIds": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "attributes": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "number", "boolean"] }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "if": { "properties": { "status": { "const": "error" } } },
+  "then": { "required": ["error"] }
+}

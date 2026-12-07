@@ -3,23 +3,36 @@
 #   docker build -f infrastructure/Dockerfile.core -t mstrmnd-core .
 #   docker run -p 8080:8080 -v mstrmnd-vault:/data/vault mstrmnd-core
 #
+# Or pull the published multi-arch image (linux/amd64 + linux/arm64):
+#   docker pull ghcr.io/s7331331337s/mstrmnd-core:latest
+#
 # Runs unchanged on Cloud Run, ECS, Fly, Railway, Kubernetes, or a VPS.
 # mstrmnd-os is a separate image (mstrmnd-os/Dockerfile) for the eve/Next host.
 
 FROM node:24-bookworm-slim
 
+# Published for linux/amd64 and linux/arm64 (see .github/workflows/stack-publish.yml).
+# BuildKit sets TARGETARCH per platform; a plain `docker build` gets the host's.
+ARG TARGETARCH
 ARG GH_VERSION=2.104.0
-RUN apt-get update \
+ARG SUPERCRONIC_VERSION=0.2.51
+RUN set -eu \
+  && arch="${TARGETARCH:-$(dpkg --print-architecture)}" \
+  && case "$arch" in \
+       amd64|arm64) ;; \
+       *) echo "unsupported TARGETARCH=$arch (amd64|arm64)" >&2; exit 1 ;; \
+     esac \
+  && apt-get update \
   && apt-get install -y --no-install-recommends python3 ca-certificates curl git \
   && rm -rf /var/lib/apt/lists/* \
   && curl -fsSL -o /usr/local/bin/supercronic \
-    https://github.com/aptible/supercronic/releases/download/v0.2.51/supercronic-linux-amd64 \
+    "https://github.com/aptible/supercronic/releases/download/v${SUPERCRONIC_VERSION}/supercronic-linux-${arch}" \
   && chmod +x /usr/local/bin/supercronic \
   && curl -fsSL -o /tmp/gh.tgz \
-    "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz" \
+    "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.tar.gz" \
   && tar -xzf /tmp/gh.tgz -C /tmp \
-  && mv "/tmp/gh_${GH_VERSION}_linux_amd64/bin/gh" /usr/local/bin/gh \
-  && rm -rf /tmp/gh.tgz "/tmp/gh_${GH_VERSION}_linux_amd64" \
+  && mv "/tmp/gh_${GH_VERSION}_linux_${arch}/bin/gh" /usr/local/bin/gh \
+  && rm -rf /tmp/gh.tgz "/tmp/gh_${GH_VERSION}_linux_${arch}" \
   && gh --version
 
 WORKDIR /app
