@@ -28,6 +28,11 @@ export type {
   AgentStepType,
   RunState,
   RunStatus,
+  RunEvaluation,
+  RunEvaluationCheck,
+  StepKind,
+  StepState,
+  StepStatus,
   SubAgentHandoff,
 } from "./run";
 export type {
