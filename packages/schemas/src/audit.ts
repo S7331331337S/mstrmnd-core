@@ -19,6 +19,8 @@ export const AUDIT_EVENT_KINDS = [
   "run.completed",
   "run.failed",
   "run.cancelled",
+  "run.resumed",
+  "run.cancel.requested",
   "agent.subagent.start",
   "agent.subagent.end",
   "model.call",

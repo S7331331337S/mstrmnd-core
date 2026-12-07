@@ -305,6 +305,18 @@ export class WorkspaceService {
    * Publish a previously staged draft to its target path. The target is
    * re-checked against the mount boundary.
    */
+  /**
+   * True when the publish target already holds exactly the draft's content.
+   * Durable workflows use this to reconcile an interrupted or out-of-band
+   * publish instead of writing the target a second time.
+   */
+  async isDraftPublished(draftId: string): Promise<boolean> {
+    const record = await this.loadDraftRecord(draftId);
+    const { abs } = this.resolveSafe(record.mountId, record.targetPath);
+    if (!existsSync(abs)) return false;
+    return (await readFile(abs, "utf8")) === record.content;
+  }
+
   async publishDraft(draftId: string): Promise<{ path: string; bytes: number }> {
     const record = await this.loadDraftRecord(draftId);
     return this.write(record.mountId, record.targetPath, record.content);

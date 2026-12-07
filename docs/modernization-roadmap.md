@@ -87,6 +87,8 @@ Exit criteria:
 - an interrupted workflow can resume safely
 - repeated execution cannot duplicate consequential actions
 
+Status: run/step state lives in `packages/schemas/src/run.ts` (`RunState.stepStates`, `waitingOn`, `evaluation`). The host-agnostic engine in `packages/intelligence-core/src/workflow-engine.ts` journals each step to a `RunStore` (`.mstrmnd/runs/` by default) and replays finished steps on resume. Steps have typed kinds, retries with backoff, timeouts, idempotency keys, cancellation, and a per-run lease. Consequential steps are never re-run blindly: they are reconciled against the target or fail closed. `Orchestrator.dispatch` / `resume` / `cancel` run the reference workflow on this engine, and `workflow.test.ts` covers the exit criteria. Model fallback and routing policies are still open.
+
 ## Phase 5 — Policy, Security, and Budgets
 
 - Add least-privilege credential handling.
@@ -162,8 +164,8 @@ Exit criteria:
 5. Define agent, skill, tool, and connector registry schemas.
 6. Introduce an audit-event schema. — Done: `packages/schemas/src/audit.ts`, `docs/schemas/audit-event.json`.
 7. Add a policy decision contract. — Done: `packages/schemas/src/policy.ts`, `docs/schemas/policy-decision.json`, `docs/schemas/policy-request.json`.
-8. Add a run state and step state model.
-9. Build one end-to-end governed reference workflow.
+8. Add a run state and step state model. — Done: `RunState.stepStates` in `packages/schemas/src/run.ts`.
+9. Build one end-to-end governed reference workflow. — Done: `OPERATOR_REFERENCE_WORKFLOW` in `packages/intelligence-core/src/orchestrator.ts`.
 10. Add CI checks for doctrine pinning, typecheck, tests, and generated-file drift.
 
 ## First Reference Workflow
