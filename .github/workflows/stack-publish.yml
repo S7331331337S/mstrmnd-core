@@ -148,8 +148,18 @@ jobs:
         run: |
           set -eu
           docker buildx imagetools inspect "$IMAGE"
+          # Read the raw index and compare manifests[].platform structurally.
+          # `{{json .Manifest}}` pretty-prints (`"architecture": "amd64"`), so a
+          # literal grep for `"architecture":"amd64"` never matches.
+          index_json=$(docker buildx imagetools inspect "$IMAGE" --raw)
           for platform in $(printf '%s' "$PLATFORMS" | tr ',' ' '); do
-            docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' \
-              | grep -q "\"architecture\":\"${platform##*/}\"" \
+            printf '%s' "$index_json" | jq -e --arg want "$platform" '
+              [ .manifests[]?
+                | select((.annotations["vnd.docker.reference.type"] // "") != "attestation-manifest")
+                | select(.platform != null)
+                | select((.platform.os != "unknown") and (.platform.architecture != "unknown"))
+                | ([.platform.os, .platform.architecture] + (if (.platform.variant // "") != "" then [.platform.variant] else [] end) | join("/"))
+              ] | index($want) != null
+            ' >/dev/null \
               || { echo "::error::$IMAGE is missing $platform"; exit 1; }
           done
