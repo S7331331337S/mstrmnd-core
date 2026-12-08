@@ -87,7 +87,7 @@ What actually works today:
   - `os-redesign` — on in preview/dev; production only when `MSTRMND_UI_REDESIGN=1` is set on the project
   - **Plugins** (`/plugins`, [`plugins.md`](./plugins.md)) — MCP-first connection registry + Maestro-as-MCP at `/eve/v1/mcp`; **off** unless `MSTRMND_PLUGINS=1`. This is an in-app MCP registry, not the plugin SDK.
   - **Labs** — `/labs/brief-extractor` ([`labs-brief-extractor.md`](./labs-brief-extractor.md)) and `/labs/steer` on AI SDK 7.1 native steering ([`labs-steer.md`](./labs-steer.md)); preview/dev only, always off in production by code
-- **Durable workflows (Workflow SDK 5.8, OS only):** `workflows/long-run-poc.ts` started from `/api/poc/long-run` (non-production) — see [`long-running-agents.md`](./long-running-agents.md). `workflows/parallel-council.ts` exists with placeholder perspectives and is not started from any route.
+- **Durable workflows (Workflow SDK 5.8, OS only):** `workflows/long-run-poc.ts` started from `/api/poc/long-run` (non-production) — see [`long-running-agents.md`](./long-running-agents.md). `workflows/parallel-council.ts` now powers the approval-gated `coordinate_goal` eve workflow tool: four bounded model-only specialist passes, scoped recall, and unverified draft persistence. No unattended schedule or production activation is configured; see [`operator-zero-learning.md`](./operator-zero-learning.md).
 - **Design lab** (`mstrmnd-design-lab/`) — standalone public Next app (port 3210, no env vars) mirroring the OS design layer: `/lab/light-field`, `/lab/chrome-bits`, `/lab/mixing-desk` (preview only), plus controls / gradients / shader / genui pages. Not in either pnpm workspace and not in CI. See [`design-layer.md`](./design-layer.md).
 
 What is still thin / next:
@@ -95,7 +95,7 @@ What is still thin / next:
 - Extra harness adapters (HTTP + MCP HTTP + ADK card + CLI are landed; core plugin SDK `@mstrmnd/plugin` landed, see [plugins.md](./plugins.md#core-plugin-sdk-mstrmndplugin))
 - Plugin distribution (signed/pinned plugin packages; today `MSTRMND_CORE_PLUGINS` selects only from the code-reviewed `TRUSTED_PLUGIN_PACKAGES` allowlist)
 - Embeddings are real (`VectorEngine` → AI Gateway `embedMany`, model from `MSTRMND_EMBEDDING_MODEL`, default `openai/text-embedding-3-small`), but no app calls `MemoryEngine.semanticSearch` yet; `@mstrmnd/agents` (`VisionAgent`) is not imported by any app
-- Durable runs (`workflow-engine.ts`, file-backed `FileRunStore` under `.mstrmnd/runs`, stage → approve → publish as resumable steps) live in intelligence-core hosts (CLI / MCP / HTTP host / container), not on Vercel Functions; `parallel-council` is still a placeholder, not bound to eve subagents
+- Durable runs (`workflow-engine.ts`, file-backed `FileRunStore` under `.mstrmnd/runs`, stage → approve → publish as resumable steps) live in intelligence-core hosts (CLI / MCP / HTTP host / container), not on Vercel Functions; `parallel-council` uses bounded model-only role passes, not tool-using eve subagent sessions
 - Evaluation: echo calibration (`fixtures/calibration/cases.json`) plus typed eval / scorecard / regression-gate contracts in `@mstrmnd/schemas` (no live eval runner yet); Board audit is a JSONL/console log in `mstrmnd-os/lib/board-audit.ts`
 - Multi-operator managed deploy
 - Extract Board packages only after the app runs intact (`deliberation`, `agent-roster`, `model-router`, `design-tokens`)
@@ -195,6 +195,10 @@ Update checkboxes here when work lands.
 - [x] `mstrmnd-os` CI job also runs `test:tools` and `next build`
 
 ### Next (Operator Zero)
+
+- [x] Bounded OS learning-loop implementation: automatic scoped recall, approval-gated identity refinements, four-pass durable council drafts (production integration not yet verified)
+- [ ] Validate signed-in council/identity approvals and deployed recovery against an isolated preview database
+- [ ] Add atomic daily/currency admission and outcome evals before unattended agent schedules
 
 - [x] Additional host transports beyond MCP stdio (HTTP API + MCP streamable HTTP + ADK agent card + core image)
 - [x] Vercel SDK/CLI + GitHub CLI stack-tools (read-only test probes; not in domain code)

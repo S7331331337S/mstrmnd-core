@@ -24,6 +24,7 @@ coordination are what persist.
 | Code execution | approval-gated `execute_code` | Docker / just-bash backends behind `agent/sandbox.ts` | `MSTRMND_SANDBOX` |
 | Model access | `agent/lib/model.ts` | Self-operated OpenAI-compatible gateway (LiteLLM, Portkey, vLLM, Ollama), or a direct provider SDK | `MSTRMND_MODEL_BASE_URL` / `MSTRMND_PROVIDER` |
 | Core / MCP model access | `packages/intelligence-core/src/model-provider.ts` (`ai`, Vercel AI Gateway when `MSTRMND_MODEL_PROVIDER=gateway`) | `openai` / `openai-compatible` (self-hosted Chat Completions via `MSTRMND_MODEL_BASE_URL` and a key), or `echo` in tests. Domain code talks only to `ModelProvider`. | `MSTRMND_MODEL_PROVIDER` |
+| Agent learning | `agent/lib/alliance*.ts`, `workflows/council-steps.ts`, approval-gated eve tools | Existing Postgres/file Third-Mind plus local Workflow world on persistent volume; no new vendor dependency | Existing database/model/world settings |
 | Data | `mstrmnd-os/lib/db.ts` | Already portable — any Postgres via `DATABASE_URL` | connection string |
 | Auth | `lib/session.ts` (JWT via `jose`), `agent/channels/eve.ts` | Already portable — no platform identity provider; `AUTH_SECRET` is ours | — |
 | Mobile client | `mstrmnd-alliance` | Points at a configurable base URL, never a baked-in domain | `EXPO_PUBLIC_MSTRMND_API_URL` |
