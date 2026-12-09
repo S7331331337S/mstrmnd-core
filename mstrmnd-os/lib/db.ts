@@ -72,6 +72,19 @@ create table if not exists observations (
 
 create index if not exists observations_scope_created_idx
   on observations (scope, created_at desc);
+
+-- Pre-launch intake: visitors who are not on the sign-up allowlist leave an
+-- email here instead of getting an account. Pre-workspace rows; exposed only
+-- through the session-gated GET /api/early-access handler.
+create table if not exists early_access_requests (
+  id uuid primary key,
+  email text unique not null,
+  status text not null default 'pending',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists early_access_requests_created_idx
+  on early_access_requests (created_at desc);
 `;
 
 let schemaReady: Promise<void> | null = null;
@@ -90,7 +103,8 @@ export function ensureSchema(): Promise<void> {
       const pool = getPool();
       const { rows } = await pool.query<{ ready: boolean }>(
         `select to_regclass('public.users') is not null
-            and to_regclass('public.observations') is not null as ready`,
+            and to_regclass('public.observations') is not null
+            and to_regclass('public.early_access_requests') is not null as ready`,
       );
       if (!rows[0]?.ready) await pool.query(SCHEMA_SQL);
     })().catch((err) => {

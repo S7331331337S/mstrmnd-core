@@ -3,6 +3,7 @@ import { dirname, join, isAbsolute } from "node:path";
 import { randomUUID, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { hasDatabase, getPool, ensureSchema, withWorkspace } from "./db";
+import { assertSignupAllowlisted } from "./signup-allowlist";
 
 const scrypt = promisify(scryptCb);
 
@@ -238,6 +239,9 @@ function userStore(): UserStore {
 }
 
 export function createUser(input: { email: string; name: string; password: string }) {
+  // Pre-launch lockdown: only allowlisted emails may create an account.
+  // Throws NotAllowlistedError before any store is touched.
+  assertSignupAllowlisted(input.email);
   return userStore().createUser(input);
 }
 export function authenticate(email: string, password: string) {

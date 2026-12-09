@@ -48,6 +48,19 @@ create table if not exists public.observations (
 create index if not exists observations_scope_created_idx
   on public.observations (scope, created_at desc);
 
+-- Pre-launch intake: visitors who are not on the sign-up allowlist leave an
+-- email here instead of getting an account (same DDL as lib/db.ts
+-- ensureSchema).
+create table if not exists public.early_access_requests (
+  id uuid primary key,
+  email text unique not null,
+  status text not null default 'pending',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists early_access_requests_created_idx
+  on public.early_access_requests (created_at desc);
+
 -- 2. Role ---------------------------------------------------------------------
 do $$
 begin
@@ -67,10 +80,11 @@ end
 $$;
 
 -- 3. Grants (reset, then grant exactly what the app needs) --------------------
-revoke all on table public.users, public.observations from mstrmnd_app;
+revoke all on table public.users, public.observations, public.early_access_requests from mstrmnd_app;
 grant usage on schema public to mstrmnd_app;
 grant select, insert on table public.users to mstrmnd_app;
 grant select, insert, update on table public.observations to mstrmnd_app;
+grant select, insert on table public.early_access_requests to mstrmnd_app;
 
 -- 4. Row-level security -------------------------------------------------------
 alter table public.observations enable row level security;
@@ -92,6 +106,23 @@ create policy users_workspace_isolation on public.users
   for all
   using (workspace_id = nullif(current_setting('app.workspace_id', true), ''))
   with check (workspace_id = nullif(current_setting('app.workspace_id', true), ''));
+
+-- Early-access intake is pre-workspace, so no workspace-scoped policy
+-- applies. Anyone may insert an email (public intake); reads are exposed
+-- only through the session-gated GET /api/early-access handler, which is the
+-- only code path that selects from this table.
+alter table public.early_access_requests enable row level security;
+alter table public.early_access_requests force row level security;
+
+drop policy if exists early_access_requests_insert on public.early_access_requests;
+create policy early_access_requests_insert on public.early_access_requests
+  for insert
+  with check (true);
+
+drop policy if exists early_access_requests_select on public.early_access_requests;
+create policy early_access_requests_select on public.early_access_requests
+  for select
+  using (true);
 
 -- 5. Sign-in lookup (pre-session) ---------------------------------------------
 -- Owned by the migration runner (the table owner, which has BYPASSRLS), so it

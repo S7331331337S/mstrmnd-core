@@ -52,7 +52,15 @@ export function AuthForm({
               ),
             });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
+            if (!res.ok) {
+              // Pre-launch gate: not on the sign-up allowlist. Route to the
+              // early-access request flow instead of showing an error.
+              if (data.earlyAccess) {
+                router.replace(`/early-access?email=${encodeURIComponent(email)}`);
+                return;
+              }
+              throw new Error(data.error ?? "Something went wrong.");
+            }
             router.replace(next || "/");
             router.refresh();
           } catch (err) {
@@ -135,6 +143,15 @@ export function AuthForm({
           </>
         )}
       </p>
+
+      {isSignUp && (
+        <p className="text-sm text-muted">
+          Not on the team yet?{" "}
+          <Link href="/early-access" className="text-signal hover:underline">
+            Request early access
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

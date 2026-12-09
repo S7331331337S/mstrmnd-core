@@ -29,6 +29,7 @@ export async function blockBots(req: NextRequest): Promise<NextResponse | null> 
 export const BOT_PROTECTED = [
   { path: "/api/auth/signin", method: "POST" },
   { path: "/api/auth/signup", method: "POST" },
+  { path: "/api/early-access", method: "POST" },
   { path: "/api/third-mind", method: "POST" },
   { path: "/api/attachments", method: "POST" },
   { path: "/api/plugins", method: "POST" },

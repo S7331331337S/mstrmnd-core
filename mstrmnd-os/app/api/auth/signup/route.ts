@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { blockBots } from "@/lib/bot-guard";
 import { createUser } from "@/lib/users";
+import { NotAllowlistedError } from "@/lib/signup-allowlist";
 import { signSession, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -37,6 +38,14 @@ export async function POST(req: NextRequest) {
     res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions);
     return res;
   } catch (err) {
+    if (err instanceof NotAllowlistedError) {
+      // No user, workspace, or session was created. The client routes the
+      // visitor to the early-access request flow instead.
+      return NextResponse.json(
+        { error: err.message, earlyAccess: true },
+        { status: 403 },
+      );
+    }
     const message = err instanceof Error ? err.message : "sign up failed";
     const missingDb = /DATABASE_URL/i.test(message);
     return NextResponse.json(

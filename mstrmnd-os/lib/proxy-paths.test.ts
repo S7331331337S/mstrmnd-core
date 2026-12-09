@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { isWorkflowPath } from "./proxy-paths";
+import { isWorkflowPath, isPublicPath } from "./proxy-paths";
 
 // config.matcher must be a string literal in proxy.ts (Next.js analyses it
 // statically), so extract it from the source and emulate Next's anchored match.
@@ -27,6 +27,25 @@ describe("isWorkflowPath", () => {
     assert.equal(isWorkflowPath("/.well-known/agent.json"), false);
     assert.equal(isWorkflowPath("/workflow"), false);
     assert.equal(isWorkflowPath("/"), false);
+  });
+});
+
+describe("isPublicPath", () => {
+  it("keeps the early-access page and intake endpoint public", () => {
+    assert.equal(isPublicPath("/early-access"), true);
+    assert.equal(isPublicPath("/api/early-access"), true);
+  });
+
+  it("keeps sign-in, sign-up, and auth API public", () => {
+    assert.equal(isPublicPath("/sign-in"), true);
+    assert.equal(isPublicPath("/sign-up"), true);
+    assert.equal(isPublicPath("/api/auth/signup"), true);
+  });
+
+  it("still gates the app itself", () => {
+    assert.equal(isPublicPath("/"), false);
+    assert.equal(isPublicPath("/runs"), false);
+    assert.equal(isPublicPath("/api/models"), false);
   });
 });
 

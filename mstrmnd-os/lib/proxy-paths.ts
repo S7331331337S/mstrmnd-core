@@ -26,7 +26,12 @@ export function isWorkflowPath(pathname: string): boolean {
 export const PUBLIC_PREFIXES = [
   "/sign-in",
   "/sign-up",
+  // Early-access request page + intake endpoint (pre-launch). The page and
+  // POST are public by design; GET /api/early-access requires a session in
+  // its handler.
+  "/early-access",
   "/api/auth",
+  "/api/early-access",
   "/api/board",
   // Grok Bot routine callbacks: authenticated by a per-job reply token.
   "/api/plugins/callback",
