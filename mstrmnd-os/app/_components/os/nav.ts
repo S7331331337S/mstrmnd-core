@@ -11,6 +11,7 @@ export const NAV: NavItem[] = [
   { href: "/", label: "Command", hint: "Direct Maestro and the alliance", icon: "command" },
   { href: "/memory", label: "Third-Mind", hint: "Shared workspace memory", icon: "memory" },
   { href: "/runs", label: "Agents", hint: "Minds, stack and status", icon: "agents" },
+  { href: "/dashboard", label: "Dashboard", hint: "System status, runs, errors, usage", icon: "activity" },
   { href: "/cockpit", label: "Cockpit", hint: "Board writeback drafts", icon: "cockpit" },
   { href: "/field", label: "Field", hint: "WebGPU field visual", icon: "field" },
   { href: "/lab", label: "Lab", hint: "Shader lab", icon: "lab" },
