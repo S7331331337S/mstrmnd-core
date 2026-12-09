@@ -12,6 +12,16 @@ import {
  * public. Scoped to the signed-in workspace; SessionUser has no role field
  * (known #90 gap), so this is a session + workspace gate, not a role check.
  *
+ * Framing: the source of truth for agent state is Hermes + Maestro in core —
+ * the workflow engine's run/step state, the audit-event/policy-decision
+ * contracts, and the agent sessions. The Vercel surfaces (Agent Runs,
+ * runtime errors, MCP metrics, Gateway usage) are the operating/fusion
+ * layer — where the cloud agents, gateway, sandbox, and OS fuse into our
+ * own engine — not the brain, and not just hosting, so they sit below the
+ * system's own state. Hermes is core's own agent layer; Vercel is the
+ * operating layer the agents run on — a platform we operate on and will
+ * partner with, not a harness we depend on.
+ *
  * Honesty rule: a section is LIVE only when its numbers are read from this
  * server runtime on this request. Everything else is labelled NOT YET LIVE
  * with the specific unblocker — no seeded, sampled, or demo data anywhere.
@@ -118,10 +128,13 @@ export default async function DashboardPage() {
           Dashboard
         </h1>
         <p className="text-muted max-w-2xl leading-relaxed">
-          The live state of the system. Sections marked live are read from this
-          server runtime on this request; sections marked not yet live name the
-          exact thing that has to exist before they can turn on. Nothing here
-          is seeded or demo data.
+          The live state of the system, led by the system&apos;s own state:
+          Maestro and Hermes in core — their runs, workflow runs, and audit
+          record. The Vercel surfaces below are the operating/fusion layer — where the
+          layers fuse into our own engine. Not the brain, and not just hosting. Sections marked live are read from this server runtime on
+          this request; sections marked not yet live name the exact thing
+          that has to exist before they can turn on. Nothing here is seeded
+          or demo data.
         </p>
         <p className="text-muted max-w-2xl leading-relaxed text-xs">
           Session-gated to the signed-in workspace
@@ -139,9 +152,57 @@ export default async function DashboardPage() {
         </p>
       </section>
 
+      <Section
+        eyebrow="1 · The system's own state"
+        title="Maestro & Hermes"
+        intro="The brain, before the operating layer. Maestro is the eve agent running in this app (roster on /runs); Hermes is core's own agent layer in packages/intelligence-core. What is readable from this server runtime is live below; what is not has its reason named."
+        live
+      >
+        <Cell label="Maestro agent">
+          Root orchestrator + subagents researcher, critic, memory-keeper;
+          skills critique-loop, research-protocol, vgpu (agent definition,
+          from the repo)
+        </Cell>
+        <Cell label="Maestro model">
+          {status ? (
+            <>
+              <span className="mono text-xs">{status.model.primary}</span>
+              {" · "}
+              {status.model.provider}
+            </>
+          ) : (
+            "—"
+          )}
+        </Cell>
+        <Cell label="Maestro sessions">
+          eve keeps transcripts server-side (Workflow world, 30 idle days),
+          but this app has no server-side list-sessions query — the only
+          pointer is the per-browser localStorage cursor. No session list
+          exists to show yet.
+        </Cell>
+        <Unblocker>
+          Hermes runs, workflow runs, and the audit/policy record are not
+          yet live here. Hermes and the durable workflow engine live in{" "}
+          <span className="mono text-xs">packages/intelligence-core</span>,
+          which mstrmnd-os does not depend on — no{" "}
+          <span className="mono text-xs">@mstrmnd/*</span> import exists in
+          this app. The engine&apos;s run store is file-backed (
+          <span className="mono text-xs">.mstrmnd/runs/</span>) and Vercel
+          functions are read-only, so it cannot be read from this runtime
+          even if it were imported. The audit-event contract exists in{" "}
+          <span className="mono text-xs">packages/schemas/src/audit.ts</span>{" "}
+          but no writer/reader is wired into the OS; the Board audit (
+          <span className="mono text-xs">lib/board-audit.ts</span>) is
+          file-append only and falls back to the function log on Vercel.
+          Unblocker: the #65 store decision — persist runs, steps, and
+          audit/policy verdicts to Neon (one store, not a file per host) —
+          plus a server route in the OS that reads them workspace-scoped.
+        </Unblocker>
+      </Section>
+
       {status ? (
         <Section
-          eyebrow="1 · System status"
+          eyebrow="2 · System status"
           title="Health"
           intro="Deployment, session, model, and memory state as this server sees them right now."
           live
@@ -206,7 +267,7 @@ export default async function DashboardPage() {
         </Section>
       ) : (
         <Section
-          eyebrow="1 · System status"
+          eyebrow="2 · System status"
           title="Health"
           intro="No session — the (app) layout redirects here, so this state should not render in production."
           live={false}
@@ -216,9 +277,9 @@ export default async function DashboardPage() {
       )}
 
       <Section
-        eyebrow="2 · Agent Runs"
+        eyebrow="3 · Operating layer"
         title="Agent Runs"
-        intro="Per-session trigger, duration, token usage, turns, model/tool calls, per-step timing, and runtime errors correlated to the failing step (eve Agent Runs)."
+        intro="Operating/fusion layer — where the cloud agents, gateway, sandbox, and OS fuse into our own engine. Not the brain, and not just hosting. Per-session trigger, duration, token usage, turns, model/tool calls, per-step timing, and runtime errors correlated to the failing step (eve Agent Runs)."
         live={false}
       >
         <Unblocker>
@@ -239,9 +300,9 @@ export default async function DashboardPage() {
       </Section>
 
       <Section
-        eyebrow="3 · Runtime errors"
+        eyebrow="4 · Operating layer"
         title="Runtime errors"
-        intro="Grouped production error clusters first, then raw runtime logs."
+        intro="Operating/fusion layer — where the cloud agents, gateway, sandbox, and OS fuse into our own engine. Not the brain, and not just hosting. Grouped production error clusters first, then raw runtime logs."
         live={false}
       >
         <Unblocker>
@@ -259,9 +320,9 @@ export default async function DashboardPage() {
       </Section>
 
       <Section
-        eyebrow="4 · MCP metrics"
+        eyebrow="5 · Operating layer"
         title="MCP metrics"
-        intro="Tool-call volume, failure reasons, P50/P75/P95 latency, and client usage for Maestro (/eve/v1/mcp) and mcp.mstrmnd.dev."
+        intro="Operating/fusion layer — where the cloud agents, gateway, sandbox, and OS fuse into our own engine. Not the brain, and not just hosting. Tool-call volume, failure reasons, P50/P75/P95 latency, and client usage for Maestro (/eve/v1/mcp) and mcp.mstrmnd.dev."
         live={false}
       >
         <Cell label="Maestro MCP flag">
@@ -287,9 +348,9 @@ export default async function DashboardPage() {
       </Section>
 
       <Section
-        eyebrow="5 · Gateway usage"
+        eyebrow="6 · Operating layer"
         title="Gateway usage"
-        intro="Cost, tokens, and volume by model; per-request cost where available."
+        intro="Operating/fusion layer — where the cloud agents, gateway, sandbox, and OS fuse into our own engine. Not the brain, and not just hosting. Cost, tokens, and volume by model; per-request cost where available."
         live={false}
       >
         <Unblocker>
