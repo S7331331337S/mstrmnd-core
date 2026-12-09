@@ -12,16 +12,18 @@ import {
  * public. Scoped to the signed-in workspace; SessionUser has no role field
  * (known #90 gap), so this is a session + workspace gate, not a role check.
  *
- * Framing: the source of truth for agent state is Hermes + Maestro in core —
- * the workflow engine's run/step state, the audit-event/policy-decision
- * contracts, and the agent sessions. The Vercel surfaces (Agent Runs,
- * runtime errors, MCP metrics, Gateway usage) are the operating/fusion
- * layer — where the cloud agents, gateway, sandbox, and OS fuse through
- * our unified polyharness into our own engine — not the brain, and not just
- * hosting, so they sit below the
- * system's own state. Hermes is core's own agent layer; Vercel is the
- * operating layer the agents run on — a platform we operate on and will
- * partner with, not a harness we depend on.
+ * Framing: this page is the window into the hub — the Mstrmnd
+ * intelligence layer, which everything connects to. Shape: layers →
+ * unified polyharness → intelligence layer (hub). The layers (cloud agents,
+ * local Hermes, OS, gateway, sandbox) fuse through our unified polyharness
+ * into the hub; Hermes + Maestro in core are the source of truth for agent
+ * state — the workflow engine's run/step state, the audit-event /
+ * policy-decision contracts, and the agent sessions. The Vercel surfaces
+ * (Agent Runs, runtime errors, MCP metrics, Gateway usage) are the
+ * operating/fusion layer — where the polyharness fuses the layers — not the
+ * brain, and not just hosting, so they sit below the hub. Hermes is our
+ * agent in core; Vercel is where we operate to fuse the layers, a platform
+ * we operate on and will partner with, not a harness we depend on.
  *
  * Honesty rule: a section is LIVE only when its numbers are read from this
  * server runtime on this request. Everything else is labelled NOT YET LIVE
@@ -129,11 +131,12 @@ export default async function DashboardPage() {
           Dashboard
         </h1>
         <p className="text-muted max-w-2xl leading-relaxed">
-          The live state of the system, led by the system&apos;s own state:
-          Maestro and Hermes in core — their runs, workflow runs, and audit
-          record. The Vercel surfaces below are the operating/fusion layer — where the
-          layers (cloud agents, local Hermes, OS, gateway, sandbox) fuse through our
-          unified polyharness into our own engine. Not the brain, and not just hosting. Sections marked live are read from this server runtime on
+          The window into the hub: the Mstrmnd intelligence layer, which everything
+          connects to. The layers — cloud agents, local Hermes, OS, gateway, sandbox —
+          fuse through our unified polyharness into the hub, and Hermes + Maestro in
+          core are the source of truth for agent state. The Vercel surfaces below are
+          the operating/fusion layer where the polyharness fuses them. Not the brain,
+          and not just hosting. Sections marked live are read from this server runtime on
           this request; sections marked not yet live name the exact thing
           that has to exist before they can turn on. Nothing here is seeded
           or demo data.
@@ -155,9 +158,9 @@ export default async function DashboardPage() {
       </section>
 
       <Section
-        eyebrow="1 · The system's own state"
-        title="Maestro & Hermes"
-        intro="The brain, before the operating layer. Maestro is the eve agent running in this app (roster on /runs); Hermes is core's own agent layer in packages/intelligence-core. Cloud agents, local Hermes, and the OS are fused through one unified polyharness — ours, not theirs. What is readable from this server runtime is live below; what is not has its reason named."
+        eyebrow="1 · The hub — intelligence layer"
+        title="Intelligence layer"
+        intro="The hub everything connects to, before the operating layer. Hermes is our agent in core; Maestro is the eve agent running in this app (roster on /runs). The layers fuse through our unified polyharness into this hub — layers → polyharness → intelligence layer. What is readable from this server runtime is live below; what is not has its reason named."
         live
       >
         <Cell label="Maestro agent">
