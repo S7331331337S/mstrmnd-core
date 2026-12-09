@@ -8,6 +8,7 @@ import {
   GeistPixelTriangle,
   GeistPixelLine,
 } from "geist/font/pixel";
+import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
@@ -44,13 +45,6 @@ const fontVariables = [
   GeistPixelLine.variable,
 ].join(" ");
 
-/**
- * Theme boot: runs before paint so there's no flash. Reads the saved choice
- * ("light" | "dark" | "system", default "dark" — the brand ground) and sets
- * <html data-theme>. Static string, no user input.
- */
-const THEME_BOOT = `(function(){try{var t=localStorage.getItem("mstrmnd:theme")||"dark";if(t==="system"){t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})();`;
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -60,7 +54,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        {/* Served from /public, not inlined: inline script bodies mismatch during hydration under the preview's injected head script. */}
+        <Script src="/theme-boot.js" strategy="beforeInteractive" />
       </head>
       <body className="min-h-full flex flex-col">
         {children}
