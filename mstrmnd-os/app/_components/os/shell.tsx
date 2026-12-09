@@ -20,7 +20,7 @@ interface ShellUser {
 }
 
 /** Routes that render edge-to-edge (the chat command center owns its own layout). */
-const FULL_BLEED = new Set(["/", "/design"]);
+const FULL_BLEED = new Set(["/", "/design", "/workspace"]);
 
 export function AppShell({
   user,

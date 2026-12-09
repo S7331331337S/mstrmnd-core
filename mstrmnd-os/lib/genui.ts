@@ -116,6 +116,21 @@ export const controlsCardSchema = z.object({
   applyLabel: optText(40),
 });
 
+/**
+ * A document artifact the agent created or updated: rendered as a document
+ * card in the transcript and listed in the artifacts panel. `artifactId`
+ * links the card to the persisted record; `sourcePath` names the real file
+ * a code artifact maps to (the panel is the canvas on production code).
+ */
+export const documentSchema = z.object({
+  title: text(200),
+  kind: z.enum(["text", "code", "sheet"]),
+  content: z.string().max(100_000),
+  artifactId: optText(64),
+  sourcePath: optText(512),
+  version: z.number().int().min(1).optional(),
+});
+
 export const GENUI = {
   show_table: tableSchema,
   show_chart: chartSchema,
@@ -124,6 +139,7 @@ export const GENUI = {
   show_links: linkSchema,
   show_shader: shaderSchema,
   show_controls: controlsCardSchema,
+  show_document: documentSchema,
   ask_choices: choicesSchema,
 } as const;
 
@@ -135,6 +151,7 @@ export type PlanSpec = z.infer<typeof planSchema>;
 export type LinksSpec = z.infer<typeof linkSchema>;
 export type ChoicesSpec = z.infer<typeof choicesSchema>;
 export type ControlsCardSpec = z.infer<typeof controlsCardSchema>;
+export type DocumentSpec = z.infer<typeof documentSchema>;
 export type { ShaderSpec };
 
 export function isGenUi(name: string): name is GenUiName {

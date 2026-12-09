@@ -106,6 +106,17 @@ function AllianceChat({
       if (session?.sessionId && (touched.current !== session.sessionId || pendingTitle.current)) {
         touched.current = session.sessionId;
         touch(session.sessionId, pendingTitle.current);
+        // Server-side session list (cross-browser): best-effort only — never
+        // blocks the chat, never throws if the store is down.
+        const title = pendingTitle.current;
+        void fetch("/api/history", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            sessionId: session.sessionId,
+            ...(title ? { title } : {}),
+          }),
+        }).catch(() => {});
         pendingTitle.current = undefined;
       }
     },
@@ -174,6 +185,7 @@ function AllianceChat({
       gateway={gateway}
       modelControl={{ catalog, pref, defaultModel: model.primary, onChange: setPref }}
       uploader={attachments ? undefined : null}
+      sessionId={sessionId}
       onSend={(value, files) => {
         if (agent.status !== "idle") return;
         trackOs("chat_send", {

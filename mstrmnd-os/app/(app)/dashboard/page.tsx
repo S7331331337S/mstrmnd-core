@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { getAttachmentStatus } from "@/lib/attachment-status";
 import { getSession } from "@/lib/auth";
 import {
   getDashboardStatus,
@@ -12,13 +13,18 @@ import {
  * public. Scoped to the signed-in workspace; SessionUser has no role field
  * (known #90 gap), so this is a session + workspace gate, not a role check.
  *
- * Framing: the source of truth for agent state is Hermes + Maestro in core —
- * the workflow engine's run/step state, the audit-event/policy-decision
- * contracts, and the agent sessions. The Vercel surfaces (Agent Runs,
- * runtime errors, MCP metrics, Gateway usage) are hosting telemetry, not the
- * brain, so they sit below the system's own state. Hermes is core's own
- * agent layer; the Vercel/eve agents are runtimes/hosts, not a harness we
- * depend on.
+ * Framing: this page is the window into the hub — the Mstrmnd
+ * intelligence layer, which everything connects to. Shape: layers →
+ * unified polyharness → intelligence layer (hub). The layers (cloud agents,
+ * local Hermes, OS, gateway, sandbox) fuse through our unified polyharness
+ * into the hub; Hermes + Maestro in core are the source of truth for agent
+ * state — the workflow engine's run/step state, the audit-event /
+ * policy-decision contracts, and the agent sessions. The Vercel surfaces
+ * (Agent Runs, runtime errors, MCP metrics, Gateway usage) are the
+ * operating/fusion layer — where the polyharness fuses the layers — not the
+ * brain, and not just hosting, so they sit below the hub. Hermes is our
+ * agent in core; Vercel is where we operate to fuse the layers, a platform
+ * we operate on and will partner with, not a harness we depend on.
  *
  * Honesty rule: a section is LIVE only when its numbers are read from this
  * server runtime on this request. Everything else is labelled NOT YET LIVE
@@ -117,6 +123,7 @@ export default async function DashboardPage() {
   const status: DashboardStatus | null = session
     ? await getDashboardStatus(session.workspaceId)
     : null;
+  const attachments = getAttachmentStatus();
 
   return (
     <div className="flex flex-col gap-6">
@@ -126,10 +133,12 @@ export default async function DashboardPage() {
           Dashboard
         </h1>
         <p className="text-muted max-w-2xl leading-relaxed">
-          The live state of the system, led by the system&apos;s own state:
-          Maestro and Hermes in core — their runs, workflow runs, and audit
-          record. The Vercel surfaces below are hosting telemetry, not the
-          brain. Sections marked live are read from this server runtime on
+          The window into the hub: the Mstrmnd intelligence layer, which everything
+          connects to. The layers — cloud agents, local Hermes, OS, gateway, sandbox —
+          fuse through our unified polyharness into the hub, and Hermes + Maestro in
+          core are the source of truth for agent state. The Vercel surfaces below are
+          the operating/fusion layer where the polyharness fuses them. Not the brain,
+          and not just hosting. Sections marked live are read from this server runtime on
           this request; sections marked not yet live name the exact thing
           that has to exist before they can turn on. Nothing here is seeded
           or demo data.
@@ -151,9 +160,9 @@ export default async function DashboardPage() {
       </section>
 
       <Section
-        eyebrow="1 · The system's own state"
-        title="Maestro & Hermes"
-        intro="The brain, before the hosting telemetry. Maestro is the eve agent running in this app (roster on /runs); Hermes is core's own agent layer in packages/intelligence-core. What is readable from this server runtime is live below; what is not has its reason named."
+        eyebrow="1 · The hub — intelligence layer"
+        title="Intelligence layer"
+        intro="The hub everything connects to, before the operating layer. Hermes is our agent in core; Maestro is the eve agent running in this app (roster on /runs). The layers fuse through our unified polyharness into this hub — layers → polyharness → intelligence layer. What is readable from this server runtime is live below; what is not has its reason named."
         live
       >
         <Cell label="Maestro agent">
@@ -174,9 +183,10 @@ export default async function DashboardPage() {
         </Cell>
         <Cell label="Maestro sessions">
           eve keeps transcripts server-side (Workflow world, 30 idle days),
-          but this app has no server-side list-sessions query — the only
-          pointer is the per-browser localStorage cursor. No session list
-          exists to show yet.
+          and this app now keeps a server-side session list in Postgres (
+          <span className="mono text-xs">chat_sessions</span>, written on
+          session change) — see &ldquo;Maestro sessions&rdquo; below. The
+          per-browser localStorage cursor is only the resume pointer now.
         </Cell>
         <Unblocker>
           Hermes runs, workflow runs, and the audit/policy record are not
@@ -262,6 +272,12 @@ export default async function DashboardPage() {
               <span className="text-warn">{status.memory.error}</span>
             )}
           </Cell>
+          <Cell label="Chat attachments">
+            {attachments.backend}
+            {attachments.backend === "none" && attachments.fix ? (
+              <span className="text-muted"> — {attachments.fix}</span>
+            ) : null}
+          </Cell>
         </Section>
       ) : (
         <Section
@@ -275,9 +291,9 @@ export default async function DashboardPage() {
       )}
 
       <Section
-        eyebrow="3 · Hosting telemetry"
+        eyebrow="3 · Operating layer"
         title="Agent Runs"
-        intro="Hosting telemetry, not the brain. Per-session trigger, duration, token usage, turns, model/tool calls, per-step timing, and runtime errors correlated to the failing step (eve Agent Runs)."
+        intro="Operating/fusion layer — where the cloud agents, gateway, sandbox, and OS fuse into our own engine. Not the brain, and not just hosting. Per-session trigger, duration, token usage, turns, model/tool calls, per-step timing, and runtime errors correlated to the failing step (eve Agent Runs)."
         live={false}
       >
         <Unblocker>
@@ -298,9 +314,9 @@ export default async function DashboardPage() {
       </Section>
 
       <Section
-        eyebrow="4 · Hosting telemetry"
+        eyebrow="4 · Operating layer"
         title="Runtime errors"
-        intro="Hosting telemetry, not the brain. Grouped production error clusters first, then raw runtime logs."
+        intro="Operating/fusion layer — where the cloud agents, gateway, sandbox, and OS fuse into our own engine. Not the brain, and not just hosting. Grouped production error clusters first, then raw runtime logs."
         live={false}
       >
         <Unblocker>
@@ -318,9 +334,9 @@ export default async function DashboardPage() {
       </Section>
 
       <Section
-        eyebrow="5 · Hosting telemetry"
+        eyebrow="5 · Operating layer"
         title="MCP metrics"
-        intro="Hosting telemetry, not the brain. Tool-call volume, failure reasons, P50/P75/P95 latency, and client usage for Maestro (/eve/v1/mcp) and mcp.mstrmnd.dev."
+        intro="Operating/fusion layer — where the cloud agents, gateway, sandbox, and OS fuse into our own engine. Not the brain, and not just hosting. Tool-call volume, failure reasons, P50/P75/P95 latency, and client usage for Maestro (/eve/v1/mcp) and mcp.mstrmnd.dev."
         live={false}
       >
         <Cell label="Maestro MCP flag">
@@ -346,9 +362,9 @@ export default async function DashboardPage() {
       </Section>
 
       <Section
-        eyebrow="6 · Hosting telemetry"
+        eyebrow="6 · Operating layer"
         title="Gateway usage"
-        intro="Hosting telemetry, not the brain. Cost, tokens, and volume by model; per-request cost where available."
+        intro="Operating/fusion layer — where the cloud agents, gateway, sandbox, and OS fuse into our own engine. Not the brain, and not just hosting. Cost, tokens, and volume by model; per-request cost where available."
         live={false}
       >
         <Unblocker>
@@ -364,6 +380,99 @@ export default async function DashboardPage() {
           dashboard.
         </Unblocker>
       </Section>
+
+      {status ? (
+        <Section
+          eyebrow="7 · The hub — intelligence layer"
+          title="Maestro sessions"
+          intro="The server-side session list (Postgres chat_sessions, written on session change) — the same list in every browser, not the per-browser localStorage cursor. Live only when the store actually returns rows; an empty list means no sessions have been recorded yet, not an error."
+          live={status.sessions.available && status.sessions.latest.length > 0}
+        >
+          {status.sessions.available ? (
+            status.sessions.latest.length > 0 ? (
+              status.sessions.latest.map((s) => (
+                <Cell key={s.sessionId} label={s.title || "Untitled chat"}>
+                  <span className="mono text-xs">{s.sessionId}</span>
+                  {" · "}
+                  {timeAgo(s.updatedAt)}
+                </Cell>
+              ))
+            ) : (
+              <Cell label="No sessions recorded yet">
+                The session store is reachable but no Maestro chat has been
+                recorded in this workspace yet — start a chat and it appears
+                here.
+              </Cell>
+            )
+          ) : (
+            <Unblocker>
+              The session store is unavailable
+              {status.sessions.error ? `: ${status.sessions.error}` : ""}.
+              Unblocker: no database on this deployment — set{" "}
+              <span className="mono text-xs">DATABASE_URL</span> (Neon) so{" "}
+              <span className="mono text-xs">chat_sessions</span> can be
+              created, or run the migration mirror for it (see{" "}
+              <span className="mono text-xs">lib/chat-history.ts</span>).
+            </Unblocker>
+          )}
+        </Section>
+      ) : (
+        <Section
+          eyebrow="7 · The hub — intelligence layer"
+          title="Maestro sessions"
+          intro="No session — the (app) layout redirects here, so this state should not render in production."
+          live={false}
+        >
+          <Unblocker>Sign in to load live status.</Unblocker>
+        </Section>
+      )}
+
+      {status ? (
+        <Section
+          eyebrow="8 · Model status"
+          title="Model health"
+          intro="Per-model status for Mstrmnd's curated chain, checked against the live gateway catalog. A model the catalog doesn't list shows as unlisted — not an error; the chain falls back to the next listed model at runtime."
+          live={status.modelHealth.catalogSource !== "snapshot"}
+        >
+          {status.modelHealth.models.map((m) => (
+            <Cell
+              key={m.id}
+              label={m.primary ? "Primary" : "Fallback"}
+            >
+              <span className="mono text-xs">{m.id}</span>
+              {" · "}
+              {m.inCatalog ? (
+                "listed in the gateway catalog"
+              ) : (
+                <span className="text-warn">
+                  unlisted in the gateway catalog
+                </span>
+              )}
+            </Cell>
+          ))}
+          <Cell label="Gateway model catalog">
+            {status.modelHealth.catalogCount} models · source:{" "}
+            <span className="mono text-xs">
+              {status.modelHealth.catalogSource}
+            </span>
+            {status.modelHealth.catalogSource === "snapshot" && (
+              <span className="text-muted">
+                {" "}
+                (built-in snapshot — the Gateway could not be reached)
+              </span>
+            )}
+          </Cell>
+        </Section>
+      ) : (
+        <Section
+          eyebrow="8 · Model status"
+          title="Model health"
+          intro="No session — the (app) layout redirects here, so this state should not render in production."
+          live={false}
+        >
+          <Unblocker>Sign in to load live status.</Unblocker>
+        </Section>
+      )}
 
       {status?.memory.available && status.memory.observations.length > 0 && (
         <section className="border border-line bg-surface">

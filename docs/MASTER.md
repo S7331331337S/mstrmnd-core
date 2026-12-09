@@ -205,7 +205,7 @@ Update checkboxes here when work lands.
 - [x] Publish the core image to GHCR (`stack-publish.yml`: `latest` + commit SHA, nightly)
 - [x] Core plugin SDK (`@mstrmnd/plugin`, #126; env loading restricted to `TRUSTED_PLUGIN_PACKAGES`)
 - [ ] Onboarding template
-- [ ] Dashboard first slice: session-gated `/dashboard`, led by the system's own state (Maestro/Hermes runs, workflow runs, audit) with Vercel surfaces as hosting telemetry; live where readable from the server runtime, the rest labelled not-yet-live with unblockers — branch `dashboards/first-slice`, preview only
+- [x] Dashboard first slice: session-gated `/dashboard`, led by the system's own state (Maestro/Hermes runs, workflow runs, audit) with Vercel surfaces as the operating/fusion layer; live where readable from the server runtime, the rest labelled not-yet-live with unblockers — branch `dashboards/first-slice`, preview only (Dec 9: preview live; unified workspace `/workspace` — Control/Chat/Monitor — and custom 404 built on the same branch)
 - [x] Real embeddings behind `VectorEngine` (AI Gateway, #123)
 - [ ] Wire `MemoryEngine.semanticSearch` into a caller
 - [x] Align `stack-publish.yml` and `codex-ci-repair.yml` with `.nvmrc` (#119)

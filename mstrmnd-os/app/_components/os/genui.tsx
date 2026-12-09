@@ -9,6 +9,7 @@ import {
   type ChartSpec,
   type ChoicesSpec,
   type ControlsCardSpec,
+  type DocumentSpec,
   type GenUiName,
   type LinksSpec,
   type MetricsSpec,
@@ -36,6 +37,7 @@ const META: Record<GenUiName, { icon: IconName; label: string }> = {
   show_links: { icon: "link", label: "Links" },
   show_shader: { icon: "cube", label: "Shader" },
   show_controls: { icon: "bolt", label: "Controls" },
+  show_document: { icon: "file", label: "Document" },
   ask_choices: { icon: "spark", label: "Choose" },
 };
 
@@ -83,6 +85,8 @@ export function GenUiPart({
       return <GenShader spec={parsed.spec as ShaderSpec} onReply={onReply} busy={busy} />;
     case "show_controls":
       return <GenControls spec={parsed.spec as ControlsCardSpec} onReply={onReply} busy={busy} />;
+    case "show_document":
+      return <GenDocument spec={parsed.spec as DocumentSpec} />;
     case "ask_choices":
       return <GenChoices spec={parsed.spec as ChoicesSpec} onReply={onReply} answeredWith={answeredWith} busy={busy} />;
   }
@@ -535,6 +539,42 @@ export function GenShader({ spec, onReply, busy }: { spec: ShaderSpec; onReply?:
 }
 
 /* --------------------------------------------------------------- controls */
+
+/**
+ * A document artifact, rendered as a card. Content is plain text in a React
+ * text node — never innerHTML. Long documents are capped in the transcript;
+ * the full text lives in the artifacts panel. A code artifact shows its
+ * source path: the panel is the canvas on production code, and the path is
+ * where the code lives.
+ */
+const KIND_LABEL = { text: "Text", code: "Code", sheet: "Sheet" } as const;
+const DOC_PREVIEW_CHARS = 4000;
+
+export function GenDocument({ spec }: { spec: DocumentSpec }) {
+  const truncated = spec.content.length > DOC_PREVIEW_CHARS;
+  const shown = truncated ? spec.content.slice(0, DOC_PREVIEW_CHARS) : spec.content;
+  const meta = `${KIND_LABEL[spec.kind]}${spec.version ? ` · v${spec.version}` : ""}`;
+  return (
+    <Frame icon="file" title={spec.title} meta={meta}>
+      {spec.sourcePath && (
+        <p className="mono flex items-center gap-1.5 truncate border-b border-line px-3 py-2 text-[11.5px] text-muted" title={spec.sourcePath}>
+          <Icon name="file" size={11} className="text-faint" />
+          <span className="truncate">{spec.sourcePath}</span>
+        </p>
+      )}
+      <div className="max-h-[420px] overflow-auto px-4 py-3">
+        <pre className={`${spec.kind === "code" || spec.kind === "sheet" ? "mono text-[12px] leading-relaxed" : "text-[13.5px] leading-relaxed"} whitespace-pre-wrap break-words text-foreground`}>
+          {shown}
+        </pre>
+      </div>
+      {truncated && (
+        <footer className="border-t border-line px-3 py-2 text-xs text-muted">
+          Preview of the first {DOC_PREVIEW_CHARS.toLocaleString()} characters — the full document is in the artifacts panel.
+        </footer>
+      )}
+    </Frame>
+  );
+}
 
 /**
  * A panel of knobs the agent declared. Values are clamped to the declared

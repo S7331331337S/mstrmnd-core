@@ -7,6 +7,7 @@ import { Composer } from "./composer";
 import { EmptyState } from "./empty-state";
 import { ChromeField } from "./chrome-field";
 import { ActivityPanel, type GatewayInfo } from "./activity-panel";
+import { ArtifactPanel } from "./artifact-panel";
 import { ThinkingRow, Transcript, type RespondFn } from "./transcript";
 import { useAttachments, type SentFile, type Uploader } from "./attachments";
 import { trackOs } from "./analytics";
@@ -33,6 +34,8 @@ export interface ChatViewProps {
   gateway?: GatewayInfo;
   /** Attachment uploader (defaults to POST /api/attachments); null hides attaching. */
   uploader?: Uploader | null;
+  /** Eve session id, when the chat has one — threads the artifacts panel to this session. */
+  sessionId?: string;
   /** Static fixtures (design route): disables the composer side effects. */
   banner?: ReactNode;
   /** The per-chat model picker; omit to hide it (design fixtures, classic). */
@@ -53,6 +56,7 @@ export function ChatView(props: ChatViewProps) {
   const { messages, status, error, turnOpen, onSend, onStop, respond } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [sheet, setSheet] = useState(false);
+  const [artifactsOpen, setArtifactsOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const attachments = useAttachments(props.uploader ?? undefined);
   const canAttach = props.uploader !== null;
@@ -140,6 +144,27 @@ export function ChatView(props: ChatViewProps) {
             <span className={`h-1.5 w-1.5 rounded-full ${busy ? "bg-accent pulse" : "bg-faint"}`} />
             {resuming ? "restoring" : status}
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              // Wide screens: the right aside swaps to the artifacts panel.
+              // Narrow screens: the panel opens as a sheet (same as activity).
+              if (artifactsOpen) {
+                setArtifactsOpen(false);
+                setSheet(false);
+              } else {
+                setArtifactsOpen(true);
+                setSheet(true);
+              }
+            }}
+            className="flex h-8 items-center gap-1.5 border border-line px-2.5 text-xs text-muted hover:text-foreground"
+            aria-label="Show artifacts"
+            aria-pressed={artifactsOpen}
+            title="Artifacts for this conversation"
+          >
+            <Icon name="file" size={13} />
+            Artifacts
+          </button>
           <button
             type="button"
             onClick={() => setSheet(true)}
@@ -249,34 +274,51 @@ export function ChatView(props: ChatViewProps) {
       </div>
 
       <aside className="hidden w-[320px] shrink-0 border-l border-line bg-surface xl:block">
-        <ActivityPanel
-          messages={messages}
-          status={status}
-          provider={props.provider}
-          subagentEvents={props.subagentEvents}
-          gateway={props.gateway}
-        />
+        {artifactsOpen ? (
+          <ArtifactPanel sessionId={props.sessionId} onClose={() => setArtifactsOpen(false)} />
+        ) : (
+          <ActivityPanel
+            messages={messages}
+            status={status}
+            provider={props.provider}
+            subagentEvents={props.subagentEvents}
+            gateway={props.gateway}
+          />
+        )}
       </aside>
 
       {sheet && (
         <div className="fixed inset-0 z-40 xl:hidden">
-          <div className="absolute inset-0 scrim" onClick={() => setSheet(false)} />
+          <div
+            className="absolute inset-0 scrim"
+            onClick={() => {
+              setSheet(false);
+              setArtifactsOpen(false);
+            }}
+          />
           <aside className="sheet-in absolute inset-y-0 right-0 w-[88vw] max-w-[360px] border-l border-line bg-surface">
             <button
               type="button"
-              onClick={() => setSheet(false)}
+              onClick={() => {
+                setSheet(false);
+                setArtifactsOpen(false);
+              }}
               className="absolute right-2 top-2.5 z-10 grid h-9 w-9 place-items-center text-muted hover:text-foreground"
-              aria-label="Close activity"
+              aria-label={artifactsOpen ? "Close artifacts" : "Close activity"}
             >
               <Icon name="close" />
             </button>
-            <ActivityPanel
-              messages={messages}
-              status={status}
-              provider={props.provider}
-              subagentEvents={props.subagentEvents}
-              gateway={props.gateway}
-            />
+            {artifactsOpen ? (
+              <ArtifactPanel sessionId={props.sessionId} onClose={() => { setArtifactsOpen(false); setSheet(false); }} />
+            ) : (
+              <ActivityPanel
+                messages={messages}
+                status={status}
+                provider={props.provider}
+                subagentEvents={props.subagentEvents}
+                gateway={props.gateway}
+              />
+            )}
           </aside>
         </div>
       )}

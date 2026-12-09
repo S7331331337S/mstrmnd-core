@@ -1,8 +1,10 @@
 import { activeProviderLabel } from "@/agent/lib/model";
 import { thirdMind, type Observation } from "@/agent/lib/third-mind";
+import { listSessions, type ChatSessionRow } from "@/lib/chat-history";
 import { hasDatabase } from "@/lib/db";
 import { thirdMindClientError } from "@/lib/missing-database";
 import { getCatalog } from "@/lib/models/catalog";
+import { getModelHealth, type ModelHealth } from "@/lib/models/health";
 import { modelChain } from "@/lib/models/select";
 import { pluginsEnabled } from "@/lib/plugins/flag";
 
@@ -47,10 +49,22 @@ export interface MemoryStatus {
   observations: Observation[];
 }
 
+export interface SessionsStatus {
+  available: boolean;
+  /** Generic, safe error message (no Postgres/RLS internals). */
+  error: string | null;
+  /** Total sessions in the workspace (rows returned, capped at the list limit). */
+  count: number;
+  /** Most recent sessions, newest first (max 5). */
+  latest: ChatSessionRow[];
+}
+
 export interface DashboardStatus {
   deployment: DeploymentStatus;
   model: ModelStatus;
   memory: MemoryStatus;
+  sessions: SessionsStatus;
+  modelHealth: ModelHealth;
   /** VERCEL_TOKEN or VERCEL_ACCESS_TOKEN is set (presence only, never the value). */
   vercelTokenConfigured: boolean;
   /** MSTRMND_PLUGINS=1 — gates the Maestro MCP channel (/eve/v1/mcp). */
@@ -100,17 +114,35 @@ async function memoryStatus(workspaceId: string): Promise<MemoryStatus> {
   }
 }
 
+async function sessionsStatus(workspaceId: string): Promise<SessionsStatus> {
+  try {
+    const latest = await listSessions(workspaceId, 5);
+    return { available: true, error: null, count: latest.length, latest };
+  } catch (err) {
+    return {
+      available: false,
+      error: thirdMindClientError(err).error,
+      count: 0,
+      latest: [],
+    };
+  }
+}
+
 export async function getDashboardStatus(
   workspaceId: string,
 ): Promise<DashboardStatus> {
-  const [model, memory] = await Promise.all([
+  const [model, memory, sessions, modelHealth] = await Promise.all([
     modelStatus(),
     memoryStatus(workspaceId),
+    sessionsStatus(workspaceId),
+    getModelHealth(),
   ]);
   return {
     deployment: deploymentStatus(),
     model,
     memory,
+    sessions,
+    modelHealth,
     vercelTokenConfigured: !!(
       process.env.VERCEL_TOKEN?.trim() ||
       process.env.VERCEL_ACCESS_TOKEN?.trim()

@@ -8,6 +8,7 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
+  { href: "/workspace", label: "Workspace", hint: "Control, chat and monitor in one place", icon: "flow" },
   { href: "/", label: "Command", hint: "Direct Maestro and the alliance", icon: "command" },
   { href: "/memory", label: "Third-Mind", hint: "Shared workspace memory", icon: "memory" },
   { href: "/runs", label: "Agents", hint: "Minds, stack and status", icon: "agents" },

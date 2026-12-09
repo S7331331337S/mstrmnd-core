@@ -1,11 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { blockBots } from "@/lib/bot-guard";
+import { getAttachmentStatus } from "@/lib/attachment-status";
 import { attachmentDisplayUrl, attachmentRef, bytesMatchType, checkAttachment } from "@/lib/attachments";
 import { saveAttachment, storageBackend } from "@/lib/attachment-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * Session-gated diagnostic: which storage backend attachments would use
+ * right now, and the human fix when none is wired. The dashboard reads
+ * this instead of guessing. No secret values are returned.
+ */
+export async function GET() {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  return NextResponse.json(getAttachmentStatus());
+}
 
 /**
  * Upload one chat attachment (multipart field `file`). Returns the eve file
