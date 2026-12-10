@@ -21,8 +21,9 @@ export function buildComponentSource(p: LightFieldParams): string {
 
 // Liquid-chrome field: the same WebGL2 shader as the MSTRMND design lab /shader
 // page (chromeFieldGlsl). Paste into components/light-field.tsx and render
-// <LightField /> inside any sized parent. Default look is monochrome mercury
-// (dispersion = 0). Bump dispersion for a chromatic fringe at specular edges.
+// <LightField /> inside any sized parent. Default look is mercury with a
+// faint chromatic fringe at specular edges (dispersion = 0.45). Set it to 0
+// for pure monochrome.
 // - DPR capped at 2, frame rate capped at 30
 // - render loop stops while the tab is hidden
 // - prefers-reduced-motion renders one still frame; no WebGL2 shows a static chrome field

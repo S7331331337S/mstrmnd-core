@@ -31,7 +31,7 @@ function usePrefersReducedMotion() {
 /**
  * The same liquid-chrome field as /shader and the core hero, via the shared
  * ChromeField shader (`chromeFieldWgsl` / `chromeFieldGlsl`) and ShaderCanvas
- * runtime. Defaults match CHROME_FIELD_DEFAULTS (dispersion 0, anchor 0) so
+ * runtime. Defaults match CHROME_FIELD_DEFAULTS (dispersion 0.45, anchor 0) so
  * the mercury fills the hero, including behind the headline.
  */
 export function LightField({ params, className = "", onMode, onBackend }: Props) {

@@ -1,40 +1,44 @@
 import Link from "next/link";
 import { ChromeField } from "@/chrome-field";
 
-const PAGES = [
-  { href: "/shader", title: "Shader", body: "Liquid chrome on black on the shared show_shader runtime: WebGPU, then handwritten WebGL2, a still when motion is reduced. Knobs for blobs, viscosity, speed, specular, dispersion." },
-  { href: "/lab/light-field", title: "Light field", body: "The same liquid-chrome field, with hardware knobs, shareable links, and a paste-ready React component." },
-  { href: "/gradients", title: "Gradients", body: "OKLCH tokens, the silver edge ramp, and the equal-L dispersion spectrum with P3 chroma." },
-  { href: "/states", title: "States", body: "Hover, focus, active, disabled, selected, and loading — 160ms, sheen, press." },
-  { href: "/genui", title: "genUI", body: "Tool cards, approval, attachment chips, and a shader card in the same language." },
-  { href: "/uisdk", title: "UI SDK", body: "What we adopted from @ui-sdk: Button, Toggle, ColorPicker — unstyled, chrome-wrapped." },
-  { href: "/controls", title: "Controls", body: "Leva-style tweak panel: sliders, toggles, choices and color, driving a live shader and model settings." },
-  { href: "/lab/chrome-bits", title: "Chrome Bits", body: "A client-ready demo: metallic wordmark, spotlight feature cards, and a member badge that reflects the room." },
-  { href: "/lab/mixing-desk", title: "Mixing desk", body: "Tell an agent how it should feel and watch it turn the knobs. Undo only its edits; grab a knob mid-turn and you win." },
-];
-
+/**
+ * Landing: the liquid shader IS the home page. The blob lives contained
+ * inside a device-like frame — rotating, playable (drag a droplet through
+ * it) — with nothing competing on the page. One small link at the bottom
+ * is the only way in: /overview.
+ */
 export default function Page() {
   return (
-    <main className="relative min-h-[calc(100dvh-52px)]">
-      <div className="absolute inset-0">
-        <ChromeField className="h-full w-full" anchor={0.35} />
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,var(--background)_78%)]" />
-      </div>
-      <div className="relative mx-auto max-w-6xl px-5 pb-20 pt-24">
-        <p className="mono text-[11px] uppercase tracking-[0.22em] text-muted-strong">Dark-mode first</p>
-        <h1 className="mt-3 max-w-2xl text-4xl font-medium tracking-tight text-foreground sm:text-5xl">
-          Liquid chrome on black.
-        </h1>
-        <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted">
-          The public preview of the MSTRMND OS design layer. Mercury metaballs, studio reflections, sharp speculars. Same tokens and shader as core.mstrmnd.dev — no sign-in, no secrets.
-        </p>
-        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {PAGES.map((p) => (
-            <Link key={p.href} href={p.href} className="prism-card pressable p-5">
-              <div className="text-[15px] font-medium text-foreground">{p.title}</div>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">{p.body}</p>
-            </Link>
-          ))}
+    <main className="flex min-h-[calc(100dvh-53px)] flex-col px-5 py-5 sm:py-8">
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col">
+        {/* Device frame — the blob is contained in here, not full-bleed.
+            The frame has a definite viewport height (not flex-1) so the
+            h-full chain down to the shader iframe resolves: with a
+            min-height-only ancestor, percentage heights collapse to 0 and
+            the canvas never gets a box. */}
+        <div className="h-[68dvh] min-h-[440px] rounded-[28px] border border-line-strong bg-surface p-2 shadow-[0_0_80px_rgba(216,216,216,0.06)] sm:rounded-[32px] sm:p-2.5">
+          <div className="relative h-full overflow-hidden rounded-[20px] sm:rounded-[24px]">
+            {/* Dispersion is pinned here (0.45 = faint fringe) rather than taken
+                from CHROME_FIELD_DEFAULTS: main rewrote chrome-field-source.ts
+                to live uniforms with the default still 0, and the landing
+                branch is based on the older base — the shared default is
+                reconciled separately. The landing blob itself must show the
+                fringe. */}
+            <ChromeField className="h-full w-full" dispersion={0.45} />
+            <p className="pointer-events-none absolute left-4 top-3 mono text-[10px] uppercase tracking-[0.22em] text-muted-strong">
+              MSTRMND · Design Lab
+            </p>
+          </div>
+        </div>
+        <div className="mt-5 flex flex-col items-center gap-2 pb-2 text-center">
+          <p className="text-[11px] text-faint">Drag through the liquid — it follows your pointer.</p>
+          <Link
+            href="/overview"
+            className="group inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal)]"
+          >
+            Enter the lab
+            <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+          </Link>
         </div>
       </div>
     </main>

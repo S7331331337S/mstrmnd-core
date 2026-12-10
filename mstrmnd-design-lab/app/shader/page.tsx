@@ -53,7 +53,12 @@ export default function ShaderPage() {
     viscosity: CHROME_FIELD_DEFAULTS.viscosity,
     speed: CHROME_FIELD_DEFAULTS.speed,
     specular: CHROME_FIELD_DEFAULTS.specular,
-    dispersion: CHROME_FIELD_DEFAULTS.dispersion,
+    // Pinned to 0.45 (faint fringe) rather than CHROME_FIELD_DEFAULTS.dispersion:
+    // main rewrote chrome-field-source.ts to live uniforms with the default
+    // still 0, and the landing branch is based on the older base. The copy
+    // below says dispersion is on by default, so the knob must start there.
+    // The shared default is reconciled separately.
+    dispersion: 0.45,
   });
   const [pointer, setPointer] = useState(true);
   const [coalesce, setCoalesce] = useState(false);
@@ -63,7 +68,8 @@ export default function ShaderPage() {
     <main className="mx-auto max-w-6xl px-5 py-10">
       <h1 className="text-2xl font-medium tracking-tight">Liquid chrome hero</h1>
       <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-muted">
-        Monochrome mercury on black: sphere-traced smooth-union metaballs, a fake studio HDRI, Fresnel mirror shading and sharp speculars.
+        Liquid chrome on black: sphere-traced smooth-union metaballs, a fake studio HDRI, Fresnel mirror shading and sharp speculars,
+        with a faint chromatic fringe at the specular edges (dispersion on by default — turn it to 0 for pure monochrome).
         It runs on the shared <span className="mono text-muted-strong">show_shader</span> runtime (WebGPU, then handwritten WebGL2),
         capped at 30 fps and 2× DPR and paused off-screen. With <span className="mono text-muted-strong">prefers-reduced-motion</span> or
         no WebGL it shows a static chrome still. Move the pointer to drag a droplet through it.
