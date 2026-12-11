@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ShaderCanvas, type ShaderStatus } from "@/app/_components/shader/shader-canvas";
-import { chromeFieldGlsl, chromeFieldWgsl } from "@/chrome-field/chrome-field-source";
+import { chromeFieldGlsl, chromeFieldWgsl, chromeFieldShaderParams, resolveChromeField } from "@/chrome-field/chrome-field-source";
 import type { LightFieldParams } from "@/lib/lab/light-field-params";
 
 export type LightFieldMode = "animated" | "static" | "fallback";
@@ -38,9 +38,14 @@ export function LightField({ params, className = "", onMode, onBackend }: Props)
   const reducedMotion = usePrefersReducedMotion();
   const [status, setStatus] = useState<ShaderStatus>({ state: "loading" });
   const failed = status.state === "error";
-  const options = { ...params, anchor: 0, mark: 0 };
-  const wgsl = useMemo(() => chromeFieldWgsl(options), [params.blobs, params.viscosity, params.speed, params.specular, params.dispersion]);
-  const glsl = useMemo(() => chromeFieldGlsl(options), [params.blobs, params.viscosity, params.speed, params.specular, params.dispersion]);
+  // The shared field takes its knobs as live uniforms (same wiring as ChromeField):
+  // declare the param list once, bake first-paint values into it, and push later
+  // changes through `values` so a knob sweep never recompiles or remounts the iframe.
+  const resolved = resolveChromeField({ ...params, anchor: 0, mark: 0 });
+  const initial = useRef(resolved);
+  const shaderParams = useMemo(() => chromeFieldShaderParams(initial.current), []);
+  const wgsl = useMemo(() => chromeFieldWgsl(), []);
+  const glsl = useMemo(() => chromeFieldGlsl(), []);
   const ready = status.state === "ready" && !failed && !reducedMotion;
   const positioned = /\b(?:absolute|fixed|sticky)\b/.test(className);
 
@@ -64,9 +69,14 @@ export function LightField({ params, className = "", onMode, onBackend }: Props)
           wgsl={wgsl}
           glsl={glsl}
           uniforms={{ time: true, resolution: true, mouse: true }}
+          params={shaderParams}
+          values={resolved}
           paused={false}
           fill
-          onStatus={setStatus}
+          onStatus={(st) => {
+            if (st.state === "error") console.error("[LightField] shader failed, showing the still", st.error);
+            setStatus(st);
+          }}
           label="Liquid chrome field"
           className={`absolute inset-0 h-full w-full ${ready ? "" : "pointer-events-none opacity-0"}`}
         />

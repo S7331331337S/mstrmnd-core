@@ -5,7 +5,7 @@ import { Knob } from "@/app/_components/controls/knob";
 import type { ControlSpec } from "@/lib/controls";
 import {
   DEFAULT_PARAMS,
-  PARAM_KEYS,
+  CONTROL_KEYS,
   PARAM_META,
   PRESETS,
   matchPreset,
@@ -96,7 +96,7 @@ export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) 
 
       {ui === "knobs" ? (
         <div className="lf-knob-grid">
-          {PARAM_KEYS.map((k: ParamKey, i) => {
+          {CONTROL_KEYS.map((k: ParamKey, i) => {
             const m = PARAM_META[k];
             const id = `${uid}-${k}`;
             const spec = numberSpec(k);
@@ -125,7 +125,7 @@ export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) 
         </div>
       ) : (
         <div className="lf-slider-stack flex flex-col">
-          {PARAM_KEYS.map((k: ParamKey) => {
+          {CONTROL_KEYS.map((k: ParamKey) => {
             const m = PARAM_META[k];
             const id = `${uid}-${k}`;
             return (
