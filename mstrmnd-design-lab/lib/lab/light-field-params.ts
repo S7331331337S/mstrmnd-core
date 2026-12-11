@@ -10,6 +10,8 @@ export type LightFieldParams = {
   specular: number;
   /** Chromatic fringe at specular edges. 0 is monochrome mercury. */
   dispersion: number;
+  /** Opt-in highlight softening (ChromeField `soften`). 0 keeps hairline strip lights; the default look turns it on. Preset/URL only, no knob. */
+  soften: number;
 };
 
 export type ParamKey = keyof LightFieldParams;
@@ -20,9 +22,12 @@ export const PARAM_META: Record<ParamKey, { label: string; hint: string; min: nu
   speed: { label: "Speed", hint: "Time scale", min: 0.1, max: 3, step: 0.05, q: "s" },
   specular: { label: "Specular", hint: "Sharp point highlights", min: 0, max: 2, step: 0.05, q: "k" },
   dispersion: { label: "Dispersion", hint: "Chromatic fringe at specular edges", min: 0, max: 1, step: 0.01, q: "d" },
+  soften: { label: "Soften", hint: "Widen hairline highlights into soft bands", min: 0, max: 1, step: 0.01, q: "f" },
 };
 
 export const PARAM_KEYS = Object.keys(PARAM_META) as ParamKey[];
+/** Keys that get a control in the UI. `soften` is a look attribute carried by presets and the URL. */
+export const CONTROL_KEYS = PARAM_KEYS.filter((k) => k !== "soften");
 
 export const PRESETS = [
   {
@@ -34,11 +39,12 @@ export const PRESETS = [
       speed: CHROME_FIELD_DEFAULTS.speed,
       specular: CHROME_FIELD_DEFAULTS.specular,
       dispersion: CHROME_FIELD_DEFAULTS.dispersion,
+      soften: 0.7,
     },
   },
-  { id: "bloom", label: "Slow Bloom", params: { blobs: 10, viscosity: 0.8, speed: 0.55, specular: 0.85, dispersion: 0.55 } },
-  { id: "pour", label: "Oil Pour", params: { blobs: 12, viscosity: 0.85, speed: 1.4, specular: 1.2, dispersion: 1 } },
-  { id: "hairline", label: "Hairline", params: { blobs: 6, viscosity: 0.25, speed: 0.7, specular: 1.6, dispersion: 0.45 } },
+  { id: "bloom", label: "Slow Bloom", params: { blobs: 10, viscosity: 0.8, speed: 0.55, specular: 0.85, dispersion: 0.55, soften: 0 } },
+  { id: "pour", label: "Oil Pour", params: { blobs: 12, viscosity: 0.85, speed: 1.4, specular: 1.2, dispersion: 1, soften: 0 } },
+  { id: "hairline", label: "Hairline", params: { blobs: 6, viscosity: 0.25, speed: 0.7, specular: 1.6, dispersion: 0.45, soften: 0 } },
 ] as const satisfies readonly { id: string; label: string; params: LightFieldParams }[];
 
 export type PresetId = (typeof PRESETS)[number]["id"];

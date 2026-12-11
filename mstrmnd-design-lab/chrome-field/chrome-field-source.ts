@@ -15,7 +15,7 @@
  *
  * UV is (0,0) bottom-left, y up. Pointer is u.mouse in 0..1, y up. Knob
  * values are live uniforms (`u.blobs` / `u_blobs`, and the same for
- * viscosity, speed, specular, dispersion, anchor, mark) so the host can
+ * viscosity, speed, specular, dispersion, soften, anchor, mark) so the host can
  * update them on the running program without recompiling or remounting.
  * Metaball count is a uniform too; the loop is bounded at 12 (the max)
  * and breaks once i reaches the live count.
@@ -32,6 +32,12 @@ export type ChromeFieldOptions = {
   specular?: number;
   /** Chromatic fringe at specular edges, 0..1. Default 0 = pure monochrome. */
   dispersion?: number;
+  /**
+   * Opt-in highlight softening, 0..1. Widens the hairline strip-light reflections
+   * in the studio environment so they read as soft bands instead of thin white
+   * seams. Default 0 leaves the shader math unchanged (hairline lines intact).
+   */
+  soften?: number;
   /** Shift the liquid along x, -1..1 (keeps one side of the frame black). */
   anchor?: number;
   /** 0..1: coalesce into the MSTRMND "M" and settle (starts a few seconds after mount). */
@@ -44,6 +50,7 @@ export const CHROME_FIELD_DEFAULTS = {
   speed: 1,
   specular: 1,
   dispersion: 0,
+  soften: 0,
   anchor: 0,
   mark: 0,
 } as const satisfies Required<ChromeFieldOptions>;
@@ -55,11 +62,20 @@ export const CHROME_FIELD_PARAMS = [
   { key: "speed", min: 0.05, max: 4, value: CHROME_FIELD_DEFAULTS.speed },
   { key: "specular", min: 0, max: 2, value: CHROME_FIELD_DEFAULTS.specular },
   { key: "dispersion", min: 0, max: 1, value: CHROME_FIELD_DEFAULTS.dispersion },
+  { key: "soften", min: 0, max: 1, value: CHROME_FIELD_DEFAULTS.soften },
   { key: "anchor", min: -1, max: 1, value: CHROME_FIELD_DEFAULTS.anchor },
   { key: "mark", min: 0, max: 1, value: CHROME_FIELD_DEFAULTS.mark },
 ] as const;
 
 export type ChromeFieldResolved = Required<ChromeFieldOptions>;
+
+/** Every uniform key the shader reads. Hosts and exports derive declarations from this, never by hand. */
+export const CHROME_FIELD_PARAM_KEYS: readonly string[] = CHROME_FIELD_PARAMS.map((p) => p.key);
+
+/** CHROME_FIELD_PARAMS with first-paint values baked in. Pass to ShaderCanvas `params` once and keep it stable. */
+export function chromeFieldShaderParams(initial: ChromeFieldResolved) {
+  return CHROME_FIELD_PARAMS.map((p) => ({ ...p, value: initial[p.key] }));
+}
 
 export function resolveChromeField(o: ChromeFieldOptions = {}): ChromeFieldResolved {
   const d = CHROME_FIELD_DEFAULTS;
@@ -70,6 +86,7 @@ export function resolveChromeField(o: ChromeFieldOptions = {}): ChromeFieldResol
     speed: c(o.speed, 0.05, 4, d.speed),
     specular: c(o.specular, 0, 2, d.specular),
     dispersion: c(o.dispersion, 0, 1, d.dispersion),
+    soften: c(o.soften, 0, 1, d.soften),
     anchor: c(o.anchor, -1, 1, d.anchor),
     mark: c(o.mark, 0, 1, d.mark),
   };
@@ -166,16 +183,24 @@ fn lobe(x: f32, c: f32, w: f32) -> f32 {
 
 // Fake studio HDRI: near-black room, a top soft box, two tall strips and a low bar.
 fn env(r: vec3f) -> f32 {
+  // soften = 0 keeps sw = sa = 1 exactly, so the hairline strip lights are unchanged.
+  let sw = 1.0 + u.soften * 3.0;
+  let sa = 1.0 / (1.0 + u.soften * 4.0);
+  // The thinnest strip (the 0.025 line) is the worst seam, so it widens the most.
+  let sw2 = 1.0 + u.soften * 9.0;
+  let sa2 = 1.0 / (1.0 + u.soften * 5.0);
+  // The brightest strip (gain 3.0) fills the most surface once widened, so it also dims the most.
+  let sa0 = 1.0 / (1.0 + u.soften * 8.0);
   let front = smoothstep(-0.25, 0.35, r.z);
   var v = 0.02 + 0.07 * smoothstep(-0.7, 1.0, r.y);
   v += 0.4 * (1.0 - smoothstep(0.0, 1.1, length(r.xy - vec2f(0.1, 0.2)))) * front;
   v += 0.22 * lobe(r.x, 0.5, 0.45) * front * smoothstep(-0.8, 0.2, r.y);
   v += 1.1 * lobe(r.y, 0.3, 0.16) * (1.0 - front) * (1.0 - smoothstep(0.5, 1.0, abs(r.x)));
   v += 1.0 * smoothstep(0.55, 0.8, r.y) * (1.0 - smoothstep(0.2, 0.8, abs(r.x)));
-  v += 3.0 * lobe(r.x, 0.64, 0.075) * smoothstep(-0.55, 0.0, r.y) * front;
-  v += 1.9 * lobe(r.x, -0.72, 0.06) * smoothstep(-0.4, 0.1, r.y) * front;
-  v += 1.3 * lobe(r.y, -0.32, 0.07) * (1.0 - smoothstep(0.2, 0.9, abs(r.x))) * front;
-  v += 0.9 * lobe(r.y, 0.18, 0.025) * (1.0 - smoothstep(0.3, 1.0, abs(r.x + 0.1))) * smoothstep(-0.5, 0.1, r.z);
+  v += 3.0 * sa0 * lobe(r.x, 0.64, 0.075 * sw) * smoothstep(-0.55, 0.0, r.y) * front;
+  v += 1.9 * sa * lobe(r.x, -0.72, 0.06 * sw) * smoothstep(-0.4, 0.1, r.y) * front;
+  v += 1.3 * sa * lobe(r.y, -0.32, 0.07 * sw) * (1.0 - smoothstep(0.2, 0.9, abs(r.x))) * front;
+  v += 0.9 * sa2 * lobe(r.y, 0.18, 0.025 * sw2) * (1.0 - smoothstep(0.3, 1.0, abs(r.x + 0.1))) * smoothstep(-0.5, 0.1, r.z);
   return v;
 }
 
@@ -333,16 +358,24 @@ float lobe(float x, float c, float w) {
 }
 
 float env(vec3 r) {
+  // soften = 0 keeps sw = sa = 1 exactly, so the hairline strip lights are unchanged.
+  float sw = 1.0 + u_soften * 3.0;
+  float sa = 1.0 / (1.0 + u_soften * 4.0);
+  // The thinnest strip (the 0.025 line) is the worst seam, so it widens the most.
+  float sw2 = 1.0 + u_soften * 9.0;
+  float sa2 = 1.0 / (1.0 + u_soften * 5.0);
+  // The brightest strip (gain 3.0) fills the most surface once widened, so it also dims the most.
+  float sa0 = 1.0 / (1.0 + u_soften * 8.0);
   float front = smoothstep(-0.25, 0.35, r.z);
   float v = 0.02 + 0.07 * smoothstep(-0.7, 1.0, r.y);
   v += 0.4 * (1.0 - smoothstep(0.0, 1.1, length(r.xy - vec2(0.1, 0.2)))) * front;
   v += 0.22 * lobe(r.x, 0.5, 0.45) * front * smoothstep(-0.8, 0.2, r.y);
   v += 1.1 * lobe(r.y, 0.3, 0.16) * (1.0 - front) * (1.0 - smoothstep(0.5, 1.0, abs(r.x)));
   v += 1.0 * smoothstep(0.55, 0.8, r.y) * (1.0 - smoothstep(0.2, 0.8, abs(r.x)));
-  v += 3.0 * lobe(r.x, 0.64, 0.075) * smoothstep(-0.55, 0.0, r.y) * front;
-  v += 1.9 * lobe(r.x, -0.72, 0.06) * smoothstep(-0.4, 0.1, r.y) * front;
-  v += 1.3 * lobe(r.y, -0.32, 0.07) * (1.0 - smoothstep(0.2, 0.9, abs(r.x))) * front;
-  v += 0.9 * lobe(r.y, 0.18, 0.025) * (1.0 - smoothstep(0.3, 1.0, abs(r.x + 0.1))) * smoothstep(-0.5, 0.1, r.z);
+  v += 3.0 * sa0 * lobe(r.x, 0.64, 0.075 * sw) * smoothstep(-0.55, 0.0, r.y) * front;
+  v += 1.9 * sa * lobe(r.x, -0.72, 0.06 * sw) * smoothstep(-0.4, 0.1, r.y) * front;
+  v += 1.3 * sa * lobe(r.y, -0.32, 0.07 * sw) * (1.0 - smoothstep(0.2, 0.9, abs(r.x))) * front;
+  v += 0.9 * sa2 * lobe(r.y, 0.18, 0.025 * sw2) * (1.0 - smoothstep(0.3, 1.0, abs(r.x + 0.1))) * smoothstep(-0.5, 0.1, r.z);
   return v;
 }
 

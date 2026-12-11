@@ -5,7 +5,7 @@ import { ShaderCanvas, type ShaderStatus } from "@/app/_components/shader/shader
 import {
   chromeFieldGlsl,
   chromeFieldWgsl,
-  CHROME_FIELD_PARAMS,
+  chromeFieldShaderParams,
   resolveChromeField,
   type ChromeFieldOptions,
 } from "./chrome-field-source";
@@ -44,21 +44,19 @@ export function ChromeField({
   speed,
   specular,
   dispersion,
+  soften,
   anchor,
   mark,
 }: { className?: string; pointer?: boolean } & ChromeFieldOptions) {
   const reducedMotion = usePrefersReducedMotion();
   const [status, setStatus] = useState<ShaderStatus>({ state: "loading" });
   const failed = status.state === "error";
-  const resolved = resolveChromeField({ blobs, viscosity, speed, specular, dispersion, anchor, mark });
+  const resolved = resolveChromeField({ blobs, viscosity, speed, specular, dispersion, soften, anchor, mark });
   // Bake the first-paint values into the srcdoc so the hero (e.g. anchor={0.35})
   // does not flash the defaults for a frame. The params list itself stays stable
   // for the life of the component; later updates go through `values` only.
   const initial = useRef(resolved);
-  const params = useMemo(
-    () => CHROME_FIELD_PARAMS.map((p) => ({ ...p, value: initial.current[p.key] })),
-    [],
-  );
+  const params = useMemo(() => chromeFieldShaderParams(initial.current), []);
   const wgsl = useMemo(() => chromeFieldWgsl(), []);
   const glsl = useMemo(() => chromeFieldGlsl(), []);
   const ready = status.state === "ready" && !failed && !reducedMotion;
@@ -79,7 +77,10 @@ export function ChromeField({
           values={resolved}
           paused={false}
           fill
-          onStatus={setStatus}
+          onStatus={(st) => {
+            if (st.state === "error") console.error("[ChromeField] shader failed, showing the still", st.error);
+            setStatus(st);
+          }}
           label="Liquid chrome field"
           className={`absolute inset-0 h-full w-full ${ready ? "" : "pointer-events-none opacity-0"}`}
         />

@@ -1,4 +1,4 @@
-import { chromeFieldGlsl } from "@/chrome-field/chrome-field-source";
+import { chromeFieldGlsl, CHROME_FIELD_PARAM_KEYS } from "@/chrome-field/chrome-field-source";
 import { GLSL_VERTEX, glslPrelude } from "@/lib/shader/spec";
 import { PARAM_KEYS, type LightFieldParams } from "./light-field-params";
 
@@ -13,7 +13,12 @@ import { PARAM_KEYS, type LightFieldParams } from "./light-field-params";
  */
 export function buildComponentSource(p: LightFieldParams): string {
   const defaults = PARAM_KEYS.map((k) => `${k} = ${k === "blobs" ? Math.round(p[k]) : Math.round(p[k] * 100) / 100}`).join(", ");
-  const frag = glslPrelude() + chromeFieldGlsl({ ...p, anchor: 0, mark: 0 });
+  const frag = glslPrelude(CHROME_FIELD_PARAM_KEYS) + chromeFieldGlsl({ ...p, anchor: 0, mark: 0 });
+  // Declarations, uniform keys and the knob object all come from the shared param list.
+  const knobKeysLit = JSON.stringify(CHROME_FIELD_PARAM_KEYS);
+  const knobsLit = `{ ${CHROME_FIELD_PARAM_KEYS.map((k) => ((PARAM_KEYS as readonly string[]).includes(k) ? k : `${k}: 0`)).join(", ")} }`;
+  const propTypes = PARAM_KEYS.map((k) => `  ${k}?: number;`).join("\n");
+  const depList = PARAM_KEYS.join(", ");
   const vertLit = JSON.stringify(GLSL_VERTEX);
   const fragLit = JSON.stringify(frag);
 
@@ -33,6 +38,9 @@ const VERT = ${vertLit};
 
 const FRAG = ${fragLit};
 
+// Live knob values: the shared field reads them as float uniforms (anchor and mark stay 0).
+const KNOB_KEYS = ${knobKeysLit} as const;
+
 const STATIC_TIME = 1;
 const MAX_DPR = 2;
 const MAX_FPS = 30;
@@ -47,11 +55,7 @@ export function LightField({
   className,
   style,
 }: {
-  blobs?: number;
-  viscosity?: number;
-  speed?: number;
-  specular?: number;
-  dispersion?: number;
+${propTypes}
   className?: string;
   style?: CSSProperties;
 }) {
@@ -105,6 +109,7 @@ export function LightField({
         u_resolution: gl.getUniformLocation(program, "u_resolution"),
         u_mouse: gl.getUniformLocation(program, "u_mouse"),
       };
+      for (const k of KNOB_KEYS) loc["u_" + k] = gl.getUniformLocation(program, "u_" + k);
       return true;
     };
 
@@ -125,6 +130,8 @@ export function LightField({
       gl.uniform1f(loc.u_time, time);
       gl.uniform2f(loc.u_resolution, canvas.width, canvas.height);
       gl.uniform2f(loc.u_mouse, mouse.x, mouse.y);
+      const knobs: Record<string, number> = ${knobsLit};
+      for (const k of KNOB_KEYS) gl.uniform1f(loc["u_" + k], knobs[k]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
@@ -214,7 +221,7 @@ export function LightField({
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
     };
-  }, [blobs, viscosity, speed, specular, dispersion]);
+  }, [${depList}]);
 
   return (
     <div
