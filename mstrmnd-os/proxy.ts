@@ -52,6 +52,6 @@ export const config = {
   // routes (/.well-known/workflow/*). Must stay a string literal: Next.js
   // statically analyses config.matcher and rejects imported constants.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|\\.well-known/workflow/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|theme-boot\\.js$|\\.well-known/workflow/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
