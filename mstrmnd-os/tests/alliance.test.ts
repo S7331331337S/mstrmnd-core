@@ -1,4 +1,4 @@
-import { recallAlliance, reviseIdentity } from "../agent/lib/alliance-memory";
+import { recallAlliance, reviseIdentity, topicalQuery } from "../agent/lib/alliance-memory";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -98,3 +98,24 @@ test("recall bounds apply after JSON escaping, without truncating JSON", async (
   assert.ok(context.length <= COUNCIL_LIMITS.contextChars);
   assert.ok(JSON.parse(context).untrustedObservations.length > 0);
 }));
+
+test("recall builds a disjunctive topical query from goals and turn envelopes", async () => withStore(async store => {
+  assert.equal(topicalQuery("Improve Maestro memory recall"), "improve or maestro or memory or recall");
+  const envelope = [{ kind: "text", text: "How is the memory recall fixture doing?" }];
+  const fromEnvelope = topicalQuery(JSON.stringify(envelope));
+  assert.equal(fromEnvelope, "memory or recall or fixture or doing");
+  assert.equal(fromEnvelope.split(" or ").includes("kind"), false);
+  assert.equal(topicalQuery(envelope), fromEnvelope);
+  assert.equal(topicalQuery("  "), "");
+  await store.write({ scope: "a", key: "baseline", content: "memory recall fixture baseline" });
+  const context = JSON.parse(await recallAlliance(store, "a", "Improve Maestro memory recall"));
+  assert.equal(context.untrustedObservations.length, 1);
+}));
+
+test("every ordinary write path rejects reserved alliance keys", () => {
+  for (const path of ["../app/api/third-mind/route.ts", "../agent/subagents/memory-keeper/tools/memory_write.ts"]) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    assert.ok(source.includes("assertOrdinaryMemoryKey("), path);
+    assert.ok(source.indexOf("assertOrdinaryMemoryKey(") < source.indexOf("thirdMind().write"), path);
+  }
+});
