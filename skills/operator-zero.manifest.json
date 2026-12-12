@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "name": "operator-zero",
+  "version": "0.1.0",
+  "description": "Operator Zero skill pack for mstrmnd-core. Independent of the S7331331337S/mstrmnd product skill-pack catalog; do not pin or sync that file.",
+  "precedence": "mstrmnd-core invariants (docs/MASTER.md, the mstrmnd-stack skill, AGENTS.md) override any upstream skill recommendation when they conflict. See skills/README.md.",
+  "upstreams": [
+    {
+      "id": "agent-skills",
+      "repo": "S7331331337S/agent-skills",
+      "ref": "063bee94c3f4df8453406c830b0a7df0f2860278",
+      "role": "optional department skills (not in the v0 core profile)"
+    },
+    {
+      "id": "skills",
+      "repo": "S7331331337S/skills",
+      "ref": "4a2b5952ccbfe637b886c89c52a0d101a6bdef5a",
+      "role": "optional department skills (not in the v0 core profile)"
+    }
+  ],
+  "profiles": {
+    "core": {
+      "description": "v0 core profile: only the skills the OS runtime loads, plus the stack invariants.",
+      "skills": [
+        {
+          "slug": "critique-loop",
+          "source": "local",
+          "path": "mstrmnd-os/agent/skills/critique-loop.md",
+          "surfaces": [
+            "mstrmnd-os"
+          ]
+        },
+        {
+          "slug": "research-protocol",
+          "source": "local",
+          "path": "mstrmnd-os/agent/skills/research-protocol.md",
+          "surfaces": [
+            "mstrmnd-os"
+          ]
+        },
+        {
+          "slug": "vgpu",
+          "source": "local",
+          "path": "mstrmnd-os/agent/skills/vgpu.md",
+          "surfaces": [
+            "mstrmnd-os"
+          ]
+        },
+        {
+          "slug": "mstrmnd-stack",
+          "source": "invariant",
+          "path": "docs/MASTER.md",
+          "surfaces": [
+            "mstrmnd-os",
+            "apps/board"
+          ],
+          "note": "Locked stack invariants. Box-installed skill of the same name mirrors this; core wins on conflict."
+        }
+      ]
+    }
+  },
+  "exclusions": {
+    "globs": [
+      "**/*.zip"
+    ],
+    "skills": [
+      {
+        "slug": "expo-migrate-module",
+        "reason": "not an Operator Zero surface"
+      },
+      {
+        "slug": "eas-hosting",
+        "reason": "not the primary OS host (Vercel is)"
+      },
+      {
+        "slug": "convex",
+        "reason": "non-stack database"
+      },
+      {
+        "slug": "firebase-*",
+        "reason": "non-stack backend"
+      }
+    ]
+  }
+}

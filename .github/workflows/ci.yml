@@ -37,6 +37,9 @@ jobs:
       - name: Doctrine pin + fixture self-test
         run: pnpm doctrine:ci
 
+      - name: Operator Zero skill pack (#92)
+        run: python3 scripts/verify-skill-pack.py && python3 scripts/verify-skill-pack.py --self-test
+
       - name: Sync live doctrine when actively pinned
         if: ${{ hashFiles('doctrine.pin.json') != '' }}
         env:
