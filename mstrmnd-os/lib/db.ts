@@ -32,19 +32,39 @@ export function hasDatabase(): boolean {
 
 let pool: Pool | null = null;
 
+/**
+ * Pin TLS behaviour before pg v9. pg 8 already treats sslmode=prefer/require/
+ * verify-ca as verify-full (and the connection string's sslmode overrides any
+ * "ssl" object), but logs a SECURITY WARNING on every pool. Rewriting them to
+ * verify-full keeps today's behaviour (certificate + hostname verification,
+ * which Neon's publicly trusted certs pass) and silences the warning.
+ * PGSSL_INSECURE=1 is a local/self-hosted opt-out only (self-signed certs).
+ */
+export function poolConfig(
+  connectionString: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+): { connectionString: string | undefined; ssl: boolean | { rejectUnauthorized: false } | undefined } {
+  if (!connectionString) return { connectionString, ssl: undefined };
+  const needsSsl =
+    /sslmode=(prefer|require|verify-ca|verify-full)/i.test(connectionString) ||
+    /neon\.tech/i.test(connectionString) ||
+    env.PGSSL === "1";
+  if (!needsSsl) return { connectionString, ssl: undefined };
+  if (env.PGSSL_INSECURE === "1") {
+    return {
+      connectionString: connectionString.replace(/([?&])sslmode=[^&]*(&|$)/i, (_m, lead, tail) => (tail ? lead : "")),
+      ssl: { rejectUnauthorized: false },
+    };
+  }
+  const pinned = /sslmode=/i.test(connectionString)
+    ? connectionString.replace(/sslmode=(prefer|require|verify-ca)/i, "sslmode=verify-full")
+    : connectionString;
+  return { connectionString: pinned, ssl: true };
+}
+
 export function getPool(): Pool {
   if (!pool) {
-    const connectionString = databaseUrl();
-    const needsSsl =
-      !!connectionString &&
-      (/sslmode=require/i.test(connectionString) ||
-        /neon\.tech/i.test(connectionString) ||
-        process.env.PGSSL === "1");
-    pool = new Pool({
-      connectionString,
-      ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
-      max: 5,
-    });
+    pool = new Pool({ ...poolConfig(databaseUrl()), max: 5 });
   }
   return pool;
 }
