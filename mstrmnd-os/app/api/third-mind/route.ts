@@ -3,6 +3,7 @@ import { blockBots } from "@/lib/bot-guard";
 import { thirdMind } from "@/agent/lib/third-mind";
 import { getSession } from "@/lib/auth";
 import { thirdMindClientError } from "@/lib/missing-database";
+import { assertOrdinaryMemoryKey } from "@/agent/lib/alliance";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +48,11 @@ export async function POST(req: NextRequest) {
       { error: "key and content are required" },
       { status: 400 },
     );
+  }
+  try {
+    assertOrdinaryMemoryKey(body.key.trim());
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 403 });
   }
   try {
     const observation = await thirdMind().write({

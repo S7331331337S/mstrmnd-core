@@ -120,7 +120,8 @@ export class FileThirdMindStore implements ThirdMindStore {
   }
 
   async search(scope: string, query: string, limit = 10): Promise<SearchHit[]> {
-    const terms = tokenize(query);
+    // "or" is the websearch_to_tsquery disjunction keyword, not a topic term.
+    const terms = tokenize(query).filter((t) => t !== "or");
     return loadAll(this.path)
       .filter((r) => r.scope === scope)
       .map((r) => ({ ...r, score: scoreRow(r, terms) }))
