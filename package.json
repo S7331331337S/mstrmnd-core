@@ -27,6 +27,7 @@
     "board:materialize": "bash apps/board/scripts/materialize-vendor.sh",
     "board:verify": "bash apps/board/scripts/materialize-vendor.sh && npm --prefix apps/board ci && npm --prefix apps/board run typecheck && npm --prefix apps/board test",
     "operator:init": "python3 scripts/init-operator-pack.py",
+    "operator:verify": "python3 scripts/verify-operator-pack.py && OBSIDIAN_VAULT_PATH=operators/operator-zero NODE_ENV=test MSTRMND_MODEL_PROVIDER=echo pnpm --filter @mstrmnd/hermes exec tsx src/index.ts --dry-run --goal \"Summarize operator context\"",
     "hermes:dry": "pnpm --filter @mstrmnd/hermes dev -- --dry-run"
   },
   "devDependencies": {

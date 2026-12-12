@@ -37,6 +37,16 @@ jobs:
       - name: Doctrine pin + fixture self-test
         run: pnpm doctrine:ci
 
+      - name: Operator Zero dogfood pack (#93 AC1-AC3)
+        run: python3 scripts/verify-operator-pack.py
+
+      - name: Hermes dry-run on the Operator Zero pack (#93 AC2)
+        env:
+          NODE_ENV: test
+          MSTRMND_MODEL_PROVIDER: echo
+          OBSIDIAN_VAULT_PATH: ${{ github.workspace }}/operators/operator-zero
+        run: pnpm --filter @mstrmnd/hermes exec tsx src/index.ts --dry-run --goal "Summarize operator context"
+
       - name: Sync live doctrine when actively pinned
         if: ${{ hashFiles('doctrine.pin.json') != '' }}
         env:
