@@ -45,6 +45,26 @@ function writeStoredUi(ui: UiMode) {
   }
 }
 
+type BuildSource = typeof import("@/lib/lab/export-component").buildComponentSource;
+
+/**
+ * Writes text that isn't ready yet. ClipboardItem accepts a promise, so Safari
+ * registers the write inside the user gesture and fills it once the text resolves.
+ */
+async function writePendingClipboard(text: Promise<string>) {
+  try {
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      const blob = text.then((t) => new Blob([t], { type: "text/plain" }));
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+      return true;
+    }
+    await navigator.clipboard.writeText(await text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isTypingTarget(el: EventTarget | null) {
   if (!(el instanceof HTMLElement)) return false;
   if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
@@ -133,10 +153,37 @@ export function LightFieldLab({
     }
   };
 
+  const exporterRef = useRef<BuildSource | null>(null);
+  const loadExporter = useCallback(
+    () =>
+      import("@/lib/lab/export-component").then((m) => {
+        exporterRef.current = m.buildComponentSource;
+        return m.buildComponentSource;
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    if (mounted) void loadExporter().catch(() => {});
+  }, [mounted, loadExporter]);
+
   const copyComponent = async () => {
-    const { buildComponentSource } = await import("@/lib/lab/export-component");
-    const src = buildComponentSource(params);
-    if (await writeClipboard(src)) {
+    const snapshot = params;
+    const ready = exporterRef.current;
+    let ok: boolean;
+    let src: string;
+
+    if (ready) {
+      // Clipboard call happens before any await so Safari keeps the click's user activation.
+      src = ready(snapshot);
+      ok = await writeClipboard(src);
+    } else {
+      const srcPromise = loadExporter().then((build) => build(snapshot));
+      ok = await writePendingClipboard(srcPromise);
+      src = await srcPromise;
+    }
+
+    if (ok) {
       setManualCode(null);
       say("Component copied. Paste it into components/light-field.tsx.");
     } else {
