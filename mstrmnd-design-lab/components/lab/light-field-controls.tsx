@@ -52,11 +52,25 @@ function useCompactPanel() {
   return compact;
 }
 
+/** Fingers need bigger knobs than cursors (iPad, phones). */
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(pointer: coarse)");
+    const upd = () => setCoarse(mq.matches);
+    upd();
+    mq.addEventListener("change", upd);
+    return () => mq.removeEventListener("change", upd);
+  }, []);
+  return coarse;
+}
+
 /** Presets, a Sliders / Knobs toggle, and either hardware knobs or range sliders. */
 export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) {
   const uid = useId();
   const active = matchPreset(params);
   const compact = useCompactPanel();
+  const coarse = useCoarsePointer();
   return (
     <div className="lf-controls flex flex-col">
       <div role="group" aria-labelledby={`${uid}-presets`} className="lf-presets">
@@ -108,7 +122,7 @@ export function LightFieldControls({ params, onChange, ui, onUiChange }: Props) 
                   value={params[k]}
                   onChange={(v) => onChange({ ...params, [k]: v })}
                   tone={i % 2 === 0 ? "chrome" : "obsidian"}
-                  size={compact ? 40 : 52}
+                  size={coarse ? 64 : compact ? 40 : 52}
                 />
                 <label htmlFor={id} className="text-center text-[12px] leading-tight text-foreground">
                   {m.label}
