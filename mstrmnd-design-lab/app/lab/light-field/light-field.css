@@ -269,20 +269,23 @@
 
 /* Phones: bottom sheet with a grabber. */
 @media (max-width: 640px) {
+  /* The stage is taller than the viewport on phones, so pin to the viewport instead. */
   .lf-handle {
-    top: auto;
-    bottom: 16px;
-    right: 16px;
+  position: fixed;
+  top: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  right: 16px;
     min-height: 56px;
     border-right: 1px solid var(--line-strong);
     transform: none;
   }
   .lf-handle-grip { width: 4px; height: 24px; }
   .lf-tray {
-    top: auto;
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
+  position: fixed;
+  top: auto;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
     width: auto;
     max-width: none;
     height: min(72dvh, 620px);
