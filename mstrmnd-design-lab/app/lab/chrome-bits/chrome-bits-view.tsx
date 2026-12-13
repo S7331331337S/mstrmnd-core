@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { MetallicPaint, ReflectiveCard, SpotlightCard } from "@/app/_components/bits";
+import { ReflectiveCard, SpotlightCard } from "@/app/_components/bits";
+import { ChromeWordmark } from "@/app/_components/ChromeWordmark";
 
 const FEATURES = [
   {
@@ -36,40 +36,7 @@ const FEATURES = [
   },
 ] as const;
 
-function useOffscreenPause() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(true);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    let inView = false;
-    const sync = () => setPaused(document.hidden || !inView);
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        inView = entry.isIntersecting && entry.intersectionRatio >= 0.12;
-        sync();
-      },
-      { threshold: [0, 0.12, 0.25] },
-    );
-    io.observe(el);
-
-    document.addEventListener("visibilitychange", sync);
-    sync();
-    return () => {
-      io.disconnect();
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, []);
-
-  return { ref, paused };
-}
-
 export function ChromeBitsView() {
-  const hero = useOffscreenPause();
-
   return (
     <main className="mx-auto max-w-6xl px-5 sm:px-8 pb-24 pt-12">
       <p className="mono text-[12px] uppercase tracking-[0.22em] text-muted-strong">Design lab · Chrome Bits</p>
@@ -78,28 +45,7 @@ export function ChromeBitsView() {
         <h1 id="chrome-bits-hero" className="sr-only">
           MSTRMND
         </h1>
-        <div
-          ref={hero.ref}
-          className="relative h-[min(52vh,520px)] min-h-[260px] w-full overflow-hidden border border-line-strong bg-background"
-        >
-          <MetallicPaint
-            imageSrc="/brand/mstrmnd-wordmark.svg"
-            color="#ffffff"
-            backgroundColor="transparent"
-            dispersion={0}
-            softness={0.08}
-            density={2.2}
-            distortion={0.05}
-            edgeBend={0.7}
-            speed={0.7}
-            scale={0.72}
-            mouseTilt={0.45}
-            intro
-            paused={hero.paused}
-            className="h-full w-full"
-            style={{ width: "100%", height: "100%" }}
-          />
-        </div>
+        <ChromeWordmark />
         <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-muted">
           A first look you can put in front of a client. The wordmark, the feature cards, and a member badge — ready to
           demo, in the same language as the OS.
