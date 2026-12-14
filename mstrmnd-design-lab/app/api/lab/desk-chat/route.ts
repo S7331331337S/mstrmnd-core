@@ -1,3 +1,4 @@
+import { deskLiveChatEnabled } from "@/lib/lab/desk-access";
 import { convertToModelMessages, streamText, tool, type UIMessage } from "ai";
 import { DESK_DEFAULTS, DESK_KEYS, DESK_SPECS, SCENES, clampDesk, type DeskValues } from "@/lib/lab/desk-controls";
 import { DESK_TOOL_DEFS, MAX_USER_MESSAGES } from "@/lib/lab/desk-tools";
@@ -11,7 +12,7 @@ import { DESK_TOOL_DEFS, MAX_USER_MESSAGES } from "@/lib/lab/desk-tools";
 export const maxDuration = 30;
 
 const MODEL = "google/gemini-2.5-flash";
-/** Per-instance daily ceiling on model calls, so a public preview can't run up spend. */
+/** Per-instance daily ceiling on model calls, so an internal preview can't run up spend. */
 const DAILY_CAP = 300;
 let day = "";
 let used = 0;
@@ -39,6 +40,12 @@ If a tool result says "skipped: you were holding it", the person has that contro
 Current panel: ${panel}.`;
 
 export async function POST(req: Request) {
+  if (!deskLiveChatEnabled()) {
+    return Response.json({ error: "Live chat is only available in the private preview." }, {
+      status: 403,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
   let body: { messages?: UIMessage[]; panel?: unknown };
   try {
     body = await req.json();
