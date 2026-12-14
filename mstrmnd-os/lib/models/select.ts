@@ -13,9 +13,15 @@ import { REASONING_LEVELS, type GatewayModel, type ReasoningLevel } from "./cata
 export const MODEL_HEADER = "x-mstrmnd-model";
 export const MODEL_PARAMS_HEADER = "x-mstrmnd-model-params";
 
-/** The chat default when no env override is set. */
-export const DEFAULT_MODEL = "google/gemini-4-neon";
-export const DEFAULT_FALLBACKS = ["google/gemini-2.5-flash", "openai/gpt-oss-120b"] as const;
+/**
+ * The chat default when no env override is set.
+ *
+ * Keep the default on a broadly available Gateway model. Experimental catalog
+ * entries such as Gemini 4 Neon remain selectable, but must not make a new
+ * operator's first turn depend on preview-model availability.
+ */
+export const DEFAULT_MODEL = "google/gemini-2.5-flash";
+export const DEFAULT_FALLBACKS = ["openai/gpt-oss-120b"] as const;
 export const DEFAULT_REASONING: ReasoningLevel = "medium";
 
 export interface ModelParams {
