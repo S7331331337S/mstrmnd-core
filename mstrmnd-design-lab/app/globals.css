@@ -2,6 +2,7 @@
 @import "../design-layer/tokens.css";
 @import "../design-layer/effects.css";
 @import "../design-layer/loop.css";
+@import "../design-layer/vivid.css";
 
 @theme inline {
   --color-background: var(--background);

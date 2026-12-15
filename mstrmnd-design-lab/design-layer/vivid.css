@@ -1,0 +1,155 @@
+/*
+ * Vivid experience — opt-in layer over the default monochrome system.
+ * Everything here is scoped to [data-experience="vivid"], so mono stays
+ * byte-for-byte the default Platinum/obsidian look.
+ */
+
+@property --vivid-hue {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Toggle (both modes) */
+.experience-toggle-track {
+  transition: background var(--duration-os) var(--ease-os), border-color var(--duration-os) var(--ease-os);
+}
+.experience-toggle-thumb {
+  transition: transform 260ms var(--ease-os), background var(--duration-os) var(--ease-os);
+}
+.experience-toggle:focus-visible {
+  outline: 1px solid var(--chrome);
+  outline-offset: 2px;
+}
+
+[data-experience="vivid"] {
+  --line: oklch(1 0 0 / 9%);
+  --line-strong: oklch(1 0 0 / 16%);
+  --surface: oklch(0.164 0 0 / 62%);
+  --surface-2: oklch(0.222 0 0 / 66%);
+  --surface-3: oklch(0.286 0 0 / 70%);
+  --accent: oklch(0.82 0.13 calc(var(--vivid-hue) * 1deg));
+  --glow: oklch(0.8 0.15 calc(var(--vivid-hue) * 1deg) / 22%);
+  animation: vivid-hue 24s linear infinite;
+}
+
+@keyframes vivid-hue {
+  to { --vivid-hue: 360; }
+}
+
+[data-experience="vivid"] .experience-toggle-track {
+  background: var(--spectrum-linear);
+  border-color: transparent;
+}
+[data-experience="vivid"] .experience-toggle-thumb {
+  transform: translateX(16px);
+  background: var(--background);
+}
+
+/* Backdrop + stacking */
+.vivid-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+  animation: vivid-fade 900ms var(--ease-os) both;
+}
+[data-experience="vivid"] body > main,
+[data-experience="vivid"] body > footer {
+  position: relative;
+  z-index: 1;
+}
+[data-experience="vivid"] body > header {
+  background: color-mix(in oklch, var(--background) 55%, transparent);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+[data-experience="vivid"] body > footer {
+  background: color-mix(in oklch, var(--background) 45%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+/* Cursor-follow light across the page */
+[data-experience="vivid"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(
+    420px circle at var(--vivid-x, 50%) var(--vivid-y, 40%),
+    oklch(0.85 0.12 calc(var(--vivid-hue) * 1deg) / 9%),
+    transparent 70%
+  );
+  mix-blend-mode: screen;
+}
+
+/* Animated spectrum rails */
+[data-experience="vivid"] .spectrum-rail {
+  background: linear-gradient(90deg in oklch increasing hue, var(--spectrum-1), var(--spectrum-3), var(--spectrum-5), var(--spectrum-1)) 0 0 / 200% 100%;
+  height: 2px;
+  animation: vivid-rail 6s linear infinite;
+  box-shadow: 0 0 18px oklch(0.74 0.14 220 / 55%);
+}
+@keyframes vivid-rail {
+  to { background-position: -200% 0; }
+}
+
+/* Signature: prismatic headlines */
+[data-experience="vivid"] main h1 {
+  background: linear-gradient(100deg in oklch increasing hue, var(--spectrum-1), var(--spectrum-2), var(--spectrum-3), var(--spectrum-4), var(--spectrum-5), var(--spectrum-1)) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vivid-rail 10s linear infinite;
+}
+
+/* Nav */
+[data-experience="vivid"] .nav-item {
+  transition: color var(--duration-os) var(--ease-os), box-shadow 240ms var(--ease-os), background var(--duration-os) var(--ease-os);
+}
+[data-experience="vivid"] .nav-item:hover,
+[data-experience="vivid"] .nav-item[aria-current="page"] {
+  box-shadow: inset 0 -2px 0 var(--accent), 0 8px 24px -12px var(--accent);
+}
+
+/* Surfaces lift and catch light on hover */
+[data-experience="vivid"] main :is(.bg-surface, .bg-surface-2, article) {
+  transition: transform 320ms var(--ease-os), box-shadow 320ms var(--ease-os), border-color 320ms var(--ease-os);
+}
+[data-experience="vivid"] main :is(.bg-surface, .bg-surface-2, article):hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in oklch, var(--accent) 60%, transparent);
+  box-shadow: 0 18px 50px -22px var(--accent), 0 0 0 1px color-mix(in oklch, var(--accent) 35%, transparent);
+}
+
+/* Staggered entrance whenever vivid turns on or a page loads */
+[data-experience="vivid"] main > * {
+  animation: vivid-rise 700ms var(--ease-os) both;
+}
+[data-experience="vivid"] main > *:nth-child(2) { animation-delay: 80ms; }
+[data-experience="vivid"] main > *:nth-child(3) { animation-delay: 160ms; }
+[data-experience="vivid"] main > *:nth-child(4) { animation-delay: 240ms; }
+[data-experience="vivid"] main > *:nth-child(n + 5) { animation-delay: 320ms; }
+
+@keyframes vivid-rise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes vivid-fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-experience="vivid"],
+  [data-experience="vivid"] .spectrum-rail,
+  [data-experience="vivid"] main h1,
+  [data-experience="vivid"] main > *,
+  .vivid-backdrop {
+    animation: none;
+  }
+  [data-experience="vivid"] main :is(.bg-surface, .bg-surface-2, article):hover {
+    transform: none;
+  }
+}

@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MetallicPaint } from "@/app/_components/bits";
+import { useExperience } from "@/app/_components/experience/experience-store";
 
 export function SiteFooter() {
   const ref = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(true);
+  const vivid = useExperience() === "vivid";
 
   useEffect(() => {
     const el = ref.current;
@@ -39,7 +41,7 @@ export function SiteFooter() {
           imageSrc="/brand/mstrmnd-wordmark.svg"
           color="#ffffff"
           backgroundColor="transparent"
-          dispersion={0}
+          dispersion={vivid ? 0.6 : 0}
           softness={0.08}
           density={2.2}
           distortion={0.05}
