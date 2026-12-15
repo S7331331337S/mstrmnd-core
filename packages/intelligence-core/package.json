@@ -9,8 +9,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mstrmnd/schemas": "workspace:*",
     "@mstrmnd/connectors": "workspace:*",
-    "ai": "7.1.0"
+    "@mstrmnd/schemas": "workspace:*",
+    "ai": "7.1.5"
   }
 }
