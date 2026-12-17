@@ -13,11 +13,11 @@
     "check": "tsx src/cli.ts check"
   },
   "dependencies": {
-    "@vercel/sdk": "^1.28.65",
-    "tsx": "^4.23.15",
+    "@vercel/sdk": "^1.28.76",
+    "tsx": "^4.23.16",
     "vercel": "^65.17.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.12"
   }
 }
