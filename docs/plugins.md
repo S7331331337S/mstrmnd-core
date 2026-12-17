@@ -49,6 +49,40 @@ Anything without a documented, public path is shown as **coming soon** with the 
 
 Generate a key without printing it: `openssl rand -base64 32 | vercel env add MSTRMND_PLUGINS_KEY production --sensitive`.
 
+## Enablement checklist
+
+Staged, not enabled by merging this doc: the flag stays off in production until
+each step below is done deliberately. Live state before enablement: `/plugins`
+redirects to sign-in (307) and `/eve/v1/mcp` returns 401 without an agent key.
+
+1. **Set env vars in Vercel** (project serving `core.mstrmnd.dev`), for both
+   **Production** and **Preview**:
+   - `MSTRMND_PLUGINS=1`
+   - `NEXT_PUBLIC_MSTRMND_PLUGINS=1`
+   - `MSTRMND_PLUGINS_KEY` — Sensitive; 32 bytes, base64 (see "Env vars" above
+     for a generate-without-printing command). Never commit the value; the
+     placeholders in `.env.example` are not secrets.
+2. **Redeploy** production (and let the branch preview rebuild) so the new env
+   vars take effect — env changes do not apply to existing deployments.
+3. **Sign in and open `/plugins`**; confirm the registry loads instead of
+   redirecting / showing the feature as off.
+4. **Create an agent key** in `/plugins` (per-workspace `mmk_ak_…` key; only its
+   SHA-256 hash is stored). Copy it once into the client's secret store.
+5. **Add the Cursor MCP entry** pointing at `/eve/v1/mcp` on the production
+   origin, sending the agent key as the bearer/header credential the page
+   shows; verify `tools/list` returns `agent_start` / `agent_get` /
+   `agent_update` / `agent_cancel`.
+6. **Smoke-test**: run one `agent_start` → `agent_get` round-trip from Cursor
+   before announcing the surface.
+
+### Rollback
+
+Unset (or set to `0`) `MSTRMND_PLUGINS` and `NEXT_PUBLIC_MSTRMND_PLUGINS` in
+Vercel and redeploy. That turns the feature off again without a code revert.
+Leave `MSTRMND_PLUGINS_KEY` in place while any stored connection secrets exist,
+so they remain decryptable when the flag is re-enabled; rotate via
+`MSTRMND_PLUGINS_KEY_PREVIOUS` if the key itself is suspect.
+
 ## Core plugin SDK (`@mstrmnd/plugin`)
 
 Separate from the `mstrmnd-os` registry above: this SDK extends the **core runtime** (`@mstrmnd/intelligence-core`) behind the HTTP host, MCP (stdio + HTTP), and ADK card. It does not depend on image packaging; plugins load from module specifiers at boot.
