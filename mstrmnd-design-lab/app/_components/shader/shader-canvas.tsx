@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useRenderSettings } from "@/components/workspace/render-settings";
 import { buildShaderDoc, type ShaderCommand } from "@/lib/shader/doc";
 import { aspectRatio, parseShaderMessage, resolveUniforms, type ShaderAspect, type ShaderMessage, type ShaderSpec } from "@/lib/shader/spec";
 
@@ -45,6 +46,7 @@ export function ShaderCanvas({
   /** Skip the fixed aspect box and fill the parent (used by the chrome hero). */
   fill?: boolean;
 }) {
+  const { fps, dpr, paused: workspacePaused, report, clear } = useRenderSettings();
   const nonce = useId().replace(/[^a-zA-Z0-9]/g, "");
   const frame = useRef<HTMLIFrameElement>(null);
   const [inView, setInView] = useState(true);
@@ -81,13 +83,16 @@ export function ShaderCanvas({
       if (msg.type === "ready") {
         setReadyFor(doc);
         onStatusRef.current?.({ state: "ready", backend: msg.backend });
+      } else if (msg.type === "stats") {
+        report({ ...msg, id: nonce, label });
       } else {
+        clear(nonce);
         onStatusRef.current?.({ state: "error", error: msg });
       }
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [doc, nonce]);
+    return () => { window.removeEventListener("message", onMessage); clear(nonce); };
+  }, [doc, nonce, report, clear, label]);
 
   // Pause when scrolled off-screen.
   useEffect(() => {
@@ -99,13 +104,19 @@ export function ShaderCanvas({
   }, [doc]);
 
   const ready = doc !== null && readyFor === doc;
-  const run = ready && inView && !paused;
+  const run = ready && inView && !paused && !workspacePaused;
+  useEffect(() => {
+    if (!ready) return;
+    const cmd: ShaderCommand = { source: "mstrmnd-shader-host", id: nonce, cmd: "settings", fps, dpr };
+    frame.current?.contentWindow?.postMessage(cmd, "*");
+  }, [ready, nonce, fps, dpr]);
   useEffect(() => {
     const win = frame.current?.contentWindow;
     if (!win || !ready) return;
     const cmd: ShaderCommand = { source: "mstrmnd-shader-host", id: nonce, cmd: "run", value: run };
+    if (!run) clear(nonce);
     win.postMessage(cmd, "*"); // iframe origin is opaque; the message carries no secrets
-  }, [run, ready, nonce]);
+  }, [run, ready, nonce, clear]);
 
   const valuesKey = JSON.stringify(values ?? {});
   useEffect(() => {
