@@ -186,10 +186,11 @@ export const GLSL_TEMPLATE = `void main() {
 }`;
 
 /** Cap constants the runtime enforces. */
-export const SHADER_RUNTIME = { maxDpr: 2, maxFps: 30, maxSide: 2048, staticTime: 1 } as const;
+export const SHADER_RUNTIME = { maxDpr: 2, maxFps: 120, maxSide: 2048, staticTime: 1 } as const;
 
 /** Messages the iframe posts to the host. Validated by `parseShaderMessage`. */
 export type ShaderMessage =
+  | { type: "stats"; backend: "webgpu" | "webgl2"; fps: number; width: number; height: number }
   | { type: "ready"; backend: "webgpu" | "webgl2" }
   | { type: "error"; backend: "webgpu" | "webgl2" | "none"; kind: "compile" | "unsupported" | "runtime"; errors: Array<{ line: number | null; message: string }> };
 
@@ -201,6 +202,12 @@ export function parseShaderMessage(data: unknown, id: string): ShaderMessage | n
   if (typeof data !== "object" || data === null) return null;
   const d = data as Record<string, unknown>;
   if (d.source !== "mstrmnd-shader" || d.id !== id) return null;
+  if (d.type === "stats") {
+    if (d.backend !== "webgpu" && d.backend !== "webgl2") return null;
+    if (![d.fps, d.width, d.height].every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)) return null;
+    if ((d.fps as number) > 1000 || (d.width as number) > SHADER_RUNTIME.maxSide || (d.height as number) > SHADER_RUNTIME.maxSide) return null;
+    return { type: "stats", backend: d.backend, fps: d.fps as number, width: d.width as number, height: d.height as number };
+  }
   if (d.type === "ready") {
     return d.backend === "webgpu" || d.backend === "webgl2" ? { type: "ready", backend: d.backend } : null;
   }

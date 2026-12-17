@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useRenderSettings } from "@/components/workspace/render-settings";
 import { buildComponentSource } from "@/lib/lab/export-component";
 import {
   DEFAULT_UI,
+  DEFAULT_PARAMS,
   UI_STORAGE_KEY,
   paramsToQuery,
   type LightFieldParams,
@@ -45,6 +47,7 @@ export function LightFieldLab({
   initialUi: UiMode | null;
   debug?: boolean;
 }) {
+  const { fps, dpr, paused } = useRenderSettings();
   const uid = useId();
   const [params, setParams] = useState(initial);
   const [ui, setUi] = useState<UiMode>(initialUi ?? DEFAULT_UI);
@@ -54,6 +57,8 @@ export function LightFieldLab({
   const [message, setMessage] = useState("");
   const [manualCode, setManualCode] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   useEffect(() => {
     if (initialUi) {
@@ -92,7 +97,7 @@ export function LightFieldLab({
   };
 
   const copyComponent = async () => {
-    const src = buildComponentSource(params);
+    const src = buildComponentSource(params, { fps, dpr });
     if (await writeClipboard(src)) {
       setManualCode(null);
       say("Component copied. Paste it into components/light-field.tsx.");
@@ -107,44 +112,35 @@ export function LightFieldLab({
     say((await writeClipboard(url)) ? "Link copied." : "Clipboard is blocked here.");
   };
 
-  const showNote = debug || mode !== "animated";
-  const liveNote = mode === "animated" ? `Live · ${backend ?? "…"}` : MODE_NOTE[mode];
+  const liveNote = mode !== "animated" ? MODE_NOTE[mode] : paused ? "Paused" : backend ? `Live · ${backend}` : "Initializing renderer…";
 
   return (
-    <main data-lab="light-field" className="relative h-[calc(100dvh-52px)] min-h-[560px] overflow-hidden">
-      <LightField params={params} className="absolute inset-0" onMode={setMode} onBackend={setBackend} />
-      <div className="lf-copy-scrim pointer-events-none absolute inset-0" aria-hidden />
-
-      <div className="pointer-events-none relative max-w-xl px-6 pt-14 sm:px-10 sm:pt-20">
-        <p className="mono text-[11px] uppercase tracking-[0.22em] text-muted-strong">Lab · Light field</p>
-        <h1 className="mt-3 text-4xl font-medium tracking-tight text-foreground sm:text-5xl">
-          Light that bends around your cursor.
-        </h1>
-        <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted-strong">
-          The same liquid-chrome field as the design lab shader, ready to tune, share by link, and paste into any Next.js app.
-        </p>
-        {showNote && (
-          <p className="mono mt-6 text-[11px] text-muted-strong" data-testid="mode-note">
-            {liveNote}
-          </p>
-        )}
-      </div>
-
-      <div className="lf-dock absolute inset-x-3 bottom-3 z-10 flex min-h-0 flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-4 sm:w-[380px]">
+    <main data-lab="light-field" className="studio-page">
+      <header className="studio-heading">
+        <div><p className="workspace-eyebrow">Workspace / Studio</p><h1>Light field <span>001</span></h1></div>
+        <button type="button" className="workspace-button" onClick={() => setParams({ ...DEFAULT_PARAMS })}>Reset look</button>
+      </header>
+      <div className={`studio-desk ${open ? "" : "inspector-closed"}`}>
+        <section className="studio-stage" aria-label="Light field canvas">
+          <div className="studio-stage-bar mono"><span>LIQUID CHROME / LIVE CANVAS</span><span data-testid="mode-note">{liveNote}</span></div>
+          <div className="studio-canvas"><LightField params={params} className="absolute inset-0" onMode={setMode} onBackend={setBackend} /></div>
+          <div className="studio-stage-footer"><span>Move the pointer through the field.</span><span>WGSL / GLSL</span></div>
+        </section>
+      <div className="studio-inspector">
         <button
           type="button"
-          className="chip pressable lf-chip lf-panel shrink-0"
+          className="workspace-button studio-inspector-toggle"
           aria-expanded={open}
           aria-controls={`${uid}-panel`}
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? "Hide controls" : "Show controls"}
+          {open ? "Inspector −" : "Inspector +"}
         </button>
         <section
           id={`${uid}-panel`}
           aria-label="Light field controls"
           hidden={!open}
-          className="lf-panel prism-card flex w-full min-h-0 flex-1 flex-col overflow-hidden border border-line-strong"
+          className="lf-panel studio-inspector-panel"
         >
           <div className="lf-panel-body min-h-0 flex-1 overflow-y-auto">
             <LightFieldControls params={params} onChange={setParams} ui={ui} onUiChange={changeUi} />
@@ -173,6 +169,8 @@ export function LightFieldLab({
           </div>
         </section>
       </div>
+      </div>
+      <p className="studio-note mono">TARGET ≠ GUARANTEE · 120 fps needs a compatible display and a frame budget below 8.33 ms. Lower density to reduce GPU load. Reduced motion stays static.</p>
     </main>
   );
 }

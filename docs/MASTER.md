@@ -212,6 +212,10 @@ Update checkboxes here when work lands.
 - [x] Durable resumable runs + typed audit/policy/eval contracts (#125, #122)
 - [ ] Run `mstrmnd-design-lab` `controls.test.ts` in CI
 
+### Next (Design Lab)
+
+- [ ] Merge and hardware-profile the Console / Studio workspace and frame-pacing fixes (review branch: `feat/lab-console-studio`; submitted-FPS telemetry is not a 120 FPS hardware certification)
+
 ### Next (Board)
 
 - [x] Verify Board intact here (typecheck, SSE tests, web export / demo)

@@ -15,33 +15,15 @@ const KNOBS: Knob[] = [
 
 type Values = Record<Knob["key"], number>;
 
-/** A range input that shows the draft while dragging and commits on release (each commit remounts the shader). */
+/** Changes are live uniforms; the GPU program stays mounted during a sweep. */
 function KnobInput({ knob, value, onCommit }: { knob: Knob; value: number; onCommit: (v: number) => void }) {
-  const [draft, setDraft] = useState<number | null>(null);
-  const shown = draft ?? value;
-  const commit = () => {
-    if (draft !== null) onCommit(draft);
-    setDraft(null);
-  };
   return (
     <label className="prism-card block p-4">
       <div className="flex items-center justify-between text-[12px] text-muted">
-        {knob.label}
-        <span className="mono tabular text-foreground">{knob.step >= 1 ? shown : shown.toFixed(2)}</span>
+        {knob.label}<span className="mono tabular text-foreground">{knob.step >= 1 ? value : value.toFixed(2)}</span>
       </div>
-      <input
-        type="range"
-        min={knob.min}
-        max={knob.max}
-        step={knob.step}
-        value={shown}
-        onChange={(e) => setDraft(Number(e.target.value))}
-        onPointerUp={commit}
-        onKeyUp={commit}
-        onBlur={commit}
-        className="mt-3 w-full accent-[var(--signal)]"
-        aria-label={knob.label}
-      />
+      <input type="range" min={knob.min} max={knob.max} step={knob.step} value={value}
+        onChange={(e) => onCommit(Number(e.target.value))} className="mt-3 w-full accent-[var(--signal)]" aria-label={knob.label} />
       <p className="mt-2 text-[11px] text-faint">{knob.hint}</p>
     </label>
   );
@@ -57,7 +39,6 @@ export default function ShaderPage() {
   });
   const [pointer, setPointer] = useState(true);
   const [coalesce, setCoalesce] = useState(false);
-  const key = `${Object.values(v).join("-")}-${pointer}-${coalesce}`;
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-10">
@@ -65,12 +46,11 @@ export default function ShaderPage() {
       <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-muted">
         Monochrome mercury on black: sphere-traced smooth-union metaballs, a fake studio HDRI, Fresnel mirror shading and sharp speculars.
         It runs on the shared <span className="mono text-muted-strong">show_shader</span> runtime (WebGPU, then handwritten WebGL2),
-        capped at 30 fps and 2× DPR and paused off-screen. With <span className="mono text-muted-strong">prefers-reduced-motion</span> or
+        with selectable 30/60/120 fps targets and pixel density, and paused off-screen. With <span className="mono text-muted-strong">prefers-reduced-motion</span> or
         no WebGL it shows a static chrome still. Move the pointer to drag a droplet through it.
       </p>
       <div className="relative mt-8 h-[62vh] min-h-[380px] overflow-hidden border border-line-strong">
         <ChromeField
-          key={key}
           className="h-full w-full"
           blobs={v.blobs}
           viscosity={v.viscosity}
