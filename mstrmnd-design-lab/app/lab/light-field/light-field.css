@@ -183,12 +183,143 @@
   filter: drop-shadow(0 0 10px oklch(0.96 0 0 / 0.55));
 }
 
-/* The controls dock fills the column under the hide/show chip and must
-   fit a 1280×800 lab window (748px under the 52px nav) without clipping
-   the footer or scrolling the Presets label off-screen. */
-.lf-dock {
-  max-height: calc(100dvh - 52px - 1.5rem);
+/* Slide-out controller tray. Closed by default so the field paints alone;
+   side sheet from the right on tablet/desktop, bottom sheet on phones. */
+[data-lab="light-field"] {
+  --lf-tray-w: 400px;
+  --lf-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --lf-dur: 420ms;
 }
+
+.lf-handle {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 88px;
+  padding: 14px 16px 14px 12px;
+  border: 1px solid var(--line-strong);
+  border-right: 0;
+  background: color-mix(in oklch, var(--background) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: var(--foreground);
+  text-align: left;
+  transform: translateY(-50%);
+  transition: transform var(--lf-dur) var(--lf-ease), opacity 200ms ease;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lf-handle:hover { background: color-mix(in oklch, var(--surface-3) 90%, transparent); }
+.lf-handle:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.lf-handle-grip {
+  width: 4px;
+  height: 36px;
+  border-radius: 2px;
+  background: linear-gradient(var(--chrome-hi), var(--chrome) 50%, var(--surface-3));
+}
+.lf-handle-text { display: flex; flex-direction: column; gap: 2px; }
+[data-tray="open"] .lf-handle {
+  transform: translate(calc(-1 * var(--lf-tray-w) - 12px), -50%);
+}
+
+.lf-tray {
+  position: absolute;
+  z-index: 30;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: var(--lf-tray-w);
+  max-width: calc(100vw - 24px);
+  transform: translateX(calc(100% + 24px));
+  visibility: hidden;
+  transition: transform var(--lf-dur) var(--lf-ease), visibility 0s linear var(--lf-dur);
+  box-shadow: 0 24px 80px oklch(0 0 0 / 0.6);
+}
+[data-tray="open"] .lf-tray {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--lf-dur) var(--lf-ease), visibility 0s;
+}
+
+.lf-tray-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  border: 0;
+  background: oklch(0 0 0 / 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--lf-dur) var(--lf-ease);
+}
+
+.lf-tray-header { padding: 0.9rem 1.25rem; }
+.lf-tray-grabber { display: none; }
+.lf-tray-loading { padding: 2rem 0; text-align: center; }
+.lf-touch { min-height: 44px; }
+
+/* Tablet portrait and smaller: tray overlays the copy, so dim behind it. */
+@media (max-width: 1100px) {
+  [data-tray="open"] .lf-tray-backdrop { opacity: 1; pointer-events: auto; }
+  [data-tray="open"] .lf-handle { opacity: 0; pointer-events: none; }
+}
+
+/* Phones: bottom sheet with a grabber. */
+@media (max-width: 640px) {
+  /* The stage is taller than the viewport on phones, so pin to the viewport instead. */
+  .lf-handle {
+  position: fixed;
+  top: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  right: 16px;
+    min-height: 56px;
+    border-right: 1px solid var(--line-strong);
+    transform: none;
+  }
+  .lf-handle-grip { width: 4px; height: 24px; }
+  .lf-tray {
+  position: fixed;
+  top: auto;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    height: min(72dvh, 620px);
+    transform: translateY(calc(100% + 16px));
+  }
+  .lf-tray-header { position: relative; padding-top: 1.25rem; }
+  .lf-tray-grabber {
+    display: block;
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface-3);
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-tray, .lf-handle, .lf-tray-backdrop { transition-duration: 1ms; }
+}
+
+/* Touch (iPad): bigger hit areas for chips, toggle and slider thumbs. */
+@media (pointer: coarse) {
+  [data-lab="light-field"] .lf-chip { min-height: 40px; padding-inline: 14px; }
+  [data-lab="light-field"] .lf-ui-option { height: 44px; }
+  .lf-range { height: 36px; }
+  .lf-range::-webkit-slider-runnable-track { height: 4px; }
+  .lf-range::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -11px; }
+  .lf-range::-moz-range-thumb { width: 24px; height: 24px; }
+  .lf-tray-close { min-height: 44px; min-width: 64px; justify-content: center; }
+}
+
 .lf-panel-body { padding: 1.25rem; }
 .lf-panel-footer { padding: 0.75rem 1.25rem; }
 .lf-panel-status { min-height: 1.25rem; }
