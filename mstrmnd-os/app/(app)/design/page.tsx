@@ -16,5 +16,5 @@ export default async function DesignPage({ searchParams }: { searchParams: Promi
   const { set } = await searchParams;
   // The same live Gateway list the real switcher uses, so reviewers see real models and prices.
   const { models, source } = await getCatalog();
-  return <DesignFixtures provider={activeProviderLabel()} set={set} catalog={{ source, default: "google/gemini-4-neon", fallbacks: ["google/gemini-2.5-flash", "openai/gpt-oss-120b"], models }} />;
+  return <DesignFixtures provider={activeProviderLabel()} set={set} catalog={{ source, default: "google/gemini-2.5-flash", fallbacks: ["openai/gpt-oss-120b"], models }} />;
 }

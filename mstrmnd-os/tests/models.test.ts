@@ -133,14 +133,14 @@ test("sanitizers: slugs and params from untrusted input", () => {
   assert.deepEqual(parseModelHeaders(new Headers()), { model: undefined, params: {} });
 });
 
-test("modelChain: Gemini 4 Neon first, then 2.5 Flash, then gpt-oss, honoring env", () => {
-  assert.deepEqual(modelChain({}), ["google/gemini-4-neon", "google/gemini-2.5-flash", "openai/gpt-oss-120b"]);
+test("modelChain: Gemini 2.5 Flash first, then gpt-oss, honoring env", () => {
+  assert.deepEqual(modelChain({}), ["google/gemini-2.5-flash", "openai/gpt-oss-120b"]);
   assert.deepEqual(modelChain({ MSTRMND_MODEL: "openai/gpt-5-mini", MSTRMND_MODEL_FALLBACKS: "" }), ["openai/gpt-5-mini"]);
   assert.deepEqual(modelChain({ MSTRMND_MODEL: "google/gemini-2.5-flash" }), ["google/gemini-2.5-flash", "openai/gpt-oss-120b"], "primary is not repeated as a fallback");
   assert.deepEqual(modelChain({ MSTRMND_MODEL: "bad slug" }).slice(0, 1), [DEFAULT_MODEL]);
 });
 
-const chain = ["google/gemini-4-neon", "google/gemini-2.5-flash", "openai/gpt-oss-120b"];
+const chain = ["google/gemini-2.5-flash", "openai/gpt-oss-120b"];
 
 test("decideModel: a listed pick wins; reasoning defaults to medium and keeps only supported settings", () => {
   const d = decideModel({ request: { model: "google/gemini-2.5-flash", params: { reasoning: "high", temperature: 0.4, topP: 0.5 } }, catalog, chain });
@@ -153,7 +153,7 @@ test("decideModel: a listed pick wins; reasoning defaults to medium and keeps on
   assert.deepEqual(d.caps, { images: true, pdfs: true });
 
   const none = decideModel({ request: { params: {} }, catalog, chain });
-  assert.equal(none.id, "google/gemini-4-neon", "no pick = the default");
+  assert.equal(none.id, "google/gemini-2.5-flash", "no pick = the default");
   assert.equal(none.reasoning, "medium");
 });
 
@@ -165,17 +165,17 @@ test("decideModel: xhigh is allowed on Gemini 4 Neon but not where the model doe
 
 test("decideModel: unknown, retired or hand-typed slugs fall back instead of producing 'model not found'", () => {
   const d = decideModel({ request: { model: "xai/grok-4", params: {} }, catalog, chain });
-  assert.equal(d.id, "google/gemini-4-neon");
+  assert.equal(d.id, "google/gemini-2.5-flash");
   assert.equal(d.requested, "xai/grok-4");
   assert.equal(d.reason, "unknown-model");
 
   // Default itself missing from the catalog: the next one in the chain is used.
-  const noNeon = catalog.filter((m) => m.id !== "google/gemini-4-neon");
-  assert.equal(decideModel({ request: { model: "x/y", params: {} }, catalog: noNeon, chain }).id, "google/gemini-2.5-flash");
+  const noFlash = catalog.filter((m) => m.id !== "google/gemini-2.5-flash");
+  assert.equal(decideModel({ request: { model: "x/y", params: {} }, catalog: noFlash, chain }).id, "openai/gpt-oss-120b");
 
   // Catalog unavailable altogether: trust the head of the chain.
   const empty = decideModel({ request: { model: "x/y", params: {} }, catalog: [], chain });
-  assert.equal(empty.id, "google/gemini-4-neon");
+  assert.equal(empty.id, "google/gemini-2.5-flash");
   assert.equal(empty.reasoning, "provider-default");
 });
 
