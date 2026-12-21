@@ -11,7 +11,7 @@ import { PARAM_KEYS, type LightFieldParams } from "./light-field-params";
  * The template below is assembled with JSON.stringify so the shader can sit
  * inside a JS file without interpolation surprises.
  */
-export function buildComponentSource(p: LightFieldParams): string {
+export function buildComponentSource(p: LightFieldParams, rendering: { fps: number; dpr: number } = { fps: 60, dpr: 1 }): string {
   const defaults = PARAM_KEYS.map((k) => `${k} = ${k === "blobs" ? Math.round(p[k]) : Math.round(p[k] * 100) / 100}`).join(", ");
   const frag = glslPrelude(CHROME_FIELD_PARAM_KEYS) + chromeFieldGlsl({ ...p, anchor: 0, mark: 0 });
   // Declarations, uniform keys and the knob object all come from the shared param list.
@@ -28,7 +28,7 @@ export function buildComponentSource(p: LightFieldParams): string {
 // page (chromeFieldGlsl). Paste into components/light-field.tsx and render
 // <LightField /> inside any sized parent. Default look is monochrome mercury
 // (dispersion = 0). Bump dispersion for a chromatic fringe at specular edges.
-// - DPR capped at 2, frame rate capped at 30
+// - Selected DPR/FPS targets are baked in below; actual FPS depends on hardware
 // - render loop stops while the tab is hidden
 // - prefers-reduced-motion renders one still frame; no WebGL2 shows a static chrome field
 
@@ -42,8 +42,8 @@ const FRAG = ${fragLit};
 const KNOB_KEYS = ${knobKeysLit} as const;
 
 const STATIC_TIME = 1;
-const MAX_DPR = 2;
-const MAX_FPS = 30;
+const MAX_DPR = ${Math.min(2, Math.max(0.5, rendering.dpr))};
+const MAX_FPS = ${[30, 60, 120].includes(rendering.fps) ? rendering.fps : 60};
 
 const FALLBACK =
   "radial-gradient(ellipse 38% 28% at 26% 24%, #d4d4d6aa, transparent 58%), " +
@@ -61,6 +61,12 @@ ${propTypes}
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const knobsRef = useRef<Record<string, number>>(${knobsLit});
+  const redrawRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    knobsRef.current = ${knobsLit};
+    redrawRef.current?.();
+  }, [${depList}]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -115,9 +121,9 @@ ${propTypes}
 
     const resize = () => {
       if (!gl) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-      const w = Math.max(2, Math.round(wrap.clientWidth * dpr));
-      const h = Math.max(2, Math.round(wrap.clientHeight * dpr));
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR, 2048 / Math.max(1, wrap.clientWidth, wrap.clientHeight));
+      const w = Math.max(1, Math.round(wrap.clientWidth * dpr));
+      const h = Math.max(1, Math.round(wrap.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -130,7 +136,7 @@ ${propTypes}
       gl.uniform1f(loc.u_time, time);
       gl.uniform2f(loc.u_resolution, canvas.width, canvas.height);
       gl.uniform2f(loc.u_mouse, mouse.x, mouse.y);
-      const knobs: Record<string, number> = ${knobsLit};
+      const knobs = knobsRef.current;
       for (const k of KNOB_KEYS) gl.uniform1f(loc["u_" + k], knobs[k]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -142,9 +148,10 @@ ${propTypes}
       lastNow = now;
       acc += dt;
       const min = 1 / MAX_FPS;
-      if (acc < min) return;
-      acc = 0;
-      const kk = 1 - Math.exp(-dt * 6);
+      if (acc + 0.0005 < min) return;
+      const elapsed = acc;
+      acc -= min * Math.max(1, Math.floor((acc + 0.0005) / min));
+      const kk = 1 - Math.exp(-elapsed * 6);
       mouse.x += (mouse.tx - mouse.x) * kk;
       mouse.y += (mouse.ty - mouse.y) * kk;
       draw((now - start) / 1000);
@@ -154,7 +161,7 @@ ${propTypes}
     const startLoop = () => {
       if (running || disposed || mq.matches || !gl || document.hidden) return;
       running = true;
-      lastNow = 0;
+      lastNow = performance.now(); acc = 0;
       raf = requestAnimationFrame(frame);
     };
     const stop = () => {
@@ -199,6 +206,7 @@ ${propTypes}
       if (mq.matches || !running) draw(mq.matches ? STATIC_TIME : (performance.now() - start) / 1000);
     });
 
+    redrawRef.current = () => { if (!running) draw(mq.matches ? STATIC_TIME : (performance.now() - start) / 1000); };
     if (!init()) canvas.dataset.mode = "fallback";
     else applyMode();
 
@@ -212,6 +220,7 @@ ${propTypes}
 
     return () => {
       disposed = true;
+      redrawRef.current = null;
       stop();
       ro.disconnect();
       mq.removeEventListener("change", applyMode);
@@ -221,7 +230,7 @@ ${propTypes}
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
     };
-  }, [${depList}]);
+  }, []);
 
   return (
     <div

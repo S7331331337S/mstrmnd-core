@@ -23,7 +23,7 @@ import {
   resolveUniforms,
   wgslPrelude,
   type ShaderSpec,
-} from "./spec";
+} from "./spec.ts";
 
 export const SHADER_CSP = [
   "default-src 'none'",
@@ -44,6 +44,7 @@ export function safeJson(value: unknown): string {
 
 /** Host → iframe commands (`postMessage` with targetOrigin "*": the iframe origin is opaque). */
 export type ShaderCommand =
+  | { source: "mstrmnd-shader-host"; id: string; cmd: "settings"; fps: number; dpr: number }
   | { source: "mstrmnd-shader-host"; id: string; cmd: "run"; value: boolean }
   | { source: "mstrmnd-shader-host"; id: string; cmd: "params"; values: Record<string, number> };
 
@@ -52,7 +53,9 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
   "use strict";
   var cfg = JSON.parse(document.getElementById("cfg").textContent);
   var cv = document.getElementById("c");
-  var FRAME_MS = 1000 / cfg.maxFps;
+  var targetFps = 60, targetDpr = 1, acc = 0;
+  var frames = 0, sampleStart = 0, sizeDirty = true;
+  var cssWidth = 1, cssHeight = 1;
   var running = false, raf = 0, prev = 0, t = 0, backend = "none";
   var mouse = [0.5, 0.5];
   var paramVals = {};
@@ -69,10 +72,13 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
     post({ type: "error", kind: kind, backend: be, errors: errors });
   }
   function sizeCanvas() {
-    var r = cv.getBoundingClientRect();
-    var dpr = Math.min(window.devicePixelRatio || 1, cfg.maxDpr);
-    var w = Math.max(1, Math.min(cfg.maxSide, Math.round(r.width * dpr)));
-    var h = Math.max(1, Math.min(cfg.maxSide, Math.round(r.height * dpr)));
+    if (!sizeDirty) return;
+    sizeDirty = false;
+    var dpr = Math.min(window.devicePixelRatio || 1, targetDpr, cfg.maxDpr);
+    // Scale both axes together so the safety cap never stretches the image.
+    var scale = Math.min(dpr, cfg.maxSide / Math.max(cssWidth, cssHeight));
+    var w = Math.max(1, Math.round(cssWidth * scale));
+    var h = Math.max(1, Math.round(cssHeight * scale));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   }
   function uniformValues(time) {
@@ -91,14 +97,22 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
   function loop(now) {
     if (!running) return;
     raf = requestAnimationFrame(loop);
-    var dt = now - prev;
-    if (dt < FRAME_MS) return;
-    prev = now; t += Math.min(dt, 100) / 1000;
+    var dt = Math.min(now - prev, 100);
+    prev = now; t += dt / 1000; acc += dt;
+    var interval = 1000 / targetFps;
+    // Preserve the remainder and tolerate sub-ms browser timestamp jitter.
+    if (acc + 0.5 < interval) return;
+    acc -= interval * Math.max(1, Math.floor((acc + 0.5) / interval));
     renderOnce(t);
+    frames++;
+    if (now - sampleStart >= 1000) {
+      post({ type: "stats", backend: backend, fps: frames * 1000 / (now - sampleStart), width: cv.width, height: cv.height });
+      frames = 0; sampleStart = now;
+    }
   }
   function start() {
     if (running || !drawFn || failed || !cfg.uniforms.time || document.hidden) return;
-    running = true; prev = performance.now(); raf = requestAnimationFrame(loop);
+    running = true; prev = performance.now(); sampleStart = prev; frames = 0; acc = 0; raf = requestAnimationFrame(loop);
   }
   function stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
   var wantRun = false;
@@ -107,6 +121,13 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
   window.addEventListener("message", function (e) {
     var d = e.data;
     if (!d || d.source !== "mstrmnd-shader-host" || d.id !== cfg.id) return;
+    if (d.cmd === "settings") {
+      if (d.fps === 30 || d.fps === 60 || d.fps === 120) targetFps = Math.min(d.fps, cfg.maxFps);
+      if (typeof d.dpr === "number" && isFinite(d.dpr)) targetDpr = Math.min(cfg.maxDpr, Math.max(0.5, d.dpr));
+      sizeDirty = true; acc = 0;
+      if (!running) renderOnce(t || cfg.staticTime);
+      return;
+    }
     if (d.cmd === "params" && d.values && typeof d.values === "object") {
       for (var i = 0; i < cfg.params.length; i++) {
         var k = cfg.params[i].key, v = d.values[k];
@@ -118,8 +139,14 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
     if (d.cmd !== "run") return;
     wantRun = !!d.value; apply();
   });
-  var resizeObs = window.ResizeObserver ? new ResizeObserver(function () { if (!running) renderOnce(t || cfg.staticTime); }) : null;
+  var resizeObs = window.ResizeObserver ? new ResizeObserver(function (entries) {
+    cssWidth = entries[0].contentRect.width; cssHeight = entries[0].contentRect.height;
+    sizeDirty = true;
+    if (!running) renderOnce(t || cfg.staticTime);
+  }) : null;
   function bindCanvas() {
+    var bounds = cv.getBoundingClientRect();
+    cssWidth = bounds.width; cssHeight = bounds.height; sizeDirty = true;
     cv.addEventListener("pointermove", function (e) {
       var r = cv.getBoundingClientRect();
       mouse = [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height))];
@@ -148,7 +175,7 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
   }
   async function initWebGpu() {
     if (!navigator.gpu) return "unsupported";
-    var adapter = await navigator.gpu.requestAdapter();
+    var adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
     if (!adapter) return "unsupported";
     var device = await adapter.requestDevice();
     var ctx = cv.getContext("webgpu");
@@ -211,7 +238,7 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
     return out;
   }
   function initWebGl2() {
-    var gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power" });
+    var gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
     if (!gl) return "unsupported";
     function sh(type, src) {
       var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -248,7 +275,7 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
         try { r = await initWebGpu(); } catch (e) { r = "unsupported"; }
         if (r === "failed") return;
       }
-      if (r !== "ok" && cfg.glsl) { r = initWebGl2(); if (r === "failed") return; }
+      if (r !== "ok" && cfg.glsl) { freshCanvas(); r = initWebGl2(); if (r === "failed") return; }
       if (r !== "ok") {
         fail("unsupported", "none", [{ line: null, message: cfg.wgsl && !cfg.glsl
           ? "This shader is WebGPU-only and this browser has no WebGPU. Ask Maestro for a GLSL version."

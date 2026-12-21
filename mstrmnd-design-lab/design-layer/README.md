@@ -85,7 +85,7 @@ Reference: the Vercel X promo video (monochrome mercury on black, viscous blobby
 
 Knobs are live uniforms on the running program (changing one updates `values` without recompiling or remounting): `blobs` 2..12 (default 12), `viscosity` 0..1 (0.65), `speed` (1), `specular` 0..2 (1), `dispersion` 0..1 (0), `anchor` -1..1 (0; shifts the liquid sideways, sign-in uses 0.6 to keep the text side black), `mark` (0). The lab `/shader` page exposes blob count, viscosity, speed, specular and dispersion as live knobs, plus pointer and coalesce toggles.
 
-Paths: WebGPU (WGSL) when the device has it; the handwritten WebGL2 path (GLSL) otherwise (what we verify on the box); the static chrome still if WebGL is missing or `prefers-reduced-motion` is on. The sandboxed iframe caps FPS (30), DPR (2) and canvas side, pauses off-screen and in a hidden tab. A ray that misses the bounding sphere exits immediately, and march steps are capped at 52. No three.js, and the hero has no private vgpu host.
+Paths: WebGPU (WGSL) when the device has it; the handwritten WebGL2 path (GLSL) otherwise (what we verify on the box); the static chrome still if WebGL is missing or `prefers-reduced-motion` is on. The sandboxed iframe supports 30/60/120 FPS targets (default 60), selectable pixel density (default 1×, maximum 2×) and an aspect-preserving 2048px canvas-side cap. It pauses off-screen and in a hidden tab. The workspace toolbar shows sampled **submitted frames**, backend and canvas dimensions—not GPU execution time or guaranteed display FPS. Lower density reduces fragment work; 120 FPS still needs a compatible display and hardware that can sustain an 8.33ms frame budget. A ray that misses the bounding sphere exits immediately, and march steps are capped at 52. No three.js, and the hero has no private vgpu host.
 
 ## UI SDK (`@ui-sdk/react` / `@ui-sdk/core`, Apache-2.0, beta)
 
@@ -102,3 +102,13 @@ To adopt more later: wrap a primitive in `design-layer/`, style it with tokens/e
 ## Quality bar
 
 Geist typography (already in the stack), 1px hairlines, no leftover radii, tabular numbers on numeric/hex UI, WCAG AA text, dark first, beautiful materials on chrome and heroes, calm reading surfaces. Taste skills and [vercel.com/design](https://vercel.com/design) inform restraint, not a Vercel clone.
+
+## Console & Studio
+
+The landing is a static chrome study with three entry points, so no background GPU work competes with navigation. `/console` groups the existing tools into Create, Components and Systems. `/studio` gives Light Field a dedicated canvas and separate inspector; `/lab/light-field` remains supported with the same query links. Existing tools keep their original routes in the workspace rail.
+
+Studio keeps its presets, Knobs/Sliders preference, reset, shareable looks and component export. Exported WebGL2 components bake in the selected rendering targets and update knob uniforms without rebuilding their program. Renderer settings are session controls, not part of a shared look URL. Reduced-motion users still get a static field. This reuses the lab's tactile knobs and tokens; it does not add a DialKit dependency or change the separate DialKit project.
+
+Frame pacing preserves timing remainder rather than resetting its clock on each submitted draw. Resize work is observer-driven instead of reading layout on every frame. The runtime tests exercise cadence at 60/120/144Hz, visibility/pause, live settings and aspect-preserving resolution limits with a mocked GPU—not a hardware benchmark.
+
+Performance references: [vgpu frames](https://vgpu.sh/docs/concepts/frames), [performance playbook](https://vgpu.sh/docs/guides/performance-playbook), [measuring](https://vgpu.sh/docs/guides/measuring). This app uses its existing raw WebGPU/WebGL runtime, not the vgpu package. Pipeline creation and bind groups stay outside the render loop; GPU timestamp profiling remains separate from the submitted-FPS readout.
