@@ -1,0 +1,158 @@
+/* Adaptive Motion Decay. Monochrome mercury on near-black, chroma 0.
+   Main's shared Knob carries mint ticks and a spinning ring; here they read as
+   mercury and the ring does not spin, so nothing moves while idle. */
+
+.md [data-knob] {
+  filter: grayscale(1);
+}
+.md [data-knob] .knob-ring {
+  animation: none !important;
+}
+
+.md :focus-visible {
+  outline: 2px solid oklch(0.9 0 0);
+  outline-offset: 3px;
+}
+.md [data-knob]:has([role="slider"]:focus-visible) {
+  outline: 2px solid oklch(0.9 0 0);
+  outline-offset: 6px;
+  border-radius: 999px;
+}
+.md [data-knob] [role="slider"]:focus-visible {
+  outline: none;
+  box-shadow: 0 4px 9px rgba(0, 0, 0, 0.65) !important;
+}
+
+.md-note {
+  margin-bottom: 1rem;
+  border: 1px solid oklch(0.961 0 0);
+  background: var(--surface);
+  padding: 0.6rem 0.8rem;
+  font-size: 13px;
+  color: var(--foreground);
+}
+
+.md-panel,
+.md-stage-wrap {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 1rem;
+}
+.md-knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.md-readout {
+  display: grid;
+  gap: 0.35rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+  font-size: 12px;
+}
+.md-readout > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.md-readout dt {
+  color: var(--muted-strong);
+}
+.md-readout dd {
+  color: var(--foreground);
+}
+
+.md-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--muted-strong);
+  padding: 0.5rem 0.8rem;
+  font-size: 12.5px;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+.md-btn:hover {
+  color: var(--foreground);
+  border-color: var(--chrome-mid);
+  background: var(--surface-2);
+}
+.md-btn:active {
+  background: var(--surface-3);
+}
+.md-btn[data-primary] {
+  background: var(--chrome);
+  border-color: var(--chrome-hi);
+  color: var(--background);
+}
+.md-btn[data-primary]:hover {
+  background: var(--chrome-hi);
+}
+
+.md-stage {
+  position: relative;
+  margin-top: 0.75rem;
+  min-height: 14rem;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--background);
+  padding: 1rem;
+}
+.md-card {
+  border: 1px solid var(--chrome-mid);
+  background: var(--surface-2);
+  padding: 1rem;
+  box-shadow: var(--shadow-pop);
+}
+.md-card[data-phase="from"] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.md-card[data-phase="to"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+.md-row {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  padding: 0.35rem 0.55rem;
+}
+
+.md-curve {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 12px;
+}
+.md-curve li {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: 0.6rem;
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.5rem;
+  color: var(--muted-strong);
+}
+.md-curve li[data-state="current"] {
+  border: 1px solid oklch(0.961 0 0);
+  color: var(--foreground);
+}
+.md-curve-bar {
+  display: block;
+  height: 4px;
+  min-width: 1px;
+  background: var(--chrome-mid);
+}
+.md-curve li[data-ms="0"] .md-curve-bar {
+  background: transparent;
+  border-left: 1px solid var(--chrome-mid);
+  width: 1px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-btn {
+    transition: none;
+  }
+}
