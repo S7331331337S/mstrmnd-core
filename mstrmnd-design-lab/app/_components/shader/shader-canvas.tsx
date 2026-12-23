@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildShaderDoc, type ShaderCommand } from "@/lib/shader/doc";
-import { aspectRatio, parseShaderMessage, resolveUniforms, type ShaderAspect, type ShaderMessage, type ShaderSpec } from "@/lib/shader/spec";
+import { aspectRatio, parseShaderMessage, resolveUniforms, type ShaderAspect, type ShaderMessage, type ShaderRuntimeOptions, type ShaderSpec } from "@/lib/shader/spec";
 
 export type ShaderStatus =
   | { state: "loading" }
@@ -29,6 +29,7 @@ export function ShaderCanvas({
   label,
   className = "",
   fill = false,
+  runtime,
 }: {
   wgsl?: string;
   glsl?: string;
@@ -44,6 +45,8 @@ export function ShaderCanvas({
   className?: string;
   /** Skip the fixed aspect box and fill the parent (used by the chrome hero). */
   fill?: boolean;
+  /** Optional per-surface overrides of the shared FPS/DPR caps (defaults unchanged when omitted). */
+  runtime?: ShaderRuntimeOptions;
 }) {
   const nonce = useId().replace(/[^a-zA-Z0-9]/g, "");
   const frame = useRef<HTMLIFrameElement>(null);
@@ -63,12 +66,21 @@ export function ShaderCanvas({
 
   const uniformKey = JSON.stringify(resolveUniforms(uniforms));
   const paramsKey = JSON.stringify(params ?? []);
+  const runtimeKey = JSON.stringify(runtime ?? null);
   const doc = useMemo(
     () =>
       origin
-        ? buildShaderDoc({ wgsl, glsl, uniforms: JSON.parse(uniformKey), params: JSON.parse(paramsKey), id: nonce, parentOrigin: origin })
+        ? buildShaderDoc({
+            wgsl,
+            glsl,
+            uniforms: JSON.parse(uniformKey),
+            params: JSON.parse(paramsKey),
+            id: nonce,
+            parentOrigin: origin,
+            runtime: JSON.parse(runtimeKey) ?? undefined,
+          })
         : null,
-    [origin, wgsl, glsl, uniformKey, paramsKey, nonce],
+    [origin, wgsl, glsl, uniformKey, paramsKey, nonce, runtimeKey],
   );
 
   // Listen only to this iframe, with this nonce, and validate the payload.

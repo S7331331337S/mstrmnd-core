@@ -24,7 +24,15 @@ export default function Page() {
                 branch is based on the older base — the shared default is
                 reconciled separately. The landing blob itself must show the
                 fringe. */}
-            <ChromeField className="h-full w-full" dispersion={0.45} />
+            {/* Landing performance: draw on every display refresh (maxFps 0 = no 30 fps cap),
+                start at 1.25x pixel density instead of up to 2x, and let the runtime lower the
+                resolution further, down to about 1x, if frames keep missing the display cadence. Dispersion stays
+                0.45 so the chrome fringe looks the same. Scoped to the landing only. */}
+            <ChromeField
+              className="h-full w-full"
+              dispersion={0.45}
+              runtime={{ maxFps: 0, maxDpr: 1.25, adaptive: true, minScale: 0.8 }}
+            />
             <p className="pointer-events-none absolute left-4 top-3 mono text-[10px] uppercase tracking-[0.22em] text-muted-strong">
               MSTRMND · Design Lab
             </p>
