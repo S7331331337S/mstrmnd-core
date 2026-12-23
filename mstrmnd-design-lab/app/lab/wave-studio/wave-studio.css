@@ -1,0 +1,54 @@
+/* Liquid-Mercury Wave Tank. Monochrome mercury on near-black, chroma 0 in UI colours.
+   Solid 1px platinum borders, no dashed outlines, no idle motion. */
+.ws { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
+.ws *, .ws *::before, .ws *::after { box-sizing: border-box; }
+.ws :focus-visible { outline: 2px solid oklch(0.9 0 0); outline-offset: 3px; }
+.ws-layout { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: 1rem; align-items: start; }
+.ws-tank-col { min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.ws-mode-bar { display: inline-flex; align-self: flex-start; border: 1px solid oklch(0.745 0 0); background: var(--surface); max-width: 100%; }
+.ws-mode-btn { border: 0; border-right: 1px solid var(--line-strong); background: transparent; color: var(--muted-strong); padding: 0.45rem 0.85rem; font-size: 13px; cursor: pointer; transition: background 160ms ease, color 160ms ease; white-space: nowrap; }
+.ws-mode-btn:last-child { border-right: 0; }
+.ws-mode-btn:hover { background: var(--surface-2); color: var(--foreground); }
+.ws-mode-btn[aria-pressed="true"] { background: oklch(0.24 0 0); color: oklch(0.97 0 0); }
+.ws-tank { position: relative; border: 1px solid oklch(0.745 0 0); background: oklch(0.115 0 0); padding: 6px; }
+.ws-surface { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line-strong); cursor: crosshair; touch-action: manipulation; overflow: hidden; background: #101010; }
+.ws-surface[hidden] { display: none; }
+.ws-surface-swell { cursor: default; }
+.ws-surface:focus-visible { outline: 2px solid oklch(0.9 0 0); outline-offset: -4px; }
+.ws-canvas { display: block; width: 100%; height: 100%; }
+.ws-poster { position: relative; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line-strong); overflow: hidden; }
+.ws-poster svg { display: block; width: 100%; height: 100%; }
+.ws-poster-note { position: absolute; left: 0.6rem; right: 0.6rem; bottom: 0.6rem; margin: 0; padding: 0.4rem 0.6rem; border: 1px solid oklch(0.745 0 0); background: oklch(0.115 0 0); color: var(--foreground); font-size: 12.5px; line-height: 1.4; }
+.ws-tank-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; }
+.ws-btn { border: 1px solid oklch(0.745 0 0); background: var(--surface); color: var(--foreground); padding: 0.5rem 0.9rem; font-size: 13px; cursor: pointer; transition: border-color 160ms ease, background 160ms ease; }
+.ws-btn:hover:not(:disabled) { border-color: oklch(0.961 0 0); background: var(--surface-2); }
+.ws-btn:active:not(:disabled) { background: var(--surface-3); }
+.ws-btn:disabled { color: var(--muted-strong); cursor: default; }
+.ws-status { border: 1px solid var(--line-strong); padding: 0.15rem 0.5rem; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-strong); }
+.ws-hint { font-size: 12.5px; color: var(--muted-strong); flex: 1 1 14rem; }
+.ws-scrub { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 11rem; min-width: 0; }
+.ws-scrub-label { font-size: 11.5px; color: var(--muted-strong); text-transform: uppercase; letter-spacing: 0.06em; }
+.ws-scrub-input { flex: 1 1 auto; min-width: 5rem; accent-color: oklch(0.88 0 0); cursor: pointer; }
+.ws-scrub-input:disabled { cursor: default; opacity: 0.55; }
+.ws-scrub-val { font-size: 12px; color: var(--foreground); min-width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+.ws-verify-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.8rem; border: 1px solid var(--line-strong); background: var(--surface); padding: 0.45rem 0.7rem; }
+.ws-verify-text { font-size: 11.5px; color: var(--muted-strong); line-height: 1.4; word-break: break-word; }
+.ws-chip-btn { border: 1px solid oklch(0.745 0 0); background: transparent; color: var(--foreground); padding: 0.25rem 0.55rem; font-size: 11px; cursor: pointer; transition: border-color 160ms ease, background 160ms ease; white-space: nowrap; }
+.ws-chip-btn:hover { border-color: oklch(0.961 0 0); background: var(--surface-2); }
+.ws-chip-btn[aria-pressed="true"] { background: oklch(0.24 0 0); border-color: oklch(0.961 0 0); }
+.ws-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 0.5rem; border: 1px solid oklch(0.745 0 0); background: var(--surface); padding: 1rem 0.6rem; }
+.ws-knob { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 0; text-align: center; }
+.ws-knob-label { font-size: 12.5px; color: var(--foreground); }
+.ws-knob-value { font-size: 11.5px; color: var(--muted-strong); font-variant-numeric: tabular-nums; }
+.ws-knob-hint { font-size: 11px; color: var(--muted-strong); line-height: 1.3; }
+/* Page-local overrides for main's shared Knob: mute the mint ticks/indicator and stop the idle ring spin. */
+.ws [data-knob] [style*="oklch(0.86 0.12 170"] { background: oklch(0.92 0 0) !important; box-shadow: none !important; }
+.ws [data-knob] [role="slider"] [style*="oklch(0.86 0.12 170"] { box-shadow: 0 0 6px oklch(0.92 0 0 / 0.55) !important; }
+.ws [data-knob] .knob-ring { animation: none !important; background: conic-gradient(from var(--angle) in oklch, oklch(0.9 0 0), oklch(0.55 0 0), oklch(0.96 0 0), oklch(0.55 0 0), oklch(0.9 0 0)); filter: drop-shadow(0 0 6px oklch(0.96 0 0 / 0.3)); }
+.ws [data-knob]:focus-within .knob-ring, .ws [data-knob][data-active] .knob-ring { filter: drop-shadow(0 0 10px oklch(0.96 0 0 / 0.55)); }
+.ws [data-knob] [role="slider"]:focus-visible { outline: 2px solid oklch(0.9 0 0); outline-offset: 3px; }
+.ws-notes { border-top: 1px solid var(--line-strong); padding-top: 0.8rem; }
+.ws-h2 { font-size: 15px; font-weight: 500; }
+.ws-notes ul { margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 12.5px; line-height: 1.6; color: var(--muted-strong); }
+@media (max-width: 860px) { .ws-layout { grid-template-columns: minmax(0, 1fr); } .ws-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ws-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ws-mode-btn { padding: 0.45rem 0.65rem; font-size: 12.5px; } }
