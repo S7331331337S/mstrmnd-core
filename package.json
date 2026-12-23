@@ -32,9 +32,9 @@
     "hermes:dry": "pnpm --filter @mstrmnd/hermes dev -- --dry-run"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "tsx": "^4.23.15",
-    "turbo": "^2.11.11",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.14",
     "typescript": "^7.0.2"
   },
   "packageManager": "pnpm@10.34.9",
