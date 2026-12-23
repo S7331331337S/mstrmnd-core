@@ -1,0 +1,250 @@
+/* Decision Inbox. Monochrome mercury on near-black: every colour here is neutral
+   OKLCH (chroma 0). Card, diff rows, buttons and receipt follow the Inline
+   Decisions (/lab/approval-desk) styling. No motion at idle. */
+
+.di-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.6rem 0.75rem;
+}
+
+.di-tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  padding: 0.1rem 0.45rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-strong);
+}
+
+/* Focus: offset monochrome platinum ring, chroma 0. */
+.di :focus-visible {
+  outline: 2px solid oklch(0.9 0 0);
+  outline-offset: 3px;
+}
+
+.di-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--muted-strong);
+  padding: 0.5rem 0.8rem;
+  font-size: 12.5px;
+  line-height: 1.35;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+.di-btn:hover:not(:disabled) {
+  color: var(--foreground);
+  border-color: var(--chrome-mid);
+  background: var(--surface-2);
+}
+.di-btn:active:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.di-seg {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+}
+.di-seg-btn {
+  padding: 0.45rem 0.7rem;
+  font-size: 12.5px;
+  color: var(--muted-strong);
+  background: var(--surface);
+}
+.di-seg-btn + .di-seg-btn {
+  border-left: 1px solid var(--line-strong);
+}
+.di-seg-btn:hover {
+  color: var(--foreground);
+  background: var(--surface-2);
+}
+.di-seg-btn[aria-pressed="true"] {
+  background: var(--chrome);
+  color: var(--background);
+}
+.di-seg-btn:active {
+  background: var(--surface-3);
+  color: var(--foreground);
+}
+
+.di kbd {
+  margin-left: 0.3rem;
+  border: 1px solid currentColor;
+  padding: 0 0.25rem;
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+/* ------------------------------------------------------------- inbox list */
+.di-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.di-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.7rem 0.8rem;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+.di-item:hover {
+  border-color: var(--chrome-mid);
+  background: var(--surface-2);
+}
+.di-item:active {
+  background: var(--surface-3);
+}
+.di-item[aria-current="true"] {
+  border-color: oklch(0.961 0 0);
+  background: var(--surface-2);
+}
+.di-item-receipt {
+  font-size: 11.5px;
+  color: var(--muted-strong);
+}
+.di-item-receipt[data-outcome="approved"] {
+  color: var(--foreground);
+}
+
+/* ----------------------------------------------------------- detail card */
+.di-detail {
+  min-width: 0;
+}
+.di-card {
+  position: relative;
+  border: 1px solid var(--chrome-mid);
+  background: var(--surface-2);
+  padding: 1rem;
+  border-radius: 10px;
+  box-shadow: var(--shadow-pop);
+}
+.di-diff {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) 1fr;
+  gap: 0.35rem 1rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+}
+.di-diff-vals {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.di-trace {
+  max-height: 22rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line-strong);
+  background: var(--background);
+  color: var(--muted-strong);
+  padding: 0.7rem 0.8rem;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.di-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--chrome-hi);
+  background: var(--chrome);
+  color: var(--background);
+  padding: 0.6rem 0.85rem;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  transition:
+    background 160ms ease,
+    transform 160ms ease;
+}
+.di-check:hover {
+  background: var(--chrome-hi);
+}
+.di-check:active {
+  transform: translateY(1px);
+}
+
+@supports (border-shape: polygon(0 0, 100% 0, 100% 100%, 0 100%)) {
+  .di-card,
+  .di-check,
+  .di-diff {
+    border-radius: 0;
+  }
+  .di-card {
+    border-shape: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+  .di-check {
+    border-shape: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  .di-diff {
+    border-shape: polygon(0 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  }
+}
+
+/* ------------------------------------------------------------- receipt */
+/* Final, read-only: solid 1px platinum rule on the left, no actions. */
+.di-receipt {
+  border: 1px solid var(--line);
+  border-left: 1px solid oklch(0.961 0 0);
+  background: var(--surface);
+  color: var(--muted-strong);
+  padding: 1rem;
+}
+.di-receipt-line {
+  border: 1px solid var(--line-strong);
+  background: var(--background);
+  padding: 0.5rem 0.65rem;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.di-receipt[data-outcome="approved"] .di-receipt-head {
+  color: var(--foreground);
+}
+.di-receipt-head,
+.di-receipt-note {
+  color: var(--foreground);
+}
+/* Nothing was applied: the before → after values are dimmed and struck through.
+   --muted on --background is about 5.9:1, above the 4.5:1 floor (unit-tested). */
+.di-receipt .di-receipt-values[data-struck] {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--muted);
+}
+
+/* Read-only trace shown under a final receipt when Raw trace is active. Text only, no actions. */
+.di-receipt-trace {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.8rem 1rem 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .di *,
+  .di *::before,
+  .di *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
