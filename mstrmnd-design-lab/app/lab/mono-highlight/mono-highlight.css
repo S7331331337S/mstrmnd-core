@@ -1,0 +1,152 @@
+/*
+ * Route-isolated stylesheet for /lab/mono-highlight.
+ * GeistMonoHighlight.woff2 (824,364 B) is declared ONLY here so /, /controls,
+ * /shader, /genui, and all other routes never request the font.
+ */
+@font-face {
+  font-family: "Geist Mono Highlight";
+  src: url("/lab/fonts/GeistMonoHighlight.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+ * CPAL Palette 1 (dark) indices 0..7 are active under THME = 1:
+ *   0 = comment, 1 = string, 2 = number/constant, 3 = keyword,
+ *   4 = operator/type, 5 = function, 6 = property/key, 7 = punctuation.
+ *
+ * Obsidian Mercury: strictly monochrome (chroma <= 0.005 <= 0.02),
+ * every stop >= 5.2:1 WCAG AA contrast on #0e0e0e editor surface.
+ */
+@font-palette-values --mstr-mercury {
+  font-family: "Geist Mono Highlight";
+  base-palette: dark;
+  override-colors:
+    0 #858589,
+    1 #c6c6ca,
+    2 #e4e4e8,
+    3 #ffffff,
+    4 #a6a6aa,
+    5 #f0f0f4,
+    6 #b0b0b5,
+    7 #8c8c91;
+}
+
+/*
+ * Prismatic Fringe: base code & JSON keys stay platinum (#d4d4d8 / #e4e4e8),
+ * with restrained MSTRMND refracted-spectrum stops (all >= 5.2:1 on #0e0e0e).
+ */
+@font-palette-values --mstr-fringe {
+  font-family: "Geist Mono Highlight";
+  base-palette: dark;
+  override-colors:
+    0 #858589,
+    1 #4fd99a,
+    2 #5cc8ee,
+    3 #b2adff,
+    4 #f0b254,
+    5 #f6969b,
+    6 #d4d4d8,
+    7 #949499;
+}
+
+.mono-hl-root {
+  color: #e8e8e8;
+}
+
+/* Pure zero-chroma platinum focus rings (override global --signal green ring) */
+.mono-hl-root button:focus-visible,
+.mono-hl-root a:focus-visible,
+.mono-hl-root textarea:focus-visible,
+.mono-hl-root [tabindex]:focus-visible {
+  outline: 2px solid #e8e8e8 !important;
+  outline-offset: 2px !important;
+  box-shadow:
+    0 0 0 2px #050505,
+    0 0 0 4px #e8e8e8 !important;
+  border-color: #d8d8d8 !important;
+  background-image: none !important;
+}
+
+.mono-hl-btn {
+  border: 1px solid #2b2a2b;
+  background: #0e0e0e;
+  color: #c8c8cc;
+}
+
+.mono-hl-btn:hover {
+  border-color: #7a7879;
+  color: #f2f2f2;
+  background: #161618;
+}
+
+.mono-hl-btn[aria-pressed="true"] {
+  border-color: #d8d8d8;
+  background: #1f1f22;
+  color: #ffffff;
+}
+
+.mono-hl-btn-danger[aria-pressed="true"] {
+  border-color: #d8d8d8;
+  background: #231919;
+  color: #f6b8b8;
+}
+
+.mono-hl-editor {
+  display: block;
+  width: 100%;
+  min-height: 24rem;
+  resize: vertical;
+  padding: 1.125rem 1.25rem;
+  background: #0e0e0e;
+  border: 1px solid #2b2a2b;
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  letter-spacing: normal;
+  font-kerning: none;
+  font-synthesis: none;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  caret-color: #ffffff;
+}
+
+.mono-hl-editor[data-hl-theme="mercury"] {
+  font-family: "Geist Mono Highlight", var(--font-geist-mono), ui-monospace, monospace;
+  font-palette: --mstr-mercury;
+  font-variation-settings: "THME" 1;
+  color: #dcdce0;
+}
+
+.mono-hl-editor[data-hl-theme="fringe"] {
+  font-family: "Geist Mono Highlight", var(--font-geist-mono), ui-monospace, monospace;
+  font-palette: --mstr-fringe;
+  font-variation-settings: "THME" 1;
+  color: #e4e4e8;
+}
+
+.mono-hl-editor[data-hl-theme="builtin"] {
+  font-family: "Geist Mono Highlight", var(--font-geist-mono), ui-monospace, monospace;
+  font-palette: dark;
+  font-variation-settings: "THME" 1;
+  color: #ededed;
+}
+
+.mono-hl-editor[data-hl-theme="plain"],
+.mono-hl-editor[data-hl-fallback="true"] {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-palette: normal;
+  font-variation-settings: normal;
+  color: #e4e4e8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mono-hl-root *,
+  .mono-hl-root *::before,
+  .mono-hl-root *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
