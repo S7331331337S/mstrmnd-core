@@ -22,6 +22,7 @@ import {
   lineCount,
   resolveUniforms,
   wgslPrelude,
+  type ShaderRuntimeOptions,
   type ShaderSpec,
 } from "./spec";
 
@@ -52,8 +53,13 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
   "use strict";
   var cfg = JSON.parse(document.getElementById("cfg").textContent);
   var cv = document.getElementById("c");
-  var FRAME_MS = 1000 / cfg.maxFps;
+  // maxFps 0 = uncapped: draw on every refresh. The 1 ms slack absorbs rAF timestamp jitter
+  // so a capped rate never drops a frame that arrived a hair early.
+  var FRAME_MS = cfg.maxFps > 0 ? 1000 / cfg.maxFps - 1 : 0;
   var running = false, raf = 0, prev = 0, t = 0, backend = "none";
+  // Adaptive resolution: scale multiplies the DPR.
+  var scale = 1, slow = 0, fast = 0, lastAdjust = 0;
+  var MIN_SCALE = cfg.minScale > 0 ? cfg.minScale : 0.5;
   var mouse = [0.5, 0.5];
   var paramVals = {};
   for (var pi = 0; pi < cfg.params.length; pi++) paramVals[cfg.params[pi].key] = cfg.params[pi].value;
@@ -70,7 +76,7 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
   }
   function sizeCanvas() {
     var r = cv.getBoundingClientRect();
-    var dpr = Math.min(window.devicePixelRatio || 1, cfg.maxDpr);
+    var dpr = Math.min(window.devicePixelRatio || 1, cfg.maxDpr) * scale;
     var w = Math.max(1, Math.min(cfg.maxSide, Math.round(r.width * dpr)));
     var h = Math.max(1, Math.min(cfg.maxSide, Math.round(r.height * dpr)));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -88,17 +94,33 @@ export const SHADER_RUNTIME_SOURCE = String.raw`
     try { sizeCanvas(); drawFn(uniformValues(time)); }
     catch (e) { fail("runtime", backend, [{ line: null, message: String((e && e.message) || e).slice(0, 600) }]); }
   }
+  function adapt(gap, now) {
+    // Only meaningful when we draw every refresh; a capped loop has long gaps by design.
+    // Budget: about 40 fps (25 ms). A 60 Hz display lands near 16.7 ms and a 120 Hz one near 8.3 ms,
+    // so on-time frames never count as slow, while dropped frames (33 ms+) do.
+    if (!cfg.adaptive || FRAME_MS) return;
+    if (gap <= 0) return;
+    // Pausing stops the loop and start() resets prev, so a long gap here is a slow frame, not a pause.
+    if (gap > 25) { slow += gap > 100 ? 3 : 1; fast = 0; }
+    else { fast++; if (gap <= 20) slow = Math.max(0, slow - 1); }
+    if (slow >= 6 && scale > MIN_SCALE && now - lastAdjust > 500) {
+      scale = Math.max(MIN_SCALE, scale * 0.8); slow = 0; fast = 0; lastAdjust = now;
+    } else if (fast >= 240 && scale < 1 && now - lastAdjust > 3000) {
+      scale = Math.min(1, scale / 0.8); fast = 0; lastAdjust = now;
+    }
+  }
   function loop(now) {
     if (!running) return;
     raf = requestAnimationFrame(loop);
     var dt = now - prev;
     if (dt < FRAME_MS) return;
+    adapt(dt, now);
     prev = now; t += Math.min(dt, 100) / 1000;
     renderOnce(t);
   }
   function start() {
     if (running || !drawFn || failed || !cfg.uniforms.time || document.hidden) return;
-    running = true; prev = performance.now(); raf = requestAnimationFrame(loop);
+    running = true; slow = 0; fast = 0; prev = performance.now(); raf = requestAnimationFrame(loop);
   }
   function stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
   var wantRun = false;
@@ -275,6 +297,8 @@ export interface ShaderDocInput {
   id: string;
   /** The host page origin, so the iframe can post to it and nobody else. */
   parentOrigin: string;
+  /** Per-surface overrides of the shared `SHADER_RUNTIME` caps. */
+  runtime?: ShaderRuntimeOptions;
 }
 
 export function buildShaderDoc(input: ShaderDocInput): string {
@@ -294,8 +318,10 @@ export function buildShaderDoc(input: ShaderDocInput): string {
     wgslPreludeLines: lineCount(wgslP),
     glslPreludeLines: lineCount(glslP),
     uniforms: resolveUniforms(input.uniforms),
-    maxDpr: SHADER_RUNTIME.maxDpr,
-    maxFps: SHADER_RUNTIME.maxFps,
+    maxDpr: input.runtime?.maxDpr ?? SHADER_RUNTIME.maxDpr,
+    maxFps: input.runtime?.maxFps ?? SHADER_RUNTIME.maxFps,
+    adaptive: input.runtime?.adaptive ?? false,
+    minScale: input.runtime?.minScale ?? 0.5,
     maxSide: SHADER_RUNTIME.maxSide,
     staticTime: SHADER_RUNTIME.staticTime,
   };

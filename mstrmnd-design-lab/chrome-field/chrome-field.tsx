@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ShaderCanvas, type ShaderStatus } from "@/app/_components/shader/shader-canvas";
+import type { ShaderRuntimeOptions } from "@/lib/shader/spec";
 import {
   chromeFieldGlsl,
   chromeFieldWgsl,
@@ -46,7 +47,8 @@ export function ChromeField({
   dispersion,
   anchor,
   mark,
-}: { className?: string; pointer?: boolean } & ChromeFieldOptions) {
+  runtime,
+}: { className?: string; pointer?: boolean; runtime?: ShaderRuntimeOptions } & ChromeFieldOptions) {
   const reducedMotion = usePrefersReducedMotion();
   const [status, setStatus] = useState<ShaderStatus>({ state: "loading" });
   const failed = status.state === "error";
@@ -79,6 +81,7 @@ export function ChromeField({
           values={resolved}
           paused={false}
           fill
+          runtime={runtime}
           onStatus={setStatus}
           label="Liquid chrome field"
           className={`absolute inset-0 h-full w-full ${ready ? "" : "pointer-events-none opacity-0"}`}

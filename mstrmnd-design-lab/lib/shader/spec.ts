@@ -188,6 +188,24 @@ export const GLSL_TEMPLATE = `void main() {
 /** Cap constants the runtime enforces. */
 export const SHADER_RUNTIME = { maxDpr: 2, maxFps: 30, maxSide: 2048, staticTime: 1 } as const;
 
+/**
+ * Optional per-surface overrides of `SHADER_RUNTIME`. Omitted fields keep the shared defaults,
+ * so surfaces that pass nothing behave exactly as before.
+ */
+export type ShaderRuntimeOptions = {
+  /** Upper bound on devicePixelRatio for the canvas backing store. */
+  maxDpr?: number;
+  /** Frame-rate cap. `0` means no cap: draw on every display refresh. */
+  maxFps?: number;
+  /**
+   * Lower the render resolution when drawn frames keep missing the display cadence,
+   * and raise it back gradually when frames are comfortably on time.
+   */
+  adaptive?: boolean;
+  /** Lowest adaptive scale, as a fraction of the starting resolution (default 0.5). */
+  minScale?: number;
+};
+
 /** Messages the iframe posts to the host. Validated by `parseShaderMessage`. */
 export type ShaderMessage =
   | { type: "ready"; backend: "webgpu" | "webgl2" }
