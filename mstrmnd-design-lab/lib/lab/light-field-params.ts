@@ -45,6 +45,7 @@ export const PRESETS = [
   { id: "bloom", label: "Slow Bloom", params: { blobs: 10, viscosity: 0.8, speed: 0.55, specular: 0.85, dispersion: 0.55, soften: 0 } },
   { id: "pour", label: "Oil Pour", params: { blobs: 12, viscosity: 0.85, speed: 1.4, specular: 1.2, dispersion: 1, soften: 0 } },
   { id: "hairline", label: "Hairline", params: { blobs: 6, viscosity: 0.25, speed: 0.7, specular: 1.6, dispersion: 0.45, soften: 0 } },
+  { id: "mercury", label: "Mercury", params: { blobs: 4, viscosity: 0.6, speed: 0.4, specular: 1.3, dispersion: 0, soften: 0.35 } },
 ] as const satisfies readonly { id: string; label: string; params: LightFieldParams }[];
 
 export type PresetId = (typeof PRESETS)[number]["id"];
