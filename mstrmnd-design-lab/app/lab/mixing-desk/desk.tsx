@@ -106,7 +106,7 @@ function ToolChip({ t }: { t: ToolView }) {
 
 /* --------------------------------------------------------------------- desk */
 
-export function MixingDesk() {
+export function MixingDesk({ liveChat }: { liveChat: boolean }) {
   getBridge();
   const reduced = useReducedMotion();
   const [desk, dispatch] = useReducer(deskReducer, undefined, () => initialDesk());
@@ -311,6 +311,7 @@ export function MixingDesk() {
   const chat = useChat({
     transport: new DefaultChatTransport({ api: "/api/lab/desk-chat", body: () => ({ panel: deskRef.current.values }) }),
     sendAutomaticallyWhen: ({ messages }) => {
+      if (!liveChat) return false;
       if (!lastAssistantMessageIsCompleteWithToolCalls({ messages })) return false;
       const last = messages[messages.length - 1];
       return last.parts.filter((p) => p.type === "step-start").length < MAX_AUTO_STEPS;
@@ -335,7 +336,7 @@ export function MixingDesk() {
 
   const sendText = (text: string) => {
     const t = text.trim();
-    if (!t || busy || capped) return;
+    if (!liveChat || !t || busy || capped) return;
     turn.current = new AbortController();
     setDraft("");
     void chat.sendMessage({ text: t });
@@ -414,19 +415,19 @@ export function MixingDesk() {
     <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* ---------------------------------------------------------- chat */}
       <section
-        aria-label="Agent chat"
+        aria-label={liveChat ? "Agent chat" : "Scripted replay"}
         className={`reading-surface flex flex-col border border-line ${items.length === 0 ? "self-start" : "min-h-[560px]"}`}
         data-agent-hidden
         data-agent-empty={items.length === 0 ? "" : undefined}
       >
         <header className="flex h-10 items-center justify-between border-b border-line px-3">
-          <span className="mono text-[11px] uppercase tracking-[0.16em] text-muted-strong">Agent</span>
-          <span className="mono text-[11px] text-muted" aria-live="polite" data-message-count={shownCount}>
+          <span className="mono text-[11px] uppercase tracking-[0.16em] text-muted-strong">{liveChat ? "Agent" : "Scripted replay"}</span>
+          {liveChat && <span className="mono text-[11px] text-muted" aria-live="polite" data-message-count={shownCount}>
             {shownCount}/{MAX_USER_MESSAGES} messages
-          </span>
+          </span>}
         </header>
         <div className={`${items.length === 0 ? "" : "flex-1"} space-y-3 overflow-y-auto p-3`} role="log" aria-label="Transcript" aria-live="polite" data-transcript>
-          {items.length === 0 && (
+          {liveChat && items.length === 0 && (
             <div className="space-y-3">
               <p className="text-[13px] leading-relaxed text-muted">Grab a knob while it’s moving and the agent backs off.</p>
               <ul className="flex flex-col gap-2" data-example-prompts>
@@ -468,7 +469,7 @@ export function MixingDesk() {
           )}
           <div ref={transcriptEnd} />
         </div>
-        <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
+        {liveChat ? <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
           <label htmlFor="desk-prompt" className="sr-only">
             Tell the desk what to change
           </label>
@@ -490,7 +491,14 @@ export function MixingDesk() {
               Send
             </button>
           )}
-        </form>
+        </form> : (
+          <div className="flex flex-wrap items-center gap-3 border-t border-line p-3">
+            <button type="button" className="desk-btn" data-primary onClick={() => demoRunning ? stopAll() : void playDemo()}>
+              {demoRunning ? "Stop replay" : "Replay scripted run"}
+            </button>
+            <span className="text-[13px] text-muted">Live AI chat is available in the private preview.</span>
+          </div>
+        )}
       </section>
 
       {/* ---------------------------------------------------------- desk */}
@@ -516,9 +524,9 @@ export function MixingDesk() {
           <button type="button" className="desk-btn" disabled={!owned.length} onClick={() => dispatch({ type: "accept" })}>
             Keep agent changes
           </button>
-          <button type="button" className="desk-btn" disabled={busy} onClick={() => void playDemo()}>
+          {liveChat && <button type="button" className="desk-btn" disabled={busy} onClick={() => void playDemo()}>
             Replay scripted run
-          </button>
+          </button>}
           <span className="mono ml-auto text-[11.5px] text-muted-strong" aria-live="polite" data-owned>
             {heldKey ? `You have ${DESK_SPECS[heldKey].label}` : owned.length ? `Agent moved: ${owned.map((k) => DESK_SPECS[k].label).join(", ")}` : "Nothing pending"}
           </span>
