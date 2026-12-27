@@ -2,7 +2,7 @@
 
 **Multi-Agent Mastermind OS** — a private alliance of specialized minds that is
 continuous, coordinated, and built to execute. Built on the Vercel AI stack with
-Next.js 16.3 as the host application and UI surface.
+Next.js 16.5.1 as the host application and UI surface.
 
 > MSTRMND installs the intelligence layer between a company's vision and its
 > daily execution. Models are interchangeable execution resources; the alliance,
@@ -12,7 +12,7 @@ Next.js 16.3 as the host application and UI surface.
 
 | Layer | Technology | Role |
 | --- | --- | --- |
-| Framework | Next.js 16.3 (App Router) | Host app + UI, `withEve` + `withWorkflow` |
+| Framework | Next.js 16.5.1 (App Router) | Host app + UI, `withEve` + `withWorkflow` |
 | Agent runtime | [`eve`](https://eve.dev) | Filesystem agents, durable sessions, subagents, skills, tools, channels |
 | Models | AI Gateway + AI SDK (`ai`) | Provider-agnostic model access via string IDs or direct providers |
 | Durability | Workflow SDK (`workflow`) | Checkpointed, resumable multi-agent patterns; world selectable |
@@ -25,7 +25,7 @@ Next.js 16.3 as the host application and UI surface.
 ## Architecture
 
 ```
-Next.js 16.3 (Swiss / dark / Geist)
+Next.js 16.5.1 (Swiss / dark / Geist)
   • Alliance command UI (useEveAgent)   • Third-Mind view   • Agents dashboard   • Field (/field)
         │ same-origin /eve/v1/*
 eve runtime (agent/)

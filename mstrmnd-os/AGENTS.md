@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # MSTRMND OS — agent guide
 
-Multi-Agent Mastermind OS on the Vercel AI stack. Next.js 16.3 hosts the UI and
+Multi-Agent Mastermind OS on the Vercel AI stack. Next.js 16.5.1 hosts the UI and
 mounts the **eve** agent runtime same-origin at `/eve/v1/*`.
 
 ## Requirements
