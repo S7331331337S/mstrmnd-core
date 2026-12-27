@@ -19,7 +19,7 @@ coordination are what persist.
 | Coupling | Where it lives | Replacement | Selected by |
 |---|---|---|---|
 | Agent framework | `eve` (Apache-2.0), `mstrmnd-os/agent/**` | None needed — `eve build` emits a self-contained Nitro server at `.output/server/index.mjs` | build target |
-| Host runtime | Next.js 16.3 (`mstrmnd-os/app/**`) | `output: "standalone"` → `.next/standalone/server.js` in a container | `MSTRMND_STANDALONE` (auto: on unless `VERCEL` is set) |
+| Host runtime | Next.js 16.5.1 (`mstrmnd-os/app/**`) | `output: "standalone"` → `.next/standalone/server.js` in a container | `MSTRMND_STANDALONE` (auto: on unless `VERCEL` is set) |
 | Durable execution | Workflow SDK, `mstrmnd-os/workflows/**` | eve's file-backed local world (`.eve/.workflow-data`) on a mounted volume, or a Workflow world package | `MSTRMND_WORKFLOW_WORLD` (build time) |
 | Code execution | approval-gated `execute_code` | Docker / just-bash backends behind `agent/sandbox.ts` | `MSTRMND_SANDBOX` |
 | Model access | `agent/lib/model.ts` | Self-operated OpenAI-compatible gateway (LiteLLM, Portkey, vLLM, Ollama), or a direct provider SDK | `MSTRMND_MODEL_BASE_URL` / `MSTRMND_PROVIDER` |
