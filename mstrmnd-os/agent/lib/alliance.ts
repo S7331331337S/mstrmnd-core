@@ -25,8 +25,18 @@ export const identityRevisionSchema = z.object({
 }).strict();
 export type IdentityRevision = z.infer<typeof identityRevisionSchema>;
 
+export const FRICTION_NAMESPACE = "__friction/";
+
+/**
+ * Ordinary memory writes (memory_write, the memory-keeper, POST /api/third-mind)
+ * may not touch reserved namespaces: `__alliance/` (approval-gated records) and
+ * `__friction/` (the friction ledger, written only by friction_log).
+ * Leading whitespace and case are ignored so " __friction/x" cannot slip past.
+ */
 export function assertOrdinaryMemoryKey(key: string): void {
-  if (key.startsWith(ALLIANCE_PREFIX)) throw new Error("Reserved alliance records require an approval-gated tool.");
+  const normalized = key.trimStart().toLowerCase();
+  if (normalized.startsWith(ALLIANCE_PREFIX)) throw new Error("Reserved alliance records require an approval-gated tool.");
+  if (normalized.startsWith(FRICTION_NAMESPACE)) throw new Error("Reserved friction ledger records can only be written by friction_log.");
 }
 
 export const goalSchema = z.object({
